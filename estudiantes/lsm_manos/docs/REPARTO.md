@@ -1,8 +1,9 @@
 # Reparto del trabajo (propuesta, a ajustar entre los tres)
 
-**Todo lo que hay en el repo es preliminar.** Es un primer avance para presentarle el tema al
-profesor el lunes 23 de noviembre; la arquitectura, las features, el reparto y los experimentos
-pueden cambiar según lo que él diga y lo que decidamos entre los tres.
+Actualizado el 2026-11-27. El alcance actual es el traductor bidireccional de palabras y
+letras, con GRU, adaptación y avatar. Para el contexto técnico consultar `../LEEME.txt` y el
+README. Los responsables generales de las áreas siguen por acordar entre los tres; los
+avances registrados abajo no asignan unilateralmente tareas nuevas.
 
 ## Cómo empezar
 
@@ -23,10 +24,9 @@ pueden cambiar según lo que él diga y lo que decidamos entre los tres.
    make pruebas   # deben pasar todas
    ```
 
-4. Los datos no van en git (el repo es público y pesan mucho). Pídele a Alexis por Drive:
-   - `landmarks_d1.csv` (367 MB, solo los puntos de la mano, sin fotos) → ponlo en `datos/`.
-   - `pesos.json` (1 MB, la red preliminar) y `hand_landmarker.task` (el modelo de MediaPipe)
-     → ponlos en `modelos/`.
+4. Los datos no van en git. Pídele a Alexis por Drive el paquete completo descrito en
+   `../LEEME.txt`: los puntos D1, UAEMex e ITESO van en `datos/`; los modelos de letras,
+   palabras, animaciones y los dos detectores de MediaPipe van en `modelos/`.
 5. Lee, en este orden: `README.md`, `docs/DATOS.md`, `docs/NOTAS_ESTUDIO.md` y este archivo.
 6. Tu primer commit: agrega tu login a `equipo` en `proyecto.toml` y escribe tus respuestas a
    las preguntas de `NOTAS_ESTUDIO.md` (hitos 1 a 3). Son lo que nos pueden preguntar en el examen.
@@ -39,8 +39,8 @@ toca `estudiantes/lsm_manos/`. Nunca se suben `datos/`, `modelos/`, fotos ni car
 
 | área | responsable | suplente | piezas |
 |---|---|---|---|
-| A · Red y experimentos | por definir | por definir | `src/redneuronal/`, `src/lsm/entrenar.py`, experimentos E1–E5 y E7 |
-| B · Datos y evaluación | por definir | por definir | `src/lsm/landmarks.py`, `features.py`, `datos.py`, `evaluar.py`, E6 |
+| A · Red y experimentos | por definir | por definir | `src/redneuronal/`, `src/lsm/entrenar.py`, experimentos de letras y palabras (E1–E3, E8, P1–P6) |
+| B · Datos y evaluación | por definir | por definir | `src/lsm/landmarks.py`, `features.py`, `datos.py`, `evaluar.py`, `palabras/`, sesiones propias |
 | C · Demo y entrega | por definir | por definir | `web/` (cámara, pantallas, activaciones), Docker, hosting, guion de la presentación |
 
 Rotación obligatoria: cada quien toca al menos una pieza fuera de su área.
@@ -57,21 +57,46 @@ Rotación obligatoria: cada quien toca al menos una pieza fuera de su área.
 - **A y B → C:** `web/fixtures/paridad.json`: entradas y salidas de Python para que `features.js`
   y `red.js` den lo mismo (lo comprueba `make pruebas`).
 
-## Qué ya está (preliminar) y qué falta
+## Avances comprobados
 
-Hecho: la red en NumPy con sus pruebas (gradientes contra diferencias finitas y PyTorch), la
-extracción de puntos de D1, las features en Python y JavaScript, y los experimentos E1 a E3
-(resultados en `resultados/` y resumen en `NOTAS_ESTUDIO.md`).
+La base previa incluye la red densa y la GRU en NumPy, las features y sus versiones JavaScript,
+la demo bidireccional, el grabador y los resultados E1–E3, E8, P1–P3, P5 y P6.
 
-Falta, para repartir:
+Avance de Bernardo (`Berny-mk`), con apoyo del asistente en código y revisión:
 
-- **Demo (C):** página con la cámara, MediaPipe en el navegador, `features.js` + `red.js` con
-  `pesos.json`, las 3 letras más probables y la visualización de activaciones.
-- **Análisis (A o B):** matriz de confusión de la red; qué letras se confunden y por qué.
-- **Experimentos:** E4 (lasso en W(1)), E5 (curva de datos), E6 (otro dataset y clips propios),
-  E7 (calibración y «no sé»).
-- **Entrega (C):** Docker, hosting con HTTPS, `BITACORA.md` al día y el guion de la presentación.
+- Entorno preparado, datos/modelos locales organizados y verificados; 65 pruebas Python y
+  24 JavaScript aprobadas en la última ejecución.
+- Corrección del descarte y reanudación en `web/grabar.js`, dos pruebas nuevas y ejecución
+  de toda la suite JavaScript desde `make pruebas`.
+- Login incorporado a `proyecto.toml` y respuestas de repaso de los hitos 1–3 preparadas en
+  `NOTAS_ESTUDIO.md`. Falta explicarlas sin apoyo como pide el ejercicio.
+- Prueba con cámara y sesión piloto de `YO`, `ADIOS`, `COMER` y `DORMIR`. Formato y conversión
+  revisados. Una muestra de `COMER` tiene detección insuficiente y debe excluirse antes de
+  entrenar; el original no se modificó. No hay evaluación lingüística ni nuevos resultados
+  de entrenamiento con esta sesión.
 
-Revisar cada viernes cuántos commits y filas de bitácora tiene cada quien; si el trabajo se
-concentra en una persona, se reparte de nuevo. Hoy casi todo lo ha hecho Alexis: lo que sigue
-debería ser sobre todo de Nadia y Bernardo.
+## Próximos pasos
+
+| trabajo | participación prevista / estado |
+|---|---|
+| Depurar la sesión piloto, conservando el original | Bernardo; pendiente excluir la muestra corta y verificar las señas |
+| Grabar las mismas glosas con otro alias estable | Nadia; pendiente según el plan del equipo, sin sesión disponible en esta copia |
+| Reunir sesiones en Drive y descargar a `datos/propios/` | Equipo; acordar carpeta compartida, conservar originales y separar copias revisadas |
+| Importar las sesiones revisadas y ejecutar P1/P4; recalibrar y exportar | Responsable por acordar; todavía no ejecutado con los datos propios |
+| Elegir y congelar el modelo; evaluar la prueba reservada una vez | Equipo; UAEMex 10/11 y D1 18/20 siguen reservados |
+| Evaluar la inteligibilidad del avatar con señantes | Responsable por acordar; protocolo en `EVALUACION_HUMANA.md`, sin resultados registrados |
+| Matrices de confusión y análisis de errores | Responsable por acordar; usar validación para el diagnóstico |
+| Revisar el criterio de «no sé» | Responsable por acordar; P5 actualmente elige umbral cero |
+| Probar Docker y preparar demo/hosting y presentación | Responsable por acordar; Docker y publicación sin verificar |
+| Completar logins, bitácora con evidencia y PR de propuesta | Cada integrante agrega su login; el equipo abre el PR y confirma autorización para tres personas |
+
+El aporte actual de Bernardo cubre demo y datos. La distribución completa se acuerda entre
+los tres; se mantiene la rotación entre áreas. Antes de abrir un PR, correr `make pruebas`
+y `python3 ../../herramientas/revisar.py .` desde la carpeta del proyecto. El revisor aún
+rechaza el marcador `usuario-a` en `proyecto.toml`.
+
+Las grabaciones se comparten por Drive, no por GitHub. Solo se versionan código, documentación
+y resultados permitidos. No forzar la inclusión de `datos/` o `modelos/` con `git add -f`.
+
+Revisar cada viernes la distribución de commits y evidencia. La bitácora registra trabajo
+que no queda documentado por los commits, sin inventar resultados ni atribuir trabajo ajeno.

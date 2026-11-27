@@ -6,6 +6,7 @@ entorno:
 
 pruebas:
 	$(PY) -m pytest -q
+	node --test tests/web/*.test.mjs
 
 demo:
 	@echo "Abre http://localhost:8000/web/ (necesita modelos/pesos.json y modelos/hand_landmarker.task)"

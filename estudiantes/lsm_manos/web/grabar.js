@@ -78,7 +78,13 @@ function alCuadro(cuadro) {
 
 function descartarUltima() {
   const ultima = sesion.muestras.pop();
-  if (ultima) cola.unshift(ultima.glosa);
+  if (!ultima) return;
+  cola.unshift(ultima.glosa);
+  // El ciclo de cámara sigue activo aunque la cola haya terminado. Reanudarlo
+  // desde una seña nueva evita mezclar cuadros de la palabra que se estaba haciendo.
+  segmentador = new Segmentador();
+  grabando = true;
+  guardada = false;
   $("descartar").disabled = !sesion.muestras.length;
   mostrarProgreso();
 }
