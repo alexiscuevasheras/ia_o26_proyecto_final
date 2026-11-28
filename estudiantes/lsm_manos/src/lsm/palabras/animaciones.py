@@ -13,11 +13,15 @@ manos sí se detectan bien. Por eso:
   torso de quien seña casi no se mueve, y la pose detectada solo metía ruido);
 - la muñeca sale de la trayectoria 2D de la mano en el marco de los hombros
   (la misma de las features), pasada a metros con un ancho de hombros de
-  0.36 m; la profundidad se estima: más adelante cuanto más sube la mano;
+  0.36 m; la profundidad se estima por la altura, con lo que mide ITESO
+  (profundidad_manos.py);
 - el codo se resuelve con cinemática inversa de dos huesos;
 - la forma de la mano son sus coordenadas 3D («world», en metros), giradas a
   los ejes del avatar y apoyadas en la muñeca;
-- si quien seña es zurdo, se espeja: el avatar siempre seña con la derecha.
+- si quien seña es zurdo, se espeja: el avatar siempre seña con la derecha;
+- cada mano queda con la quiralidad de su brazo: si el seguimiento cruzó las
+  dos manos se descruzan (`descruzar`); si no, la profundidad estimada con una
+  sola cámara salió reflejada y se refleja de vuelta (`con_quiralidad`).
 
 Limpieza, porque una sola detección falsa deja un brazo levantado todo el clip:
 - se quitan las detecciones sueltas (rachas de menos de MINIMA_RACHA cuadros) y
@@ -85,6 +89,13 @@ ESQUELETO = {
 HOMBRO = {0: np.array(ESQUELETO[11]), 1: np.array(ESQUELETO[12])}  # brazo 0 = izquierdo
 POLO_CODO = {0: np.array([0.5, -1.0, -0.3]), 1: np.array([-0.5, -1.0, -0.3])}  # abajo, afuera y un poco atrás
 
+QUIRALIDAD_DUDOSA = 0.1  # palmas: con los dedos casi rectos el signo de `quiralidad` es ruido
+# (altura bajo los hombros, delante de la nariz), en anchos de hombro; de profundidad_manos.py.
+PROFUNDIDAD_POR_ALTURA = np.array([
+    [-0.9, -0.7, -0.5, -0.3, -0.1, 0.1, 0.3, 0.5, 0.7, 0.9, 1.1, 1.3],
+    [0.13, 0.27, 0.33, 0.36, 0.39, 0.42, 0.40, 0.38, 0.20, -0.02, -0.36, -0.41],
+])
+REPOSO_Z = 0.04  # la mano colgando, junto al muslo
 MINIMA_RACHA = 2
 PRESENCIA_MINIMA = 0.25
 RAMPA = 4  # cuadros para salir del reposo o volver a él
@@ -127,14 +138,17 @@ def remuestrear_en_tiempo(a, n):
 
 def reposo(brazo):
     """Muñeca colgando junto a la cadera."""
-    return HOMBRO[brazo] + np.array([0.03 if brazo == 0 else -0.03, -(BRAZO + ANTEBRAZO) * 0.97, 0.04])
+    return HOMBRO[brazo] + np.array([0.03 if brazo == 0 else -0.03, -(BRAZO + ANTEBRAZO) * 0.97, REPOSO_Z])
 
 
 def profundidad(altura):
-    """Las manos en reposo cuelgan junto al cuerpo (z ≈ 0.04); al subir al
-    espacio de señas quedan ~0.3 m al frente. `altura` en anchos de hombro
-    bajo los hombros (como en las features)."""
-    return 0.04 + 0.26 * np.clip((1.6 - altura) / 1.6, 0, 1)
+    """z de la muñeca según su altura (`altura` en anchos de hombro bajo los
+    hombros, como en las features): la mediana de ITESO de cuánto está delante
+    de la nariz (resultados/profundidad_manos.json), sin quedar detrás de la
+    mano en reposo. Antes se usaba una rampa que dejaba la mano a 0.3 m al
+    frente a la altura de la cara: el doble de lo medido."""
+    adelante = np.interp(altura, *PROFUNDIDAD_POR_ALTURA)
+    return np.maximum(ESQUELETO[0][2] + adelante * ANCHO_HOMBROS, REPOSO_Z)
 
 
 def sin_rachas_cortas(presente, minimo=MINIMA_RACHA):
@@ -211,7 +225,8 @@ def adelante_para_no_atravesar(puntos):
     dentro = (rel ** 2).sum(axis=1) < 1
     if dentro.any():
         superficie = CABEZA_RADIOS[2] * np.sqrt(np.clip(1 - rel[dentro, 0] ** 2 - rel[dentro, 1] ** 2, 0, None))
-        empuje = max(empuje, float(np.max(CABEZA_CENTRO[2] + superficie - puntos[dentro, 2])))
+        # El milímetro de más evita que el redondeo del JSON la deje rozando por dentro.
+        empuje = max(empuje, float(np.max(CABEZA_CENTRO[2] + superficie - puntos[dentro, 2])) + 0.001)
     frente = ((np.abs(puntos[:, 0]) < TORSO_ANCHO) & (puntos[:, 1] > TORSO_ALTURA[0])
               & (puntos[:, 1] < TORSO_ALTURA[1]) & (puntos[:, 2] < TORSO_FRENTE))
     if frente.any():
@@ -253,12 +268,54 @@ def codo_ik(hombro, muneca, polo):
     return hombro + BRAZO * (coseno * u + np.sqrt(1 - coseno ** 2) * v)
 
 
-def forma_3d(mano_3d, espejo):
-    """Puntos 3D de una mano relativos a su muñeca, en ejes del avatar."""
+def quiralidad(mano):
+    """Hacia qué lado se doblan los dedos respecto a n = (p5 − p0) × (p17 − p0), en
+    palmas. En ejes de mano derecha (como los del avatar), n sale por la palma de una
+    mano derecha y por el dorso de una izquierda; como los dedos se doblan hacia la
+    palma, sale positiva en una derecha y negativa en una izquierda. Cerca de 0 (mano
+    plana) no decide."""
+    n = np.cross(mano[5] - mano[0], mano[17] - mano[0])
+    n /= max(np.linalg.norm(n), 1e-9)
+    centro = mano[[0, 5, 9, 13, 17]].mean(axis=0)
+    puntas = mano[[8, 12, 16, 20]] - centro
+    return float(np.mean(puntas @ n) / max(np.linalg.norm(mano[9] - mano[0]), 1e-9))
+
+
+def con_quiralidad(forma, derecha):
+    """La profundidad de una sola cámara es ambigua: a veces MediaPipe da la mano
+    reflejada en z (o el seguimiento le pasa al brazo la forma de la otra mano), y
+    sale una mano izquierda en el brazo derecho, imposible de hacer. Reflejar z
+    respecto a la muñeca la deja con la quiralidad de su brazo y con la misma
+    imagen vista desde la cámara."""
+    q = quiralidad(forma)
+    if abs(q) > QUIRALIDAD_DUDOSA and (q > 0) != derecha:
+        return forma * np.array([1.0, 1.0, -1.0])
+    return forma
+
+
+def descruzar(manos, manos_3d):
+    """Devuelve copias con las manos intercambiadas en los cuadros donde el
+    seguimiento las cruzó: las dos tienen la forma de la otra mano (quiralidad al
+    revés) y la del brazo derecho quedó a la derecha de la imagen."""
+    manos, manos_3d = manos.copy(), manos_3d.copy()
+    for f in range(len(manos)):
+        if not np.isfinite(manos_3d[f]).all():
+            continue
+        q_izq, q_der = (quiralidad(manos_3d[f, brazo] * EJES) for brazo in (0, 1))
+        cruzadas = manos[f, 1, 0, 0] > manos[f, 0, 0, 0]
+        if q_izq > QUIRALIDAD_DUDOSA and q_der < -QUIRALIDAD_DUDOSA and cruzadas:
+            manos[f] = manos[f, ::-1]
+            manos_3d[f] = manos_3d[f, ::-1]
+    return manos, manos_3d
+
+
+def forma_3d(mano_3d, espejo, derecha):
+    """Puntos 3D de una mano relativos a su muñeca, en ejes del avatar, con la
+    quiralidad de la mano del brazo que la lleva."""
     m = mano_3d * EJES
     if espejo:
         m = m * np.array([-1.0, 1.0, 1.0])
-    return m - m[0]
+    return con_quiralidad(m - m[0], derecha)
 
 
 def sin_reposo_largo(manos, centro, escala, margen=3):
@@ -279,8 +336,9 @@ def clip_de_muestra(manos, manos_3d, centro, escala, espejo, n_cuadros=None):
     munecas = suavizar(munecas)
     formas = np.full_like(manos_3d, np.nan)
     for brazo in (0, 1):
-        formas[:, 1 - brazo if espejo else brazo] = [
-            forma_3d(m, espejo) if np.isfinite(m).all() else np.full((21, 3), np.nan) for m in manos_3d[:, brazo]]
+        destino = 1 - brazo if espejo else brazo
+        formas[:, destino] = [forma_3d(m, espejo, destino == 1) if np.isfinite(m).all() else np.full((21, 3), np.nan)
+                              for m in manos_3d[:, brazo]]
     presente &= np.isfinite(formas[:, :, 0, 0])
     formas = interpolar_faltantes(formas)
     if n_cuadros:
@@ -293,11 +351,13 @@ def clip_de_muestra(manos, manos_3d, centro, escala, espejo, n_cuadros=None):
         for brazo in (0, 1):
             w = alcanzable(HOMBRO[brazo], en_espacio_de_senas(muneca[brazo]))
             ok = visto[brazo] and np.isfinite(forma[brazo]).all()
-            w = w + [0, 0, adelante_para_no_atravesar(forma[brazo] + w if ok else w[None])]
+            # Otra vez después de interpolar: mezclar dos cuadros puede dejar una mano ambigua.
+            mano = con_quiralidad(forma[brazo], brazo == 1) if ok else None
+            w = w + [0, 0, adelante_para_no_atravesar(mano + w if ok else w[None])]
             w = alcanzable(HOMBRO[brazo], w)
             puntos[(15, 16)[brazo]] = w
             puntos[(13, 14)[brazo]] = codo_ik(HOMBRO[brazo], w, POLO_CODO[brazo])
-            lista_manos.append((forma[brazo] + w).round(4).tolist() if ok else None)
+            lista_manos.append((mano + w).round(4).tolist() if ok else None)
         cuadros.append({"cuerpo": np.array([puntos[k] for k in CUERPO_INDICES]).round(4).tolist(),
                         "manos": lista_manos})
     return cuadros
@@ -328,6 +388,7 @@ def animaciones_de_glosas(rutas):
                 continue
             X = secuencia(z["cuerpo"][a:b], z["manos"][a:b], aspecto, dominante[p], 16, respaldo.get(p))
             manos_3d = reordenar(z["manos_3d"][a:b], origen)  # mismas manos por brazo que en las features
+            manos, manos_3d = descruzar(manos, manos_3d)
             datos = (manos, manos_3d, centro, escala, dominante[p] == 0, None if es_iteso else CUADROS_UAEMEX)
             glosa = glosa_de(vocabulario, z["dataset"][i], z["clase"][i])
             afuera = fuera_del_espacio(manos, centro, escala, dominante[p] == 0)
@@ -359,9 +420,9 @@ def formas_de_letras(ruta_csv, por_letra=400, semilla=0):
         idx = rng.choice(idx, min(por_letra, len(idx)), replace=False)
         P = normalizar(d1.puntos[idx], d1.es_izquierda[idx], d1.aspecto[idx])
         mano = P[medoide(P)]
-        # normalizar deja la mano como la izquierda vista en la imagen; espejada
-        # queda la derecha, y luego pasa a los ejes del avatar.
-        mano = mano * np.array([-1.0, 1.0, 1.0]) * EJES * PALMA_METROS
+        # normalizar ya la deja como mano derecha: antes se espejaba otra vez y las
+        # 21 letras salían como mano izquierda en el brazo derecho (quiralidad < 0).
+        mano = con_quiralidad(mano * EJES * PALMA_METROS, derecha=True)
         letras[letra] = {"mano": mano.round(4).tolist()}
     return letras
 

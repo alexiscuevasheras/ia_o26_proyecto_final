@@ -7,19 +7,19 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
-const CONEXIONES_MANO = [
-  [0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11],
-  [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [0, 17], [17, 18], [18, 19], [19, 20],
-];
-const PALMA = [[0, 1, 5], [0, 5, 9], [0, 9, 13], [0, 13, 17]]; // triángulos sobre los puntos de la mano
+import {
+  DEDOS, anatomizar, codoNatural, cruz, escalar, espejo, manoRelajada, marcoMano, medio, mezclar, norma,
+  perpendicular, punto, restar, sumar, unitario,
+} from "./cinematica.js";
+
 // Largo de la palma (muñeca → nudillo del medio) con que se dibuja toda mano. Las
 // grabaciones miden distinto; un poco más grande que la real (~0.09 m) para que la
 // forma se lea a la distancia de la cámara, como en otros avatares de señas.
 const PALMA_AVATAR = 0.105;
-// Radio de cada punto de la mano en fracciones de la palma: más grueso en la base de
-// cada dedo y más fino en la punta; el pulgar, más grueso.
-const RADIO_PUNTO = [0.2, 0.17, 0.155, 0.14, 0.125, 0.15, 0.135, 0.122, 0.11, 0.155, 0.138, 0.124, 0.112,
-  0.15, 0.133, 0.12, 0.108, 0.14, 0.122, 0.11, 0.1];
+// Radio de cada dedo en fracciones de la palma, en su base y en la punta (pulgar a
+// meñique). Entre las dos el dedo se afina igual en cada falange (FINO).
+const RADIO_DEDO = [[0.13, 0.085], [0.105, 0.072], [0.108, 0.074], [0.1, 0.07], [0.088, 0.062]];
+const FINO = 0.88;
 
 // Tiempos en segundos (a velocidad 1×).
 const TRANSICION = 0.25;
@@ -45,28 +45,14 @@ const DIGRAFOS = new Set(["LL", "RR", "CH"]);
 // Dónde se deletrea: muñeca derecha frente al hombro derecho, relativa a ese hombro.
 const ESPACIO_DELETREO = [0.04, -0.06, 0.28];
 const POLO_CODO = { izq: [0.4, -1, -0.2], der: [-0.4, -1, -0.2] }; // el codo cae hacia abajo y afuera
+// Volumen del torso que el codo no atraviesa (metros, desde el centro de los hombros).
+const TORSO_CODO = { ancho: 0.15, frente: 0.1, abajo: -0.5 };
 
-const COLORES = { piel: 0xd9a27e, ropa: 0x3d5a80, pantalon: 0x2f3237, cabello: 0x2b2118, rasgos: 0x2a2226, ojos: 0xf4f1ec };
+const COLORES = {
+  piel: 0xd9a27e, una: 0xf0c4b0, ropa: 0x3d5a80, pantalon: 0x2f3237, cabello: 0x2b2118, rasgos: 0x2a2226, ojos: 0xf4f1ec,
+};
 
-// ---------- Vectores como arreglos [x, y, z] ----------
-
-const sumar = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const restar = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const escalar = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
-const punto = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const norma = (a) => Math.hypot(a[0], a[1], a[2]);
-const unitario = (a) => escalar(a, 1 / (norma(a) || 1));
-const cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const mezclar = (a, b, t) => sumar(a, escalar(restar(b, a), t));
-const medio = (a, b) => mezclar(a, b, 0.5);
-const espejo = (a) => [-a[0], a[1], a[2]];
 const suave = (t) => t * t * (3 - 2 * t);
-
-/** La componente de `v` perpendicular a `eje` (unitario); `otro` si casi no queda nada. */
-function perpendicular(v, eje, otro) {
-  const resto = restar(v, escalar(eje, punto(v, eje)));
-  return norma(resto) > 1e-3 ? unitario(resto) : perpendicular(otro, eje, [0, 0, 1]);
-}
 
 function mediana(valores) {
   const orden = [...valores].sort((a, b) => a - b);
@@ -92,16 +78,6 @@ function copiarPose(pose) {
 }
 
 /**
- * Marco propio de una mano derecha: x del meñique al índice, y hacia el dedo medio y
- * z = x × y, que en una mano derecha apunta al dorso (no a la palma).
- */
-function marcoMano(forma) {
-  const y = unitario(restar(forma[9], forma[0]));
-  const x = perpendicular(restar(forma[5], forma[17]), y, [1, 0, 0]);
-  return [x, y, cruz(x, y)];
-}
-
-/**
  * Coloca una forma de mano (derecha, cualquier orientación) en la muñeca, con los
  * dedos siguiendo al antebrazo y la palma hacia el cuerpo. La izquierda es su espejo.
  */
@@ -110,8 +86,9 @@ function orientarMano(forma, codo, muneca, esIzquierda) {
   if (esIzquierda) return orientarMano(forma, espejo(codo), espejo(muneca), false).map(espejo);
   const [fx, fy, fz] = marcoMano(forma);
   const y = unitario(restar(muneca, codo));
-  // El brazo derecho está en −x: el dorso mira hacia afuera (−x) y la palma hacia el cuerpo.
-  const z = perpendicular([-1, 0, 0], y, [0, 0, -1]);
+  // fz sale por la palma; el brazo derecho está en −x, así que la palma mira a +x (al
+  // cuerpo) y queda el pulgar adelante, como un brazo que cuelga relajado.
+  const z = perpendicular([1, 0, 0], y, [0, 0, 1]);
   const x = cruz(y, z);
   return forma.map((p) => {
     const q = restar(p, forma[0]);
@@ -214,7 +191,7 @@ function crearMateriales() {
     pantalon: material(COLORES.pantalon, { roughness: 0.9 }),
     cabello: material(COLORES.cabello, { roughness: 0.9 }),
     rasgos: material(COLORES.rasgos, { roughness: 0.3 }),
-    palma: material(COLORES.piel, { roughness: 0.5, side: THREE.DoubleSide }),
+    una: material(COLORES.una, { roughness: 0.3 }),
     ojos: material(COLORES.ojos, { roughness: 0.25 }),
   };
 }
@@ -234,6 +211,7 @@ const GEOMETRIA = {
   esfera: new THREE.SphereGeometry(1, 32, 20),
   capsula: new THREE.CapsuleGeometry(1, 1, 8, 16),
   cilindro: new THREE.CylinderGeometry(1, 1, 1, 20),
+  falange: new THREE.CylinderGeometry(FINO, 1, 1, 16), // arriba (la punta) más delgada
   torso: new THREE.LatheGeometry(PERFIL_TORSO, 48),
   pantalon: new THREE.LatheGeometry(PERFIL_PANTALON, 48),
   cabello: new THREE.SphereGeometry(1, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.55),
@@ -310,46 +288,62 @@ function crearCabeza(escena, materiales) {
   return cabeza;
 }
 
+// Volúmenes de la palma, en el marco de la mano (x al índice, y a los dedos, z a la palma)
+// y en largos de palma: el cuerpo de la palma, el talón junto a la muñeca, la eminencia
+// tenar (bajo el pulgar) y la hipotenar (del lado del meñique).
+const VOLUMENES_PALMA = [
+  { centro: [-0.04, 0.5, -0.01], radios: [0.3, 0.42, 0.13] },
+  { centro: [-0.02, 0.12, 0.0], radios: [0.24, 0.16, 0.13] },
+  { centro: [0.13, 0.36, 0.07], radios: [0.14, 0.24, 0.12] },
+  { centro: [-0.2, 0.42, 0.05], radios: [0.1, 0.32, 0.1] },
+];
+
+/** Las piezas de una mano: palma de volúmenes suaves, falanges que se afinan y uñas. */
 function crearMano(escena, materiales) {
-  const geometria = new THREE.BufferGeometry();
-  geometria.setAttribute("position", new THREE.BufferAttribute(new Float32Array(PALMA.length * 9), 3));
-  const palma = malla(escena, geometria, materiales.palma);
+  const piel = () => malla(escena, GEOMETRIA.esfera, materiales.piel);
   return {
-    palma,
-    cojin: malla(escena, GEOMETRIA.esfera, materiales.piel),
-    huesos: CONEXIONES_MANO.map(() => malla(escena, GEOMETRIA.cilindro, materiales.piel)),
-    nudos: Array.from({ length: 21 }, () => malla(escena, GEOMETRIA.esfera, materiales.piel)),
+    palma: VOLUMENES_PALMA.map(piel),
+    nudillos: [0, 1, 2].map(() => malla(escena, GEOMETRIA.cilindro, materiales.piel)),
+    falanges: DEDOS.map(() => [0, 1, 2].map(() => malla(escena, GEOMETRIA.falange, materiales.piel))),
+    articulaciones: DEDOS.map(() => [0, 1, 2, 3].map(piel)),
+    unas: DEDOS.map(() => malla(escena, GEOMETRIA.esfera, materiales.una)),
   };
 }
 
-/** La misma forma, escalada desde la muñeca para que la palma mida PALMA_AVATAR. */
-function aTamanoAvatar(puntos) {
-  const k = PALMA_AVATAR / (norma(restar(puntos[9], puntos[0])) || PALMA_AVATAR);
-  return puntos.map((p) => sumar(puntos[0], escalar(restar(p, puntos[0]), k)));
+function piezasDeMano(mano) {
+  return [...mano.palma, ...mano.nudillos, ...mano.falanges.flat(), ...mano.articulaciones.flat(), ...mano.unas];
 }
 
-function actualizarMano(mano, crudos) {
-  const visible = Boolean(crudos);
-  for (const m of [mano.palma, mano.cojin, ...mano.huesos, ...mano.nudos]) m.visible = visible;
-  if (!visible) return;
-  const puntos = aTamanoAvatar(crudos);
-  const palma = PALMA_AVATAR;
-  // Cada hueso toma el radio de su punto más delgado y cada nudo el suyo: el dedo se
-  // afina hacia la punta sin «cuentas» en las articulaciones.
-  CONEXIONES_MANO.forEach(([a, b], i) => {
-    colocarSegmento(mano.huesos[i], puntos[a], puntos[b], palma * Math.min(RADIO_PUNTO[a], RADIO_PUNTO[b]));
+/** Dibuja la mano ya anatómica ({puntos, palmares} de cinematica.js); izquierda si `esIzquierda`. */
+function actualizarMano(mano, anatomica, esIzquierda) {
+  for (const m of piezasDeMano(mano)) m.visible = Boolean(anatomica);
+  if (!anatomica) return;
+  const { puntos, palmares } = anatomica;
+  const L = PALMA_AVATAR;
+  // Una mano izquierda es el espejo de una derecha, y su marco, el espejo del de esa derecha.
+  const marco = marcoMano(esIzquierda ? puntos.map(espejo) : puntos);
+  const [x, y, z] = esIzquierda ? marco.map(espejo) : marco;
+  const enMano = (v) => sumar(puntos[0], escalar(sumar(sumar(escalar(x, v[0]), escalar(y, v[1])), escalar(z, v[2])), L));
+  VOLUMENES_PALMA.forEach(({ centro, radios }, i) => {
+    colocarEsfera(mano.palma[i], enMano(centro), 1);
+    orientarObjeto(mano.palma[i], cruz(y, z), y, z); // un elipsoide no distingue x de −x
+    mano.palma[i].scale.set(...escalar(radios, L));
   });
-  puntos.forEach((p, i) => colocarEsfera(mano.nudos[i], p, palma * RADIO_PUNTO[i]));
-  // El cojín de la palma: un elipsoide plano entre la muñeca y los nudillos, con los ejes de la mano.
-  const [x, y, z] = marcoMano(puntos);
-  mano.cojin.position.set(...mezclar(puntos[0], medio(puntos[5], puntos[17]), 0.55));
-  orientarObjeto(mano.cojin, x, y, z);
-  mano.cojin.scale.set(0.6 * norma(restar(puntos[5], puntos[17])), 0.55 * palma, 0.22 * palma);
-  const posiciones = mano.palma.geometry.attributes.position;
-  PALMA.flat().forEach((indice, k) => posiciones.setXYZ(k, ...puntos[indice]));
-  posiciones.needsUpdate = true;
-  mano.palma.geometry.computeVertexNormals();
-  mano.palma.geometry.computeBoundingSphere();
+  [[5, 9], [9, 13], [13, 17]].forEach(([a, b], i) => colocarSegmento(mano.nudillos[i], puntos[a], puntos[b], 0.1 * L));
+  DEDOS.forEach((base, d) => {
+    const [radioBase] = RADIO_DEDO[d];
+    const radios = [0, 1, 2, 3].map((k) => radioBase * FINO ** k * L);
+    for (let k = 0; k < 3; k++) colocarSegmento(mano.falanges[d][k], puntos[base + k], puntos[base + k + 1], radios[k]);
+    radios.forEach((r, k) => colocarEsfera(mano.articulaciones[d][k], puntos[base + k], r));
+    const [penultimo, punta] = [puntos[base + 2], puntos[base + 3]];
+    const largo = unitario(restar(punta, penultimo));
+    const dorso = escalar(palmares[d], -1);
+    const una = mano.unas[d];
+    colocarEsfera(una, sumar(mezclar(penultimo, punta, 0.62), escalar(dorso, radios[3] * 0.72)), 1);
+    const lado = cruz(largo, dorso);
+    orientarObjeto(una, lado, largo, dorso);
+    una.scale.set(radios[3] * 0.78, norma(restar(punta, penultimo)) * 0.42, radios[3] * 0.3);
+  });
 }
 
 function crearCuerpo(escena) {
@@ -363,10 +357,12 @@ function crearCuerpo(escena) {
       hombro: malla(escena, GEOMETRIA.esfera, materiales.ropa),
       brazo: malla(escena, GEOMETRIA.cilindro, materiales.ropa),
       codo: malla(escena, GEOMETRIA.esfera, materiales.ropa),
-      antebrazo: malla(escena, GEOMETRIA.cilindro, materiales.piel),
+      antebrazo: malla(escena, GEOMETRIA.falange, materiales.piel),
+      muneca: malla(escena, GEOMETRIA.esfera, materiales.piel),
       puno: malla(escena, GEOMETRIA.cilindro, materiales.ropa),
     })),
     manos: [crearMano(escena, materiales), crearMano(escena, materiales)],
+    alfasCodo: [null, null], // el codo de cada brazo en el cuadro anterior, para que no salte
   };
 }
 
@@ -400,19 +396,31 @@ function actualizarCuerpo(partes, pose, esqueleto) {
   partes.pantalon.quaternion.copy(partes.torso.quaternion);
   partes.pantalon.scale.copy(partes.torso.scale);
 
-  Object.values(esqueleto.brazos).forEach((br, i) => {
+  Object.entries(esqueleto.brazos).forEach(([lado, br], i) => {
     const piezas = partes.brazos[i];
-    const [hombro, codo, muneca] = [br.hombro, br.codo, br.muneca].map((j) => pose.cuerpo[j]);
+    const [hombro, codoDatos, muneca] = [br.hombro, br.codo, br.muneca].map((j) => pose.cuerpo[j]);
+    const mano = pose.manos[br.mano] && anatomizar(pose.manos[br.mano], { derecha: lado === "der", palma: PALMA_AVATAR });
+    let codo = codoDatos;
+    if (mano) {
+      const elegido = codoNatural({
+        hombro, muneca, ejeMano: unitario(restar(mano.puntos[9], mano.puntos[0])),
+        brazo: norma(restar(codoDatos, hombro)), antebrazo: norma(restar(muneca, codoDatos)),
+        polo: POLO_CODO[lado], alfaAnterior: partes.alfasCodo[i], torso: TORSO_CODO,
+      });
+      codo = elegido.codo;
+      partes.alfasCodo[i] = elegido.alfa;
+    }
+    actualizarMano(partes.manos[br.mano], mano, lado === "izq");
     const hacia = unitario(restar(hombro, hombros));
     const articulacion = sumar(hombro, escalar(hacia, -0.03 * k)); // adentro: el hombro redondea el torso
     colocarEsfera(piezas.hombro, sumar(articulacion, [0, -0.01 * k, 0]), 0.05 * k);
     colocarSegmento(piezas.brazo, articulacion, codo, 0.048 * k);
     colocarEsfera(piezas.codo, codo, 0.046 * k);
-    colocarSegmento(piezas.antebrazo, codo, muneca, 0.036 * k);
+    colocarSegmento(piezas.antebrazo, codo, muneca, 0.041 * k);
+    colocarEsfera(piezas.muneca, muneca, 0.041 * FINO * k);
     // Puño de la manga a medio antebrazo: la manga es corta, el resto es piel.
     colocarSegmento(piezas.puno, codo, mezclar(codo, muneca, 0.18), 0.043 * k);
   });
-  partes.manos.forEach((mano, m) => actualizarMano(mano, pose.manos[m]));
 }
 
 function crearLuces(escena, centro) {
@@ -434,15 +442,18 @@ function crearLuces(escena, centro) {
 
 /**
  * Crea el avatar en `canvas`. `eventos`: alCambiarToken(i | null),
- * alCambiarLetra(letra | null, nota | null), alTerminar().
+ * alCambiarLetra(letra | null, nota | null), alTerminar(). Devuelve
+ * {glosasDisponibles, reproducir(tokens), velocidad};
+ * los tokens son {tipo: "glosa", glosa} o {tipo: "deletreo", letras: [...]}.
  */
 export function crearAvatar(canvas, datos, eventos) {
   const esqueleto = crearEsqueleto(datos);
   const letras = datos.letras ?? {};
   const conMovimiento = new Set(datos.letras_con_movimiento ?? []);
   const manoGenerica = (letras.B ?? Object.values(letras)[0])?.mano ?? null;
-  const reposo = crearReposo(datos, esqueleto, manoGenerica);
-  const clips = new Map(Object.entries(datos.glosas).map(([g, glosa]) => [g, prepararClip(glosa, esqueleto, manoGenerica)]));
+  const relajada = manoRelajada(PALMA_AVATAR);
+  const reposo = crearReposo(datos, esqueleto, relajada);
+  const clips = new Map(Object.entries(datos.glosas).map(([g, glosa]) => [g, prepararClip(glosa, esqueleto, relajada)]));
   const fps = datos.fps;
 
   // Encuadre: de las manos en reposo a la coronilla; el torso sigue bajo el borde.
