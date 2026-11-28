@@ -45,9 +45,12 @@ export PYTHONPATH=src
 # 2. Puntos de cada seña (solo puntos: las fotos y videos se quedan locales)
 .venv/bin/python -m lsm.palabras.extraer uaemex datos/crudos/uaemex datos/secuencias_uaemex.npz
 .venv/bin/python -m lsm.palabras.extraer iteso datos/crudos/iteso datos/secuencias_iteso.npz
-# 3. Modelos para la página
+# 3. Modelos para la página (P5 calibra el «no sé» del ensamble de palabras; tarda ~1.5 h)
+.venv/bin/python -m lsm.palabras.experimentos.p5_no_se datos/secuencias_uaemex.npz \
+    --iteso datos/secuencias_iteso.npz --modelo pagina --salida resultados/p5_no_se_pagina.json
 .venv/bin/python -m lsm.palabras.exportar modelo modelos/palabras.json \
-    --uaemex datos/secuencias_uaemex.npz --iteso datos/secuencias_iteso.npz
+    --uaemex datos/secuencias_uaemex.npz --iteso datos/secuencias_iteso.npz \
+    --no-se resultados/p5_no_se_pagina.json
 .venv/bin/python -m lsm.palabras.animaciones modelos/animaciones.json \
     --secuencias datos/secuencias_uaemex.npz datos/secuencias_iteso.npz --letras datos/landmarks_d1.csv
 .venv/bin/python -m lsm.exportar pesos modelos/pesos.json   # letras (ver docs/DATOS.md para D1)
@@ -69,6 +72,20 @@ de `modelos/` en solo lectura):
 docker compose up --build   # abrir http://localhost:8000
 ```
 
+### Demo pública
+
+https://alexiscuevasheras.github.io/lsm-manos-demo/ (GitHub Pages, gratis y con HTTPS, que la
+cámara exige). Es un repo público aparte porque los modelos no caben en este (límite de 5 MB por
+archivo): el sitio copia `web/` junto a `modelos/`, así que las páginas leen `../modelos/` igual
+que en local. Para volver a publicar cuando cambien los modelos o la página:
+
+```bash
+make publicar-demo   # = PYTHONPATH=src .venv/bin/python -m lsm.publicar_demo (usa gh)
+```
+
+Publica lo que haya en tu carpeta, con o sin commit (el mensaje del repo de la demo dice de qué
+commit salió). `--solo-armar carpeta/` arma el sitio sin subirlo.
+
 ## Cómo funciona
 
 | Pieza | Dónde | Qué hace |
@@ -76,10 +93,12 @@ docker compose up --build   # abrir http://localhost:8000
 | Red densa (unidad 10) | `src/redneuronal/red.py` | `z(l) = W(l) a(l−1) + b(l)`, retropropagación, ridge/lasso |
 | GRU desde cero | `src/redneuronal/recurrente.py` | compuertas z, r; BPTT comprobada con diferencias finitas; Adam |
 | Features de letras | `src/lsm/features.py` | mano centrada en la muñeca, escalada por la palma, espejo canónico |
-| Features de señas | `src/lsm/palabras/secuencias.py` | 16 momentos × 126 números: muñecas en el marco de los hombros + forma de cada mano |
+| Features de señas | `src/lsm/palabras/secuencias.py` | 16 momentos × 126 números: muñecas en el marco de los hombros + forma de cada mano; la red les agrega ángulos de los dedos y distancias entre puntas |
+| Modelo de palabras | `src/lsm/palabras/modelos.py` | ensamble (P8): 6 GRU (3 semillas, hacia adelante y al revés) + regresión ridge sobre resúmenes en el tiempo, una sola capa softmax |
 | En el navegador | `web/secuencias.js`, `web/gru.js`, `web/red.js` | lo mismo que Python; pruebas de paridad a 1e-5 |
 | En vivo | `web/segmentador.js`, `web/en_vivo.js` | corta de reposo a reposo, distingue deletreo de palabras, «no sé» |
 | Voz → señas | `web/texto_a_glosas.js`, `web/avatar.js` | texto → glosas → avatar three.js con cinemática inversa para deletrear |
+| Práctica guiada | `web/practicar.js`, `web/practica.js`, `web/descripcion_sena.js` | elige una palabra, el avatar la muestra con su descripción (forma, lugar, movimiento), la haces y ves qué entendió la red; cada intento se califica antes de adaptar la capa de salida |
 
 **Extensiones fuera de las páginas de la unidad 10**, cada una derivada y probada:
 - salida softmax con entropía cruzada (`δ(L) = ŷ − y`, en `docs/NOTAS_ESTUDIO.md`);
@@ -104,8 +123,11 @@ elegir nada.
   | P4 | adaptación con k ejemplos | pendiente: necesita el dataset propio (ver abajo) |
   | P5 | calibración y «no sé» | ECE de 0.367 a 0.029 con temperatura 2.47; ningún umbral llega a 90 % respondiendo al menos al 20 %; AUROC conocidas/desconocidas 0.566 |
   | P5, + ITESO al entrenar | calibración del modelo de la página | ECE de 0.433 a 0.017 con temperatura 2.78; AUROC 0.491 |
+  | P5, ensamble de P8 + ITESO | el modelo de la página | acierta 0.229 (señas de UAEMex, personas nuevas; la GRU sola con ITESO, 0.110); ECE de 0.110 a 0.063 con temperatura 1.29; con umbral 0.3 responde al 23 % y acierta el 44 %; AUROC 0.498 |
   | P6 | diagnóstico con personas conocidas (división al azar) | UAEMex 0.121; ITESO 0.974; ITESO con 7 ejemplos por glosa 0.876 |
   | P7 | umbral de manos de MediaPipe 0.3 → 0.1 en UAEMex | cuadros sin mano de 26.9 % a 15.1 %; GRU de 0.107 a 0.146 (8 de 9 personas mejoran, Wilcoxon p = 0.008) |
+  | P8 | mejoras a la GRU, UAEMex, mismas particiones que P1 | ensamble de la página **0.276 ± 0.090 (top-5 0.493)** contra 0.146 de P1: mejoran las 9 personas (Wilcoxon p = 0.004). Por partes: geometría de la mano + 3 semillas 0.210; + apagar cuadros 0.230; + cabeza lineal 0.253; con 6 GRU y la cabeza lineal con aumento 0.276. No ayudaron: 100 épocas, aumento más fuerte, apagar 0.3 (sin diferencia significativa) |
+  | P8, extracción | buscar manos en recortes ampliados | cuadros sin mano de 15.1 % a 3.9 %; el ensamble sube a 0.296, pero solo mejoran 5 de 9 personas (p = 0.16): no se adoptó |
 
   **Qué dicen juntos.** P6 no mide generalización: las mismas personas están en entrenamiento
   y en evaluación. Sirve para ubicar el error. En ITESO la GRU acierta casi todo, incluso con
@@ -116,6 +138,9 @@ elegir nada.
   la repite. P7 ataca la calidad directamente: con fondo y ropa negros MediaPipe perdía la mano
   en el 27 % de los cuadros; bajando su umbral de confianza la pierde en el 15 % y todos los
   modelos mejoran. Todos los números de la tabla salen ya de la extracción con umbral 0.1.
+  P8 casi duplica el acierto con la misma extracción. Lo que más ayudó fue darle a la red
+  información que no cambia entre personas: los ángulos de los dedos, cuadros sin mano en el
+  aumento y, sobre todo, ensamblar varios modelos que se equivocan en cosas distintas.
 
   **Siguiente paso:** el dataset propio, grabado con `web/grabar.html` en las mismas
   condiciones que la demo (video continuo de cámara web, ~10 repeticiones por persona y
