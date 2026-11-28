@@ -1,23 +1,27 @@
-"""Exporta la GRU de palabras para la página y genera la prueba de paridad.
+"""Exporta el modelo de palabras para la página y genera la prueba de paridad.
 
 Uso:
     python -m lsm.palabras.exportar modelo modelos/palabras.json \
         --uaemex datos/secuencias_uaemex.npz [--iteso datos/secuencias_iteso.npz]
     python -m lsm.palabras.exportar paridad web/fixtures/paridad_palabras.json
 
-El modelo final se entrena con todas las personas menos las de prueba.
+El modelo final (`modelos.MODELO_PAGINA`) se entrena con todas las personas
+menos las de prueba. Es un ensamble, y se exporta como lo corre web/gru.js:
+cada GRU sin su capa de salida, la cabeza lineal con su estandarización y
+una sola capa de salida V, c sobre todos los resúmenes puestos uno tras otro
+(ver `modelos.combinar`: es el mismo modelo, no una aproximación). Así la
+adaptación de la página (web/adaptar.js) sigue reentrenando solo V y c.
 """
 
 import argparse
 import json
+from functools import partial
 from pathlib import Path
 
 import numpy as np
 
-from redneuronal.recurrente import gru_inicial, predecir
-
 from .conjunto import cargar, personas_de_prueba
-from .modelos import Estandar, ModeloGRU
+from .modelos import ConfigGRU, ConfigLineal, ModeloEnsamble, ModeloGRU, ModeloLineal, MODELO_PAGINA
 from .secuencias import D, T, secuencia
 
 
@@ -25,13 +29,36 @@ def _f32(a):
     return np.asarray(a, dtype=np.float32).astype(float).round(6).tolist()
 
 
-def modelo_a_json(red, estandar, glosas):
-    return {
-        "tipo": "gru", "T": T, "D": D, "glosas": list(glosas),
-        "params": {k: _f32(v) for k, v in red.p.items()},
-        "estandar": {"media": _f32(estandar.media), "desv": _f32(estandar.desv)},
-        "features": {"version": 1},
-    }
+def _f64(a):
+    """Para la paridad: 9 decimales dejan el error muy abajo de la tolerancia de la prueba."""
+    return np.asarray(a, dtype=float).round(9).tolist()
+
+
+def modelo_a_json(ensamble, glosas, redondear=True):
+    """ModeloEnsamble ya entrenado → dict de palabras.json. Las GRU van primero y
+    la cabeza lineal al final, en el mismo orden que sus bloques de V."""
+    numeros = _f32 if redondear else _f64
+
+    def estandar(e):
+        return {"media": numeros(e.media), "desv": numeros(e.desv)}
+
+    grus, bloques, c, lineal, bloque_lineal = [], [], 0, None, None
+    for modelo, (_, peso) in zip(ensamble.modelos, ensamble.miembros):
+        if isinstance(modelo, ModeloGRU):
+            p = modelo.red.p
+            grus.append({"params": {k: numeros(v) for k, v in p.items() if k not in ("V", "c")},
+                         "estandar": estandar(modelo.estandar),
+                         "geometria": modelo.config.geometria, "invertir": modelo.config.invertir})
+            bloques.append(peso * p["V"])
+            c = c + peso * p["c"]
+        else:
+            lineal = {"estandar": estandar(modelo.estandar), "geometria": modelo.config.geometria,
+                      "tramos": list(modelo.config.tramos)}
+            bloque_lineal = peso * modelo.W.T / modelo.escala
+            c = c + peso * modelo.b / modelo.escala
+    V = np.hstack(bloques + ([bloque_lineal] if lineal else []))
+    return {"tipo": "ensamble", "T": T, "D": D, "glosas": list(glosas), "grus": grus, "lineal": lineal,
+            "params": {"V": numeros(V), "c": numeros(c)}, "features": {"version": 2}}
 
 
 def calibracion(ruta_p5):
@@ -47,8 +74,8 @@ def entrenar_final(rutas):
     datos = datos.filtrar(~np.isin(datos.persona, list(personas_de_prueba(datos.persona))))
     glosas = sorted(set(datos.glosa))
     indice = {g: k for k, g in enumerate(glosas)}
-    modelo = ModeloGRU().ajustar(datos.X, np.array([indice[g] for g in datos.glosa]), len(glosas))
-    return modelo_a_json(modelo.red, modelo.estandar, glosas)
+    modelo = MODELO_PAGINA().ajustar(datos.X, np.array([indice[g] for g in datos.glosa]), len(glosas))
+    return modelo_a_json(modelo, glosas)
 
 
 def cuadros_de_prueba(rng, F):
@@ -96,19 +123,23 @@ def generar_paridad(semilla=0):
     manos[:, 1, :, :2] *= 0.3  # palmas chicas: escala comparable a los hombros
     casos.append(caso_de_paridad(cuerpo, manos, 4 / 3, None, None))
 
-    red = gru_inicial(D, 8, 5, semilla=semilla)
-    for v in red.p.values():
-        v += rng.normal(0, 0.1, v.shape)
-    estandar = Estandar(rng.normal(0, 0.1, D), rng.uniform(0.5, 2, D))
-    modelo = modelo_a_json(red, estandar, [f"G{k}" for k in range(5)])
-    red_f32 = red.copia()
-    for k in red_f32.p:
-        red_f32.p[k] = np.array(modelo["params"][k])
-    est = Estandar(np.array(modelo["estandar"]["media"]), np.array(modelo["estandar"]["desv"]))
+    modelo = ensamble_de_prueba(rng)
     for caso in casos:
-        X = est(np.array(caso["x"]))[:, :, None]
-        caso["probabilidades"] = predecir(red_f32, X)[:, 0].tolist()
-    return {"modelo": modelo, "casos": casos}
+        caso["probabilidades"] = modelo.probabilidades(np.array(caso["x"])[None])[0].tolist()
+    return {"modelo": modelo_a_json(modelo, [f"G{k}" for k in range(5)], redondear=False), "casos": casos}
+
+
+def ensamble_de_prueba(rng, K=5):
+    """Ensamble chico entrenado con datos al azar, con todas las piezas que corre la
+    página: una GRU con geometría, otra al revés en el tiempo y la cabeza lineal."""
+    X = rng.normal(0, 1, (40, T, D))
+    X[:, :, [62, D - 1]] = 1  # las dos manos presentes
+    y = np.arange(40) % K
+    gru = dict(oculta=8, epocas=2)
+    miembros = ((partial(ModeloGRU, ConfigGRU(geometria=True, apagar=0.15, **gru)), 0.3),
+                (partial(ModeloGRU, ConfigGRU(invertir=True, semilla=1, **gru)), 0.2),
+                (partial(ModeloLineal, ConfigLineal()), 0.5))
+    return ModeloEnsamble(miembros).ajustar(X, y, K)
 
 
 def main():

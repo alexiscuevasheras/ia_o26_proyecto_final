@@ -41,5 +41,5 @@ test("una seña completa produce una glosa o un «no sé» con 3 opciones", () =
   assert.equal(eventos.length, 1);
   assert.equal(eventos[0].tipo, "no_se"); // con umbral 0.99 y una red al azar
   assert.equal(eventos[0].opciones.length, 3);
-  assert.equal(eventos[0].resumen.length, 2 * paridad.modelo.params.U_z.length);
+  assert.equal(eventos[0].resumen.length, paridad.modelo.params.V[0].length);
 });

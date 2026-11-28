@@ -292,3 +292,80 @@ Dos detalles de método que conviene saber explicar:
 3. P5 da AUROC 0.566 entre señas conocidas y desconocidas. ¿Qué significa un AUROC de 0.5 y por
    qué la temperatura no lo mejora?
 4. ¿Por qué el umbral de P7 se eligió con la tasa de detección y no con la exactitud de P1?
+
+## Hito 7 · Casi el doble de acierto sin cambiar los datos (2026-11-28)
+
+### Qué hicimos
+
+P8 (`resultados/p8_mejoras.json`): con la misma validación, las mismas particiones y las mismas
+semillas que P1, probamos cambios uno por uno y los combinamos. Cada modelo se entrena una vez
+por pliegue y se guardan sus probabilidades; un ensamble es un promedio de ellas, así que todas
+las comparaciones son pareadas por persona (Wilcoxon, como en P7). La regla para adoptar un
+cambio se fijó antes: Wilcoxon p < 0.05 contra la variante de la que sale.
+
+| Variante (top-1, media ± desviación en 9 personas) | Resultado |
+|---|---|
+| GRU de P1 (línea base) | 0.146 ± 0.048 |
+| 3 semillas promediadas | 0.175 ± 0.055 |
+| + geometría de la mano | 0.210 ± 0.072 |
+| + apagar 15 % de cuadros de mano al entrenar | 0.230 ± 0.072 |
+| + cabeza lineal (mitad y mitad) | 0.253 ± 0.084 |
+| 6 GRU (3 al revés) + cabeza lineal con aumento: **modelo de la página** | **0.276 ± 0.090** (top-5 0.493; mejoran las 9 personas) |
+
+Probado y descartado (una semilla, contra la GRU con geometría y cuadros apagados, 0.183):
+100 épocas 0.183, aumento el doble de fuerte 0.190, apagar 30 % 0.194; ninguno con p < 0.05.
+Apagar 15 % sí pasó la regla con una semilla (0.161 → 0.183, p = 0.008); en el paso con 3
+semillas de la tabla (0.210 → 0.230) la prueba da p = 0.074.
+
+### Por qué funciona cada pieza
+
+- **Geometría de la mano.** Para cada dedo, el ángulo en sus tres articulaciones,
+  θ = arccos(u·v / ‖u‖‖v‖), con u y v los huesos que llegan a la articulación; más las distancias
+  entre puntas y de cada punta a la muñeca. Un ángulo no cambia si la mano gira o se ve más
+  grande: justo lo que cambia de una persona a otra. La red podría aprender esa función de los
+  60 números de la forma, pero con ~8 ejemplos por glosa no le alcanza; dársela hecha es un
+  sesgo inductivo útil. Se calcula dentro del modelo, después del aumento, para que siga a la
+  mano aumentada.
+- **Apagar cuadros.** En UAEMex MediaPipe no ve ninguna mano en el 15.1 % de los cuadros (P7), y
+  muchos más en que falta solo una. Si al entrenar se borra una mano al azar (15 % de los cuadros), la red
+  aprende a no depender de un cuadro en particular: es el mismo fallo que verá al evaluar.
+- **Ensambles.** Promediar modelos que se equivocan en cosas distintas baja la varianza del
+  error. Una sola GRU cambia con la semilla (P8: 0.146, 0.130 y 0.142); el promedio de las
+  tres, 0.175, es mejor que cualquiera.
+- **La cabeza lineal.** Una regresión ridge, W = (AᵀA + λI)⁻¹AᵀY en forma cerrada, sobre un
+  resumen de la seña completa: media, desviación, mínimo y máximo de cada columna en el tiempo,
+  más la media de cada mitad y de cada tercio (sin esos tramos no sabe qué pasa primero: 0.145;
+  con ellos, 0.176, igual que la GRU sola). Como resume, no le afectan los cuadros perdidos ni
+  la velocidad de la seña, y por eso se equivoca distinto que la GRU.
+
+### El ensamble es una sola capa softmax
+
+log softmax(z) = z − log Σ e^z, y el segundo término es el mismo para todas las clases. Así,
+softmax(Σ wᵢ log Pᵢ) = softmax(Σ wᵢ zᵢ): promediar logaritmos de probabilidades es lo mismo que
+sumar los logits con pesos. Por eso la página corre el ensamble como una sola capa
+ŷ = softmax(V r + c), con r = los resúmenes [h_T; h̄] de las 6 GRU seguidos del resumen
+estandarizado de la cabeza lineal, y los pesos wᵢ ya multiplicados en V y c. La adaptación a la
+persona (reentrenar V y c, convexo) funciona igual que antes, ahora sobre todo el ensamble.
+
+### Lo que no adoptamos aunque subía la media
+
+Buscar las manos que faltan en recortes donde se ven el doble de grandes baja los cuadros sin
+mano de 15.1 % a 3.9 %, y el ensamble sube a 0.296. Pero solo mejoran 5 de 9 personas (p = 0.16).
+La regla dice que no, y hay dos razones más para esperar: las manos nuevas pueden incluir
+detecciones falsas, y la cámara en vivo no hace recortes (la persona está más cerca y la mano
+se ve grande), así que entrenar con ellos cambiaría los datos respecto a la demo. Leer las fotos
+como video (seguimiento de MediaPipe) no recuperó manos (16.1 % → 16.5 % sin mano, tamiz de
+`resultados/p8_tamiz.json`).
+
+### Tres preguntas (contestar sin ver el código)
+
+1. ¿Por qué un ángulo entre huesos no cambia si la mano gira o se acerca a la cámara, y por qué
+   eso ayuda con personas nuevas?
+2. Demuestra que softmax(Σ wᵢ log softmax(zᵢ)) = softmax(Σ wᵢ zᵢ). ¿Qué permite eso en la página?
+3. Los tramos de la cabeza lineal se eligieron mirando esta misma validación. ¿Por qué eso hace
+   el 0.276 algo optimista, y qué número lo confirmaría sin trampa?
+
+Nota: la página entrena el ensamble también con ITESO (31 glosas más). Calibrado con P5
+(`resultados/p5_no_se_pagina.json`), acierta 0.229 de las señas de UAEMex de personas nuevas,
+contra 0.110 de la GRU sola con ITESO, y sale mucho mejor calibrado de origen (ECE 0.110 contra
+0.433): promediar modelos también suaviza la confianza exagerada de cada uno.

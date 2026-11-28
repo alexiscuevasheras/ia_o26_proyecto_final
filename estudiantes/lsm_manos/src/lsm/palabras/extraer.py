@@ -5,6 +5,13 @@ Por cada cuadro: 33 puntos del cuerpo (PoseLandmarker) y hasta 2 manos de
 muñeca queda más cerca, no a la etiqueta Left/Right de MediaPipe: con dos
 manos esa etiqueta se confunde a menudo y el cuerpo es más estable.
 
+Las fotos de una seña de UAEMex son cuadros seguidos. Con --video se leen
+como un video (cuadros a 15 fps inventados): MediaPipe sigue cada mano desde
+el cuadro anterior en vez de buscar la palma desde cero en cada foto, igual
+que la página en vivo (web/camara.js). Con --recortes, en las fotos con
+menos de dos manos se vuelven a buscar en 6 recortes que se traslapan
+(2/3 del alto, así que el detector ve la mano el doble de grande). Ver P8.
+
 Solo se guardan puntos. Las fotos y los videos (que muestran caras) se
 quedan en datos/crudos/ y nunca se suben.
 
@@ -74,11 +81,14 @@ def muestras_iteso(raiz):
 CONFIANZA_MANOS = 0.1
 _detectores = None
 _confianza_manos = CONFIANZA_MANOS
+_fotos_como_video = False
+_recortes = False
+SEPARACION_MINIMA = 0.08  # entre muñecas, en fracción de la imagen: más cerca es la misma mano
 
 
-def _iniciar(modo, confianza_manos=CONFIANZA_MANOS):
-    global _detectores, _confianza_manos
-    _confianza_manos = confianza_manos
+def _iniciar(modo, confianza_manos=CONFIANZA_MANOS, fotos_como_video=False, recortes=False):
+    global _detectores, _confianza_manos, _fotos_como_video, _recortes
+    _confianza_manos, _fotos_como_video, _recortes = confianza_manos, fotos_como_video, recortes
     corriendo = vision.RunningMode.VIDEO if modo == "video" else vision.RunningMode.IMAGE
     manos = vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(
         base_options=BaseOptions(model_asset_path=str(MODELO_MANOS)), running_mode=corriendo,
@@ -109,14 +119,44 @@ def puntos_de_cuadro(rgb, tiempo_ms=None):
     if r_cuerpo.pose_landmarks:
         cuerpo[:] = [(p.x, p.y, p.z, p.visibility) for p in r_cuerpo.pose_landmarks[0]]
         cuerpo_3d[:] = [(p.x, p.y, p.z) for p in r_cuerpo.pose_world_landmarks[0]]
+    detectadas = _manos_de(r_manos)
+    if _recortes and tiempo_ms is None and len(detectadas) < 2:
+        detectadas += manos_en_recortes(rgb, manos_det, detectadas)
     manos = np.full((2, 21, 3), np.nan, np.float32)
     manos_3d = np.full((2, 21, 3), np.nan, np.float32)
-    for lm, mundo in zip(r_manos.hand_landmarks, r_manos.hand_world_landmarks):
-        mano = np.array([(p.x, p.y, p.z) for p in lm], np.float32)
+    for mano, mundo in detectadas:
         lado = lado_de_mano(mano, cuerpo, manos)
-        manos[lado] = mano
-        manos_3d[lado] = [(p.x, p.y, p.z) for p in mundo]
+        manos[lado], manos_3d[lado] = mano, mundo
     return cuerpo, manos, cuerpo_3d, manos_3d
+
+
+def _manos_de(resultado):
+    """[(puntos de imagen, puntos «world»)] de un resultado de HandLandmarker."""
+    def arreglo(puntos):
+        return np.array([(p.x, p.y, p.z) for p in puntos], np.float32)
+    pares = zip(resultado.hand_landmarks, resultado.hand_world_landmarks)
+    return [(arreglo(lm), arreglo(mundo)) for lm, mundo in pares]
+
+
+def manos_en_recortes(rgb, detector, ya):
+    """Manos nuevas (hasta completar dos) halladas en recortes cuadrados de 2/3 del
+    alto: tres a lo ancho por dos a lo alto. Las coordenadas se pasan a las de la
+    imagen completa; una mano cuya muñeca queda a menos de SEPARACION_MINIMA de
+    otra ya hallada es la misma y se ignora."""
+    alto, ancho = rgb.shape[:2]
+    lado = 2 * alto // 3
+    nuevas = []
+    for x0 in (0, (ancho - lado) // 2, ancho - lado):
+        for y0 in (0, alto - lado):
+            recorte = np.ascontiguousarray(rgb[y0:y0 + lado, x0:x0 + lado])
+            for mano, mundo in _manos_de(detector.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=recorte))):
+                mano[:, 0] = (mano[:, 0] * lado + x0) / ancho
+                mano[:, 1] = (mano[:, 1] * lado + y0) / alto
+                mano[:, 2] *= lado / ancho  # z viene en la escala del ancho del recorte
+                vistas = [m for m, _ in ya + nuevas]
+                if len(vistas) < 2 and all(np.linalg.norm(mano[0, :2] - v[0, :2]) > SEPARACION_MINIMA for v in vistas):
+                    nuevas.append((mano, mundo))
+    return nuevas
 
 
 def lado_de_mano(mano, cuerpo, ya):
@@ -134,12 +174,15 @@ def lado_de_mano(mano, cuerpo, ya):
 def procesar(muestra):
     cuadros, aspecto = [], 1.0
     if muestra.dataset == "uaemex":
-        for foto in muestra.archivos:
+        if _fotos_como_video:
+            _iniciar("video", _confianza_manos, True, _recortes)
+        for i, foto in enumerate(muestra.archivos):
             bgr = cv2.imread(str(foto))
             if bgr is None:
                 continue
             aspecto = bgr.shape[1] / bgr.shape[0]
-            cuadros.append(puntos_de_cuadro(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)))
+            tiempo = int(1000 * i / FPS_ITESO) if _fotos_como_video else None
+            cuadros.append(puntos_de_cuadro(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), tiempo))
     else:
         _iniciar("video", _confianza_manos)  # VIDEO exige tiempos crecientes: detectores nuevos por video
         cap = cv2.VideoCapture(str(muestra.archivos[0]))
@@ -197,12 +240,15 @@ def main():
     ap.add_argument("--procesos", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     ap.add_argument("--confianza-manos", type=float, default=CONFIANZA_MANOS,
                     help="umbral de detección y presencia de manos de MediaPipe")
+    ap.add_argument("--video", action="store_true", help="UAEMex: leer las fotos de cada seña como un video")
+    ap.add_argument("--recortes", action="store_true", help="UAEMex: buscar las manos que falten en recortes")
     args = ap.parse_args()
 
     muestras = (muestras_uaemex if args.dataset == "uaemex" else muestras_iteso)(args.raiz)
     print(f"{args.dataset}: {len(muestras)} muestras", flush=True)
     resultados = []
-    with ProcessPoolExecutor(args.procesos, initializer=_iniciar, initargs=("imagen", args.confianza_manos)) as ejecutor:
+    opciones = ("imagen", args.confianza_manos, args.video, args.recortes)
+    with ProcessPoolExecutor(args.procesos, initializer=_iniciar, initargs=opciones) as ejecutor:
         for i, r in enumerate(ejecutor.map(procesar, muestras, chunksize=4), 1):
             resultados.append(r)
             if i % 200 == 0:

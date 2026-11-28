@@ -158,3 +158,31 @@ export function remuestrear(x, t = T) {
 export function secuencia(cuadros, aspecto, dominante = null, t = T, centroRespaldo = null) {
   return remuestrear(cuadrosAEntrada(cuadros, aspecto, dominante, centroRespaldo).x, t);
 }
+
+const DEDOS = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [0, 9, 10, 11, 12], [0, 13, 14, 15, 16], [0, 17, 18, 19, 20]];
+const PUNTAS = [4, 8, 12, 16, 20];
+
+/** 30 números de una mano (ver geometria_de_mano en secuencias.py): ángulos de flexión y distancias. */
+function geometriaDeMano(forma, presencia) {
+  const P = [[0, 0, 0]];
+  for (let i = 0; i < 60; i += 3) P.push(forma.slice(i, i + 3));
+  const resta = (a, b) => a.map((v, k) => v - b[k]);
+  const norma = (v) => Math.hypot(...v);
+  const angulos = DEDOS.flatMap((dedo) => [1, 2, 3].map((k) => {
+    const u = resta(P[dedo[k - 1]], P[dedo[k]]);
+    const v = resta(P[dedo[k + 1]], P[dedo[k]]);
+    const coseno = u.reduce((s, ui, j) => s + ui * v[j], 0) / (norma(u) * norma(v) + 1e-6);
+    return Math.acos(Math.min(1, Math.max(-1, coseno)));
+  }));
+  const entrePuntas = PUNTAS.flatMap((i, a) => PUNTAS.slice(a + 1).map((j) => norma(resta(P[i], P[j]))));
+  const aMuneca = PUNTAS.map((i) => norma(P[i]));
+  return [...angulos, ...entrePuntas, ...aMuneca].map((v) => v * presencia);
+}
+
+/** Cada fila de D números más la geometría de las dos manos (con_geometria en secuencias.py). */
+export function conGeometria(x) {
+  return x.map((fila) => [
+    ...fila,
+    ...[0, POR_MANO].flatMap((b) => geometriaDeMano(fila.slice(b + 2, b + 62), fila[b + 62])),
+  ]);
+}
