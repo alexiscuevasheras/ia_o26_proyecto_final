@@ -18,7 +18,7 @@ const botonRepetir = $("repetir");
 const parcial = $("parcial");
 
 async function leerJSON(ruta) {
-  const respuesta = await fetch(ruta);
+  const respuesta = await fetch(ruta, { cache: "no-cache" }); // ver cargarJSON en senas.js
   if (!respuesta.ok) throw new Error(`no encontré ${ruta} (${respuesta.status})`);
   return respuesta.json();
 }

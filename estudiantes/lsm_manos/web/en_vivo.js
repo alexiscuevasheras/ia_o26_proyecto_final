@@ -46,10 +46,17 @@ export class TraductorEnVivo {
     this.modelo = modeloPalabras;
     this.letras = redLetras;
     this.umbral = umbral;
+    this.deletrear = true; // al practicar una palabra se apaga: toda seña va a la GRU
     this.segmentador = new Segmentador();
     this.recientes = [];
     this.centro = null;
     this.votosDominancia = [0, 0];
+    this.reiniciarLetra();
+  }
+
+  /** Olvida la seña a medias (p. ej. al empezar un intento); el marco y la dominancia se quedan. */
+  reiniciarSena() {
+    this.segmentador = new Segmentador();
     this.reiniciarLetra();
   }
 
@@ -92,7 +99,7 @@ export class TraductorEnVivo {
 
   revisarLetra(cuadro, aspecto, marco) {
     const mano = cuadro.manos[this.dominante];
-    if (!this.letras || !mano) return null;
+    if (!this.letras || !this.deletrear || !mano) return null;
     const muneca = [(mano[0][0] * aspecto) / marco.escala, mano[0][1] / marco.escala];
     const velocidad = this.ultimaMuneca ? Math.hypot(muneca[0] - this.ultimaMuneca[0], muneca[1] - this.ultimaMuneca[1]) : Infinity;
     this.ultimaMuneca = muneca;
