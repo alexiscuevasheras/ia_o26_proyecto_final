@@ -92,6 +92,18 @@ El resumen informa top-1, top-3 y frecuencia de «no sé» antes y después de c
 por alias; en la media cada persona pesa igual. Revisa los registros antes de versionar
 el resultado: todavía no hay sesiones humanas publicadas en `resultados/`.
 
+Para la comprensión del avatar, coloca las respuestas descargadas en el mismo directorio
+y resume por persona y por tipo de clip:
+
+```bash
+PYTHONPATH=src .venv/bin/python -m lsm.palabras.analizar_avatar \
+  datos/evaluaciones/avatar_*.json --salida resultados/humana_avatar.json
+```
+
+El resumen separa glosas y deletreo, y calcula comprensión y naturalidad media de 1 a 5.
+Revisa los comentarios antes de compartirlos para retirar datos personales. La evaluación
+del avatar todavía no tiene respuestas reales publicadas.
+
 Con Docker (probado con Docker 29.5; la imagen pesa ~200 MB y no lleva modelos, que se montan
 de `modelos/` en solo lectura):
 
