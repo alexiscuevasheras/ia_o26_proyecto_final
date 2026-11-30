@@ -31,6 +31,25 @@ def test_gradiente_coincide_con_diferencias_finitas():
             assert abs(numerico - g[nombre][idx]) < 1e-6 * max(1.0, abs(numerico)), (nombre, idx)
 
 
+def test_gradiente_con_abandono_del_resumen():
+    """Con una máscara fija sobre [h_T; h̄] la BPTT sigue siendo la derivada exacta."""
+    X, Y = datos()
+    red = gru_inicial(3, 4, 3, semilla=5)
+    mascara = (np.random.default_rng(6).random((8, X.shape[2])) > 0.5) / 0.5
+    _, g = gradiente(red, X, Y, mu=1e-2, mascara=mascara)
+    h = 1e-6
+    for nombre, P in red.p.items():
+        idx = tuple(np.unravel_index(P.size // 2, P.shape))
+        original = P[idx]
+        P[idx] = original + h
+        mas, _ = gradiente(red, X, Y, mu=1e-2, mascara=mascara)
+        P[idx] = original - h
+        menos, _ = gradiente(red, X, Y, mu=1e-2, mascara=mascara)
+        P[idx] = original
+        numerico = (mas - menos) / (2 * h)
+        assert abs(numerico - g[nombre][idx]) < 1e-6 * max(1.0, abs(numerico)), (nombre, idx)
+
+
 def test_aprende_cual_entrada_se_encendio_primero():
     """Clase = canal que se enciende en el primer paso; después todo es ruido.
     Solo se resuelve recordando a lo largo de la secuencia."""

@@ -94,11 +94,19 @@ def entropia_cruzada(Y_gorro, Y):
     return float(-np.mean(np.sum(Y * np.log(np.clip(Y_gorro, 1e-12, None)), axis=0)))
 
 
-def gradiente(red, X, Y, mu=0.0):
+def gradiente(red, X, Y, mu=0.0, mascara=None):
     """BPTT de un lote. Devuelve (pérdida, {nombre: ∇}). Con softmax y entropía
-    cruzada el error de salida es ŷ − y, igual que en red.py."""
+    cruzada el error de salida es ŷ − y, igual que en red.py.
+
+    `mascara` (2n × m, ya dividida entre 1 − p) es el abandono (dropout
+    invertido) del resumen [h_T; h̄] al entrenar: la capa de salida ve el resumen
+    con algunos números apagados y el gradiente solo regresa por los que
+    quedaron. Como se divide entre 1 − p, al predecir no se apaga nada."""
     p = red.p
     Y_gorro, (X, H, Zs, Rs, Cs, resumen) = adelante(red, X)
+    if mascara is not None:
+        resumen = resumen * mascara
+        Y_gorro = _softmax(p["V"] @ resumen + p["c"][:, None])
     T, _, m = X.shape
     n = red.d_oculta
     g = {k: np.zeros_like(v) for k, v in p.items()}
@@ -107,6 +115,8 @@ def gradiente(red, X, Y, mu=0.0):
     g["V"] = delta @ resumen.T
     g["c"] = delta.sum(axis=1)
     d_resumen = p["V"].T @ delta
+    if mascara is not None:
+        d_resumen = d_resumen * mascara
     d_promedio = d_resumen[n:] / T  # cada h_t recibe 1/T del promedio
     dh = d_resumen[:n] + d_promedio
     for t in range(T - 1, -1, -1):
