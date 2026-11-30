@@ -39,7 +39,8 @@ function leerLista(glosasValidas) {
   const error = $("error-lista");
   if (desconocidas.length) {
     error.textContent = `No están en el vocabulario: ${desconocidas.join(", ")}. Corrígelas o bórralas. `
-      + "Las frases van con guiones (BUENOS-DIAS) y la lista que trae la página ya está bien escrita.";
+      + "Si es una seña de varias palabras, van unidas con guion (BUENOS-DIAS); la lista que trae "
+      + "la página ya está bien escrita.";
   } else if (!validas.length) {
     error.textContent = "La lista está vacía.";
   } else {
