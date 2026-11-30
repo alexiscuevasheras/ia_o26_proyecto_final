@@ -32,8 +32,9 @@ y P4 junto con la sesión p2 de Nadia. El JSON y los archivos derivados de `dato
 repo: esa carpeta está ignorada y el equipo comparte los datos por Drive. Por ello los commits de
 Bernardo documentan código y avances, pero no contienen el archivo de su grabación. Los resultados
 del piloto sí están versionados; Nadia registró la ejecución de P1 y P4 en `BITACORA.md`. Para
-dejar evidencia individual de la grabación sin publicar los datos, falta una fila de Bernardo en
-la bitácora con un enlace verificable al archivo privado o a su registro de entrega.
+dejar evidencia individual de la grabación sin publicar los datos, Bernardo añadió una fila a la
+bitácora con el PR #2 como evidencia pública indirecta; conviene complementarla con un enlace
+verificable al registro privado de Drive.
 
 ## Tareas
 

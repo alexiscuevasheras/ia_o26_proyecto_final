@@ -33,6 +33,7 @@ Pruebas (Python 3.12+ y Node 20+):
 make entorno     # crea .venv con numpy, pytest y las herramientas de comprobación
 make pruebas     # gradientes contra diferencias finitas, paridad Python–JavaScript, etc.
 make modelos     # descarga los cinco archivos de la demo y verifica tamaño y prefijo SHA-256
+make resumen     # genera tabla Markdown y gráfica SVG desde resultados/*.json
 ```
 
 Datos y modelos (no se suben al repo; `datos/` y `modelos/` están ignorados). Detalle en
@@ -68,6 +69,12 @@ Demo local:
 ```bash
 make demo        # abrir http://localhost:8000/web/ en Chrome (pide la cámara)
 ```
+
+Para medir la demo con una persona, abre `web/evaluar.html` junto a `web/index.html`: el
+formulario registra manualmente cada intento y descarga un JSON sin video. El protocolo está en
+[`docs/EVALUACION_HUMANA.md`](docs/EVALUACION_HUMANA.md). Antes de importar una sesión nueva de
+`web/grabar.html`, revisa sus repeticiones por glosa con
+`PYTHONPATH=src .venv/bin/python -m lsm.palabras.revisar_sesion datos/propios/*.json`.
 
 Con Docker (probado con Docker 29.5; la imagen pesa ~200 MB y no lleva modelos, que se montan
 de `modelos/` en solo lectura):

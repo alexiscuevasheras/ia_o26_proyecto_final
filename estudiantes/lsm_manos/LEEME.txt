@@ -420,6 +420,7 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
      Después, cada quien en su compu (bajando de «propios» todas las sesiones):
        mkdir -p datos/propios   # ahí van los JSON (datos/ no se sube)
        .venv/bin/python -m lsm.palabras.revisar_sesion datos/propios/*.json
+       #   resume por glosa grabadas/válidas, cortes, cuadros sin mano y duración estimada;
        #   dice qué sesiones NO USAR (p. ej. muchas repeticiones cortadas por tiempo): moverlas
        #   a datos/propios_descartadas/ para que el siguiente comando no las tome
        .venv/bin/python -m lsm.palabras.importar_propios datos/propios/*.json \
@@ -436,7 +437,9 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
   5. Preguntas pendientes al profesor: ¿equipo de 3 permitido?, ¿modelos dentro de Docker o
      montados?, fecha de entrega.
   6. Evaluación humana del avatar con señantes (protocolo en docs/EVALUACION_HUMANA.md).
-  7. BITACORA.md ya tiene registros de Nadia; Bernardo debe añadir su evidencia tras integrar su PR.
+  7. BITACORA.md ya tiene registros de Nadia y una fila de Bernardo sobre la grabación p1.
+     Esta fila usa evidencia pública indirecta (PR #2);
+     falta reemplazarla o complementarla con un enlace directo verificable del Drive privado.
   8. Decidir si se borra la carpeta vieja Redes/lsm_manos/ (fuera del repo, en la compu de Alexis).
 
   Ideas técnicas que siguen, por si sobra tiempo:
