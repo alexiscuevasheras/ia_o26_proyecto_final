@@ -80,6 +80,18 @@ Para medir comprensión del avatar, usa `web/evaluar_avatar.html` con `web/voz.h
 `lsm.palabras.analizar_vivo` y `lsm.palabras.analizar_avatar` resumen sus JSON cuando haya
 sesiones reales, separados por persona y fase o tipo de clip.
 
+Para resumir las sesiones reales de señas → texto, guarda los JSON descargados en
+`datos/evaluaciones/` y ejecuta desde esta carpeta:
+
+```bash
+PYTHONPATH=src .venv/bin/python -m lsm.palabras.analizar_vivo \
+  datos/evaluaciones/evaluacion_*.json --salida resultados/humana_senas.json
+```
+
+El resumen informa top-1, top-3 y frecuencia de «no sé» antes y después de corregir,
+por alias; en la media cada persona pesa igual. Revisa los registros antes de versionar
+el resultado: todavía no hay sesiones humanas publicadas en `resultados/`.
+
 Con Docker (probado con Docker 29.5; la imagen pesa ~200 MB y no lleva modelos, que se montan
 de `modelos/` en solo lectura):
 
