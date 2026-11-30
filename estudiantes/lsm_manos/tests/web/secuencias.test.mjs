@@ -5,8 +5,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { secuencia } from "../../web/secuencias.js";
-import { adelanteGRU } from "../../web/gru.js";
+import { extraccionesDeSena, manosFiltradas, secuencia } from "../../web/secuencias.js";
+import { adelanteExtracciones, adelanteGRU } from "../../web/gru.js";
 
 const TOL = 1e-5;
 const paridad = JSON.parse(readFileSync(new URL("../../web/fixtures/paridad_palabras.json", import.meta.url)));
@@ -32,4 +32,27 @@ test("gru: mismas probabilidades que Python", () => {
     const { probabilidades } = adelanteGRU(paridad.modelo, caso.x);
     cerca(probabilidades, caso.probabilidades, `caso ${n}`);
   });
+});
+
+test("gru: con varias extracciones promedia como Python", () => {
+  const xs = paridad.extracciones.casos.map((k) => paridad.casos[k].x);
+  const { probabilidades } = adelanteExtracciones(paridad.modelo, xs);
+  cerca(probabilidades, paridad.extracciones.probabilidades, "tres extracciones");
+});
+
+test("filtrada: mismas manos que conjunto.filtrada en Python", () => {
+  const { manos, manos_recortes: recortes, filtrada } = paridad.filtrada;
+  const obtenidas = manosFiltradas(manos, recortes);
+  obtenidas.forEach((cuadro, f) => cuadro.forEach((mano, i) => {
+    if (filtrada[f][i] === null) assert.equal(mano, null, `cuadro ${f}, mano ${i}`);
+    else cerca(mano.flat(), filtrada[f][i].flat(), `cuadro ${f}, mano ${i}`);
+  }));
+});
+
+test("extracciones de una seña sin recortes: las tres son la normal", () => {
+  const cuadros = paridad.casos[0].cuadros;
+  const [normal, recortes, filtrada] = extraccionesDeSena(cuadros);
+  assert.deepEqual(normal, cuadros.map(({ cuerpo, manos }) => ({ cuerpo, manos })));
+  assert.deepEqual(recortes, normal);
+  assert.deepEqual(filtrada, normal);
 });

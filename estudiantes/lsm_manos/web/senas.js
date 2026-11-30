@@ -151,7 +151,7 @@ function alError(error) {
 
 async function main() {
   const [detectores, modelo, letras, vocab] = await Promise.all([
-    cargarDetectores(), cargarJSON(RUTAS.palabras), cargarJSON(RUTAS.letras), cargarJSON(RUTAS.vocabulario),
+    cargarDetectores({ recortes: true }), cargarJSON(RUTAS.palabras), cargarJSON(RUTAS.letras), cargarJSON(RUTAS.vocabulario),
   ]);
   if (modelo.tipo !== "ensamble") {
     throw new Error("modelos/palabras.json tiene el formato viejo (una sola GRU): vuelve a exportarlo (LEEME, 2.2)");
