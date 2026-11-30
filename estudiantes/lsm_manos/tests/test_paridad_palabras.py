@@ -70,6 +70,6 @@ def test_zurdo_y_diestro_dan_la_misma_entrada():
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
 def test_javascript_reproduce_a_python():
-    resultado = subprocess.run(["node", "--test", "tests/web/secuencias.test.mjs"], cwd=CARPETA,
-                               capture_output=True, text=True)
+    pruebas = ["tests/web/secuencias.test.mjs", "tests/web/palabras_compacto.test.mjs"]
+    resultado = subprocess.run(["node", "--test", *pruebas], cwd=CARPETA, capture_output=True, text=True)
     assert resultado.returncode == 0, resultado.stdout + resultado.stderr

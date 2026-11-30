@@ -68,12 +68,19 @@ Es un ensamble (experimentos P8 y P9): varias GRU, varias TCN y una cabeza linea
      "geometria": true, "invertir": false}
   ],
   "lineal": {"estandar": {"media": [...], "desv": [...]}, "geometria": true, "tramos": [2, 3]},
-  "params": {"V": [[...]], "c": [...]},
+  "params": {"V": {"forma": [280, 3978], "float16": "base64..."}, "c": [...]},
+  "pesos": "float16",
   "temperatura": 1.7,
   "umbral": 0.35,
   "features": {"version": 3}
 }
 ```
+
+- `pesos` dice cómo vienen las matrices de todos los `params` (las W y U de las GRU, las de las TCN y V):
+  - `"float16"`: cada matriz es `{"forma": [filas, columnas], "float16": "..."}`, sus números en float16 little-endian, fila tras fila, en base64. Los vectores (sesgos, `c`) y las `estandar` siguen como listas. `web/gru.js` (`descompactar`, que `senas.js` llama al cargar) y `lsm/palabras/pagina.py` lo decodifican a los mismos números exactos.
+  - Sin el campo: las matrices vienen como listas de listas (el formato de antes, que la página sigue leyendo). En el ejemplo de arriba las de las GRU y TCN se muestran así por brevedad.
+  - Con float16 el modelo pasa de 24.6 MB a 6.4 MB y ninguna predicción top-1 cambia en las señas de UAEMex 01–09 (`resultados/compresion_modelo.json`; esas personas están en su entrenamiento, así que mide fidelidad, no generalización). int8 con escala por fila daba 3.4 MB pero cambiaba 3 predicciones de 2198.
+  - `python -m lsm.palabras.exportar modelo` ya escribe float16; `python -m lsm.palabras.exportar compactar entrada salida` convierte uno viejo sin reentrenar.
 
 - La entrada x (T × D) es la de `lsm/palabras/secuencias.py`. `web/secuencias.js` la reproduce y una prueba de paridad compara las dos.
 - Cada GRU lee x (o x con la geometría de las manos, `secuencias.con_geometria`, si `geometria`; al revés en el tiempo si `invertir`), estandarizada con su `estandar`, y da su resumen [h_T; h̄]. Sus `params` no traen V ni c.

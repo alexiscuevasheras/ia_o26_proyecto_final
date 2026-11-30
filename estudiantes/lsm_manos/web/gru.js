@@ -11,6 +11,40 @@ function matVec(M, v) {
 
 const sigma = (x) => 0.5 * (1 + Math.tanh(0.5 * x));
 
+const FORMATO_COMPACTO = "float16";
+
+/** Un float16 (sus 16 bits) como número; es exacto en un double. */
+function deMitad(bits) {
+  const signo = bits & 0x8000 ? -1 : 1;
+  const exponente = (bits >> 10) & 0x1f;
+  const fraccion = bits & 0x3ff;
+  if (exponente === 0) return signo * fraccion * 2 ** -24;
+  if (exponente === 0x1f) return fraccion ? NaN : signo * Infinity;
+  return signo * (1 + fraccion / 1024) * 2 ** (exponente - 15);
+}
+
+/** {forma: [f, c], float16: base64 little-endian, fila tras fila} → f filas de c números. */
+function descompactarMatriz({ forma: [filas, columnas], float16 }) {
+  const bytes = Uint8Array.from(atob(float16), (letra) => letra.charCodeAt(0));
+  const datos = new DataView(bytes.buffer);
+  return Array.from({ length: filas }, (_, i) =>
+    Array.from({ length: columnas }, (_, j) => deMitad(datos.getUint16(2 * (i * columnas + j), true))));
+}
+
+/**
+ * palabras.json con los pesos compactos (`pesos: "float16"`, ver docs/FORMATOS.md y
+ * lsm/palabras/pagina.py) → el mismo modelo con cada matriz como filas de números, que es
+ * lo que leen el pase hacia adelante y la adaptación. Un modelo en listas queda igual.
+ */
+export function descompactar(modelo) {
+  if (modelo.pesos === undefined) return modelo;
+  if (modelo.pesos !== FORMATO_COMPACTO) throw new Error(`palabras.json: formato de pesos desconocido «${modelo.pesos}»`);
+  const params = (p) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, Array.isArray(v) ? v : descompactarMatriz(v)]));
+  const red = (r) => ({ ...r, params: params(r.params) });
+  const { pesos, ...resto } = modelo;
+  return { ...resto, grus: resto.grus.map(red), tcns: (resto.tcns ?? []).map(red), params: params(resto.params) };
+}
+
 export function softmax(z) {
   const max = Math.max(...z);
   const e = z.map((v) => Math.exp(v - max));
