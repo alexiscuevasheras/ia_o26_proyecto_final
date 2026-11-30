@@ -168,7 +168,8 @@ async function main() {
     estado.errores.push(String(error?.stack ?? error));
     siguiente();
   };
-  cicloDeVideo(video, medirDetectores(detectores), alCuadro, alError);
+  cicloDeVideo(video, medirDetectores(detectores), alCuadro, alError,
+    { enSena: () => traductor.segmentador.enSena });
 }
 
 function terminar(modelo, fuente) {

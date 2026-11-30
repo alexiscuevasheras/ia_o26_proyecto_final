@@ -184,7 +184,8 @@ async function main() {
     }
     camaraEncendida = true;
     estado.textContent = "Manos abajo para empezar; súbelas para señar.";
-    cicloDeVideo(video, detectores, alCuadro, alError);
+    cicloDeVideo(video, detectores, alCuadro, alError,
+      { enSena: () => traductor.segmentador.enSena });
   });
   $("leer").addEventListener("click", () => {
     const texto = frase();

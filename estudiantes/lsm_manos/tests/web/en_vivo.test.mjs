@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { TraductorEnVivo } from "../../web/en_vivo.js";
-import { asignarManos, faltaManoVisible, manosEnRecortes } from "../../web/manos.js";
+import { asignarManos, buscarRecortes, faltaManoVisible, manosEnRecortes } from "../../web/manos.js";
 
 const paridad = JSON.parse(readFileSync(new URL("../../web/fixtures/paridad_palabras.json", import.meta.url)));
 const mano = (x, y) => Array.from({ length: 21 }, (_, i) => [x + 0.001 * i, y - 0.004 * i, 0]);
@@ -73,6 +73,13 @@ test("recortes: solo se buscan si falta una mano cuya muñeca se ve", () => {
   assert.equal(faltaManoVisible([null, mano(0.36, 0.6)], c), true);
   assert.equal(faltaManoVisible([mano(0.64, 0.6), mano(0.36, 0.6)], c), false);
   assert.equal(faltaManoVisible([null, null], null), true);
+});
+
+test("recortes: evita búsquedas en reposo estable y las conserva al iniciar y durante la seña", () => {
+  const c = cuerpo([0.65, 0.3], [0.35, 0.9]);
+  assert.equal(buscarRecortes({ manos: [mano(0.64, 0.6), null], cuerpo: c }, false, 4 / 3), false);
+  assert.equal(buscarRecortes({ manos: [null, mano(0.36, 0.6)], cuerpo: c }, false, 4 / 3), true);
+  assert.equal(buscarRecortes({ manos: [mano(0.64, 0.6), null], cuerpo: c }, true, 4 / 3), true);
 });
 
 test("el centro de respaldo solo se toma de hombros creíbles, no de una ventana vacía", () => {

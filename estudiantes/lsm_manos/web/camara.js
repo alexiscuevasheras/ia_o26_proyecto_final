@@ -2,7 +2,7 @@
 // para que las dos produzcan exactamente los mismos cuadros.
 
 import { FilesetResolver, HandLandmarker, PoseLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/vision_bundle.mjs";
-import { asignarManos, faltaManoVisible, manosEnRecortes } from "./manos.js";
+import { asignarManos, buscarRecortes, manosEnRecortes } from "./manos.js";
 
 export { HandLandmarker };
 
@@ -59,9 +59,9 @@ export function cuadroDe(rManos, rCuerpo) {
  * imagen completa, luego las nuevas. Cuesta hasta 6 detecciones más, así que solo se
  * busca cuando falta una mano cuya muñeca sí se ve (ver faltaManoVisible).
  */
-function manosConRecortes(detector, video, rManos, cuadro, lienzo) {
+function manosConRecortes(detector, video, rManos, cuadro, lienzo, enSena) {
   const completas = rManos.landmarks.map(aArreglos);
-  if (!faltaManoVisible(cuadro.manos, cuadro.cuerpo)) return cuadro.manos;
+  if (!buscarRecortes(cuadro, enSena, video.videoWidth / video.videoHeight)) return cuadro.manos;
   const [ancho, alto] = [video.videoWidth, video.videoHeight];
   const detectar = (x0, y0, lado) => {
     if (lienzo.width !== lado) [lienzo.width, lienzo.height] = [lado, lado];
@@ -82,7 +82,8 @@ export async function encenderCamara(video, lienzo) {
  * Llama a alCuadro(cuadro) con cada cuadro nuevo del video. El cuadro va sin espejo,
  * igual que las fotos y videos del entrenamiento; el espejo es solo CSS.
  */
-export function cicloDeVideo(video, [detectorManos, detectorCuerpo, detectorRecortes], alCuadro, alError) {
+export function cicloDeVideo(video, [detectorManos, detectorCuerpo, detectorRecortes], alCuadro, alError,
+  { enSena = () => false } = {}) {
   let ultimoTiempo = -1;
   const lienzoRecorte = detectorRecortes ? document.createElement("canvas") : null;
   const paso = () => {
@@ -93,7 +94,7 @@ export function cicloDeVideo(video, [detectorManos, detectorCuerpo, detectorReco
         const rManos = detectorManos.detectForVideo(video, t);
         const cuadro = cuadroDe(rManos, detectorCuerpo.detectForVideo(video, t));
         if (detectorRecortes) {
-          cuadro.manosRecortes = manosConRecortes(detectorRecortes, video, rManos, cuadro, lienzoRecorte);
+          cuadro.manosRecortes = manosConRecortes(detectorRecortes, video, rManos, cuadro, lienzoRecorte, enSena());
         }
         alCuadro(cuadro);
       } catch (error) { // un cuadro con error no debe detener la página

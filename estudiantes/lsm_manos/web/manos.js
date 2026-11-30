@@ -1,6 +1,8 @@
 // Manos detectadas → brazos, y búsqueda de las que faltan en recortes, igual que extraer.py.
 // Va aparte del traductor para que la página de grabación use la cámara sin cargar la red.
 
+import { BAJAR } from "./segmentador.js";
+
 const MUNECA_IZQ = 15;
 const MUNECA_DER = 16;
 const SEPARACION_MINIMA = 0.08; // entre muñecas, en fracción de la imagen: igual que extraer.py
@@ -58,5 +60,24 @@ export function faltaManoVisible(manos, cuerpo) {
   return [MUNECA_IZQ, MUNECA_DER].some((k, brazo) => {
     const [x, y, , visibilidad] = cuerpo[k];
     return !manos[brazo] && visibilidad >= VISIBILIDAD_MINIMA && x >= 0 && x <= 1 && y >= 0 && y <= 1;
+  });
+}
+
+/** Evita los seis recortes de un cuadro en reposo solo si los cuatro puntos del
+ * cuerpo necesarios son fiables. Sin cuerpo o durante una seña conserva la
+ * búsqueda anterior para no perder una mano al empezar a señar. */
+export function buscarRecortes(cuadro, enSena, aspecto) {
+  if (!faltaManoVisible(cuadro.manos, cuadro.cuerpo)) return false;
+  const c = cuadro.cuerpo;
+  if (!c || enSena) return true;
+  const faltantes = [0, 1].filter((brazo) => !cuadro.manos[brazo]);
+  const puntos = [11, 12, ...faltantes.map((brazo) => brazo === 0 ? MUNECA_IZQ : MUNECA_DER)].map((i) => c[i]);
+  if (puntos.some((p) => !p || p[3] < VISIBILIDAD_MINIMA || !p.slice(0, 2).every(Number.isFinite))) return true;
+  const escala = Math.hypot((c[11][0] - c[12][0]) * aspecto, c[11][1] - c[12][1]);
+  if (escala < 0.08 || escala > 0.6) return true;
+  const hombrosY = (c[11][1] + c[12][1]) / 2;
+  return faltantes.some((brazo) => {
+    const muneca = c[brazo === 0 ? MUNECA_IZQ : MUNECA_DER];
+    return (muneca[1] - hombrosY) / escala < BAJAR;
   });
 }
