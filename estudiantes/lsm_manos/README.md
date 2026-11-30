@@ -23,7 +23,8 @@ personas que el modelo no vio.**
    operativo es 0.30, elegido de la curva de validación por persona de P5.
 
 > Estado: en desarrollo. Los números de este README salen de `resultados/*.json`. P1–P3 y
-> P4 ya tiene una prueba piloto con cuatro glosas propias; P5–P9 están corridos.
+> P5–P9 están corridos; P4 tiene solo una prueba piloto con cuatro glosas propias. La prueba
+> final con las personas reservadas y las evaluaciones humanas siguen pendientes.
 
 ## Cómo correrlo
 
@@ -79,6 +80,30 @@ Para medir comprensión del avatar, usa `web/evaluar_avatar.html` con `web/voz.h
 `lsm.palabras.analizar_vivo` y `lsm.palabras.analizar_avatar` resumen sus JSON cuando haya
 sesiones reales, separados por persona y fase o tipo de clip.
 
+Para resumir las sesiones reales de señas → texto, guarda los JSON descargados en
+`datos/evaluaciones/` y ejecuta desde esta carpeta:
+
+```bash
+PYTHONPATH=src .venv/bin/python -m lsm.palabras.analizar_vivo \
+  datos/evaluaciones/evaluacion_*.json --salida resultados/humana_senas.json
+```
+
+El resumen informa top-1, top-3 y frecuencia de «no sé» antes y después de corregir,
+por alias; en la media cada persona pesa igual. Revisa los registros antes de versionar
+el resultado: todavía no hay sesiones humanas publicadas en `resultados/`.
+
+Para la comprensión del avatar, coloca las respuestas descargadas en el mismo directorio
+y resume por persona y por tipo de clip:
+
+```bash
+PYTHONPATH=src .venv/bin/python -m lsm.palabras.analizar_avatar \
+  datos/evaluaciones/avatar_*.json --salida resultados/humana_avatar.json
+```
+
+El resumen separa glosas y deletreo, y calcula comprensión y naturalidad media de 1 a 5.
+Revisa los comentarios antes de compartirlos para retirar datos personales. La evaluación
+del avatar todavía no tiene respuestas reales publicadas.
+
 Con Docker (probado con Docker 29.5; la imagen pesa ~200 MB y no lleva modelos, que se montan
 de `modelos/` en solo lectura):
 
@@ -99,6 +124,11 @@ make publicar-demo   # = PYTHONPATH=src .venv/bin/python -m lsm.publicar_demo (u
 
 Publica lo que haya en tu carpeta, con o sin commit (el mensaje del repo de la demo dice de qué
 commit salió). `--solo-armar carpeta/` arma el sitio sin subirlo.
+
+**Estado de entrega al curso:** `proyecto.toml` ya identifica los tres logins del equipo,
+pero conserva `estado = "propuesta"` y `demo = ""`. Antes del PR de entrega hay que cambiar
+esos campos, comprobar la URL pública y ejecutar `python3 ../../herramientas/revisar.py .`
+desde `estudiantes/lsm_manos/`. El enlace de esta sección no sustituye el campo `demo`.
 
 ## Cómo funciona
 
@@ -135,6 +165,7 @@ elegir nada.
   |---|---|---|
   | P1, UAEMex | persona nueva, 249 glosas | GRU 0.146 ± 0.048 (top-5 0.339); logística 0.114, SVM 0.105, red densa 0.105, kNN 0.069 |
   | P1, + ITESO al entrenar | persona nueva de UAEMex, 280 glosas | GRU 0.110; no ayuda |
+  | P1, piloto con datos propios | p1 y p2; cuatro glosas compartidas, 10 repeticiones por glosa y persona | GRU: p1 0.800, p2 0.950; modelo «pagina»: p1 0.875, p2 0.925 (`resultados/p1_palabras_con_propios.json`) |
   | P2 | qué parte importa (GRU) | sin la forma de la mano 0.052; solo la mano dominante 0.108; sin la posición 0.126; sin aumento 0.130; T=8 0.133; T=32 0.135 |
   | P3 | de un dataset al otro, 11 glosas compartidas (azar 0.091) | UAEMex → ITESO 0.344; ITESO → UAEMex 0.232 |
   | P4 | adaptación piloto con cuatro glosas de p1 y p2 | top-1 medio 0.833 sin adaptación y 0.967 con 5 ejemplos; resultado limitado a cuatro glosas, no extrapolable al vocabulario completo |
@@ -147,6 +178,11 @@ elegir nada.
   | P8, extracción | buscar manos en recortes ampliados | cuadros sin mano de 15.1 % a 3.9 %; el ensamble sube a 0.296, pero solo mejoran 5 de 9 personas (p = 0.16): no se adoptó así (P9 sí lo aprovecha) |
   | P9, selección (personas 01–06) | tres familias de ideas y su combinación, contra P8 en los mismos pliegues (0.309) | 3 extracciones de cada seña 0.377; + GRU con coseno, reemplazo y abandono + 3 TCN, en tercios: **0.405 (top-5 0.653)**, mejoran 6 de 6 |
   | P9, confirmación (personas 07–09, una vez) | el candidato congelado contra P8 | **0.211 → 0.309** (top-5 0.412 → 0.554); mejoran las 3 personas. En las 9 personas 0.276 → 0.373 (optimista: incluye las de selección) |
+
+  El piloto propio de P1 y P4 evalúa solo las mismas cuatro glosas grabadas por p1 y p2;
+  sus porcentajes no estiman la exactitud en las 280 glosas ni en señantes nuevos. Además,
+  P4 adapta una GRU en Python, mientras que la página adapta la salida del ensamble: el
+  resultado de P4 todavía no mide exactamente la adaptación de la demo.
 
   **Qué dicen juntos.** P6 no mide generalización: las mismas personas están en entrenamiento
   y en evaluación. Sirve para ubicar el error. En ITESO la GRU acierta casi todo, incluso con
@@ -170,6 +206,21 @@ elegir nada.
   `src/lsm/palabras/experimentos/p9_prueba_final.py`, pero las personas reservadas 10/11 de
   UAEMex y 18/20 de D1 se evalúan una sola vez, tras congelar la receta. El script exige
   `--ejecutar-final` y se niega a sobrescribir el resultado.
+
+### Comparación con trabajos publicados
+
+El estudio original de [MX-ITESO-100](https://doi.org/10.3390/mti7080083) reporta 99.12 %
+en su evaluación de 100 gestos. Sus personas aparecen tanto en entrenamiento como en
+validación; nuestro P1 y P9 separan a las personas evaluadas y cubren 249–280 glosas.
+Por esas diferencias de participantes, vocabulario y protocolo, 99.12 % no es una meta
+directamente comparable con nuestros porcentajes.
+
+Otro [estudio de LSM con separación por señante](https://doi.org/10.3390/app162211248)
+midió 22 señas de cinco personas: el mismo Transformer pasó de 96.1 % con división
+aleatoria de clips a 63.1 % de media al dejar fuera a quien se evaluaba. Es evidencia
+de que el protocolo cambia mucho la cifra, pero sus 22 señas y su corpus tampoco
+permiten ordenar su modelo y el nuestro por exactitud. La comparación directa válida
+para nuestras mejoras es P8 frente a P9 sobre las mismas personas 07–09.
 
 ## Créditos
 
