@@ -7,4 +7,4 @@ No subas caras ni datos personales: el repo es público.
 
 | fecha | login | qué hice | evidencia |
 |---|---|---|---|
-| 2026-11-29 | nadiamed | Grabé mi sesión del dataset propio (alias p2: YO, ADIOS, COMER y DORMIR, 10 repeticiones cada una; una primera sesión se descartó porque la página cortaba cada repetición a los 5 s). Con la de p1 corrí P1 y P4 con `--propios`. Ojo: los aciertos de p1 y p2 están inflados porque las dos personas grabaron las mismas 4 glosas. | `resultados/p1_palabras_con_propios.json`, `resultados/p4_adaptacion.json` |
+| 2026-11-29 | nadiamed | Grabé mi sesión del dataset propio (alias p2: YO, ADIOS, COMER y DORMIR, 10 repeticiones cada una; una primera sesión se descartó porque la página cortaba cada repetición a los 5 s). Con la de p1 corrí P1 y P4 con `--propios`. Ojo: los aciertos de p1 y p2 están inflados porque las dos personas grabaron las mismas 4 glosas. | https://github.com/alexiscuevasheras/ia_o26_proyecto_final/pull/2 |
