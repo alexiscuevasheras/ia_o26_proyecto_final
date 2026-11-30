@@ -2,9 +2,9 @@
 
 import numpy as np
 
-from lsm.palabras.animaciones import (CABEZA_CENTRO, CORONILLA, adelante_para_no_atravesar, con_rampas_al_reposo,
+from lsm.palabras.animaciones import (CABEZA_CENTRO, CORONILLA, adelante_para_no_atravesar, con_quiralidad, con_rampas_al_reposo, descruzar,
                                       en_espacio_de_senas, extremos_en_reposo, reposo, sin_rachas_cortas,
-                                      sin_saltos)
+                                      profundidad, quiralidad, sin_saltos)
 
 
 def test_quita_detecciones_sueltas():
@@ -43,3 +43,48 @@ def test_cuenta_los_extremos_en_reposo():
     assert extremos_en_reposo(manos, np.zeros(2), 1.0, 1) == 2
     manos[:, 1, 0, 1] = -0.5  # siempre arriba de los hombros
     assert extremos_en_reposo(manos, np.zeros(2), 1.0, 1) == 0
+
+
+def puno_derecho():
+    """Mano derecha en ejes del avatar (x a la izquierda de la persona), palma a la
+    cámara y dedos arriba: el índice queda hacia el centro (+x) y las puntas,
+    dobladas hacia la palma (+z)."""
+    mano = np.zeros((21, 3))
+    nudillos = {5: 0.03, 9: 0.0, 13: -0.015, 17: -0.03}
+    for base, x in nudillos.items():
+        mano[base] = [x, 0.09, 0.0]
+        mano[base + 1:base + 4] = [[x, 0.11, 0.02], [x, 0.09, 0.04], [x, 0.07, 0.04]]
+    mano[1:5] = [[0.03, 0.02, 0.01], [0.05, 0.04, 0.02], [0.04, 0.06, 0.04], [0.02, 0.07, 0.05]]
+    return mano
+
+
+def test_la_quiralidad_distingue_derecha_de_izquierda():
+    derecha = puno_derecho()
+    assert quiralidad(derecha) > 0.1
+    assert quiralidad(derecha * [-1, 1, 1]) < -0.1  # su espejo es una mano izquierda
+
+
+def test_refleja_la_profundidad_de_una_mano_del_lado_equivocado():
+    izquierda = puno_derecho() * [-1, 1, 1]
+    corregida = con_quiralidad(izquierda, derecha=True)
+    assert quiralidad(corregida) > 0.1
+    assert np.allclose(corregida[:, :2], izquierda[:, :2])  # vista desde la cámara no cambia
+    assert np.array_equal(con_quiralidad(izquierda, derecha=False), izquierda)
+
+
+def test_la_mano_a_la_altura_de_la_cara_queda_cerca_de_ella():
+    nariz_z = 0.10
+    assert 0.05 < profundidad(-0.5) - nariz_z < 0.15  # ~12 cm delante de la nariz, como en ITESO
+    assert profundidad(1.5) == 0.04  # en reposo, junto al muslo
+
+
+def test_descruza_las_manos_que_el_seguimiento_intercambio():
+    # Manos en ejes de MediaPipe: EJES = (1, −1, −1) es una rotación, no cambia la quiralidad.
+    derecha_img, izquierda_img = puno_derecho() * [1, -1, -1], puno_derecho() * [-1, -1, -1]
+    manos_3d = np.stack([derecha_img, izquierda_img])[None]  # brazo 0 con la derecha: cruzadas
+    manos = np.zeros((1, 2, 21, 3))
+    manos[0, 0, 0, 0], manos[0, 1, 0, 0] = 0.4, 0.6  # y la del brazo derecho a la derecha de la imagen
+    m, m3 = descruzar(manos, manos_3d)
+    assert np.array_equal(m3[0, 1], derecha_img) and m[0, 1, 0, 0] == 0.4
+    manos[0, 0, 0, 0], manos[0, 1, 0, 0] = 0.6, 0.4  # sin cruzarse en la imagen no se toca
+    assert np.array_equal(descruzar(manos, manos_3d)[1], manos_3d)

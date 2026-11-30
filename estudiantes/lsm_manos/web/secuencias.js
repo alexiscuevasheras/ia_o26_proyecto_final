@@ -4,6 +4,8 @@
 //
 // Un cuadro es { cuerpo: 33 [x, y, z, vis] o null, manos: [mano0, mano1] }, donde
 // mano0 es la del brazo izquierdo de la persona y cada mano es 21 [x, y, z] o null.
+// Con la búsqueda en recortes (camara.js) trae además manosRecortes: las mismas manos
+// más las que se hallaron en recortes (extraer.py --recortes).
 
 import { normalizar } from "./features.js";
 
@@ -157,4 +159,63 @@ export function remuestrear(x, t = T) {
 
 export function secuencia(cuadros, aspecto, dominante = null, t = T, centroRespaldo = null) {
   return remuestrear(cuadrosAEntrada(cuadros, aspecto, dominante, centroRespaldo).x, t);
+}
+
+const PALMA_PLAUSIBLE = [0.5, 1.6];
+const palma = (m) => Math.hypot(m[9][0] - m[0][0], m[9][1] - m[0][1]);
+
+/**
+ * Las manos de la extracción «filtrada» (conjunto.filtrada en Python): las de la normal
+ * más las que solo hallaron los recortes con palma entre 0.5 y 1.6 veces la mediana de
+ * las palmas de la normal en la seña (coordenadas de imagen, sin corregir la proporción).
+ */
+export function manosFiltradas(manos, manosRecortes) {
+  const palmas = manos.flatMap((cuadro) => cuadro.filter(Boolean).map(palma));
+  if (!palmas.length) return manos.map((cuadro) => cuadro.slice());
+  const referencia = mediana(palmas);
+  return manos.map((cuadro, f) => cuadro.map((mano, i) => {
+    const extra = manosRecortes[f][i];
+    if (mano || !extra) return mano;
+    const razon = palma(extra) / referencia;
+    return razon >= PALMA_PLAUSIBLE[0] && razon <= PALMA_PLAUSIBLE[1] ? extra : null;
+  }));
+}
+
+/**
+ * Las tres extracciones de una seña en vivo (normal, recortes, filtrada; las del
+ * entrenamiento), como listas de cuadros. Sin manosRecortes, las tres son la normal.
+ */
+export function extraccionesDeSena(cuadros) {
+  const manos = cuadros.map((c) => c.manos);
+  const recortes = cuadros.map((c) => c.manosRecortes ?? c.manos);
+  const filtradas = manosFiltradas(manos, recortes);
+  return [manos, recortes, filtradas].map((m) => cuadros.map((c, f) => ({ cuerpo: c.cuerpo, manos: m[f] })));
+}
+
+const DEDOS = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [0, 9, 10, 11, 12], [0, 13, 14, 15, 16], [0, 17, 18, 19, 20]];
+const PUNTAS = [4, 8, 12, 16, 20];
+
+/** 30 números de una mano (ver geometria_de_mano en secuencias.py): ángulos de flexión y distancias. */
+function geometriaDeMano(forma, presencia) {
+  const P = [[0, 0, 0]];
+  for (let i = 0; i < 60; i += 3) P.push(forma.slice(i, i + 3));
+  const resta = (a, b) => a.map((v, k) => v - b[k]);
+  const norma = (v) => Math.hypot(...v);
+  const angulos = DEDOS.flatMap((dedo) => [1, 2, 3].map((k) => {
+    const u = resta(P[dedo[k - 1]], P[dedo[k]]);
+    const v = resta(P[dedo[k + 1]], P[dedo[k]]);
+    const coseno = u.reduce((s, ui, j) => s + ui * v[j], 0) / (norma(u) * norma(v) + 1e-6);
+    return Math.acos(Math.min(1, Math.max(-1, coseno)));
+  }));
+  const entrePuntas = PUNTAS.flatMap((i, a) => PUNTAS.slice(a + 1).map((j) => norma(resta(P[i], P[j]))));
+  const aMuneca = PUNTAS.map((i) => norma(P[i]));
+  return [...angulos, ...entrePuntas, ...aMuneca].map((v) => v * presencia);
+}
+
+/** Cada fila de D números más la geometría de las dos manos (con_geometria en secuencias.py). */
+export function conGeometria(x) {
+  return x.map((fila) => [
+    ...fila,
+    ...[0, POR_MANO].flatMap((b) => geometriaDeMano(fila.slice(b + 2, b + 62), fila[b + 62])),
+  ]);
 }

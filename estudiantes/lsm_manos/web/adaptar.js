@@ -6,7 +6,7 @@
 // problema es convexo (regresión logística multinomial), así que 100 pasos con
 // lote completo bastan y no hay riesgo de arruinar la red.
 
-import { salida } from "./gru.js";
+import { softmax } from "./gru.js";
 
 export const ETA = 0.05;
 export const PASOS = 100;
@@ -14,25 +14,65 @@ export const PASOS = 100;
 /**
  * ejemplos: [{ resumen, k }] (k = índice de la glosa correcta).
  * Devuelve { V, c } nuevos; el modelo original no cambia.
+ *
+ * Es descenso de gradiente común, pero hecho sobre los logits: cada paso cambia V en
+ * −η Σ_e δ_e r_eᵀ y c en −η Σ_e δ_e, así que el logit de cada ejemplo f cambia en
+ * −η Σ_e δ_e (r_e·r_f + 1). Con los productos r_e·r_f calculados una vez, un paso cuesta
+ * m²K en vez de mKD (el ensamble de la página tiene D = 3210), y V se arma al final.
  */
 export function adaptarSalida(modelo, ejemplos, { eta = ETA, pasos = PASOS } = {}) {
-  let V = modelo.params.V.map((fila) => fila.slice());
-  let c = modelo.params.c.slice();
+  const { V, c } = modelo.params;
   const m = ejemplos.length;
-  if (!m) return { V, c };
-  for (let paso = 0; paso < pasos; paso++) {
-    const gV = V.map((fila) => fila.map(() => 0));
-    const gc = c.map(() => 0);
-    for (const { resumen, k } of ejemplos) {
-      const yGorro = salida(V, c, resumen);
-      yGorro.forEach((p, i) => {
-        const delta = (p - (i === k ? 1 : 0)) / m; // softmax con entropía cruzada: ŷ − y
-        gc[i] += delta;
-        for (let j = 0; j < resumen.length; j++) gV[i][j] += delta * resumen[j];
-      });
-    }
-    V = V.map((fila, i) => fila.map((v, j) => v - eta * gV[i][j]));
-    c = c.map((v, i) => v - eta * gc[i]);
+  const R = ejemplos.map((e) => e.resumen);
+  const punto = (a, b) => a.reduce((s, v, j) => s + v * b[j], 0);
+  const Z = R.map((r) => V.map((fila, i) => punto(fila, r) + c[i]));
+  const G = R.map((a) => R.map((b) => punto(a, b) + 1));
+  const A = R.map(() => new Array(c.length).fill(0)); // V = V₀ + Σ_e A_e r_eᵀ, c = c₀ + Σ_e A_e
+  for (let paso = 0; m && paso < pasos; paso++) {
+    // softmax con entropía cruzada: δ = (ŷ − y) / m
+    const D = Z.map((z, e) => softmax(z).map((p, i) => (p - (i === ejemplos[e].k ? 1 : 0)) / m));
+    D.forEach((d, e) => d.forEach((v, i) => { A[e][i] -= eta * v; }));
+    Z.forEach((z, f) => D.forEach((d, e) => d.forEach((v, i) => { z[i] -= eta * G[e][f] * v; })));
   }
-  return { V, c };
+  return {
+    V: V.map((fila, i) => fila.map((v, j) => A.reduce((s, a, e) => s + a[i] * R[e][j], v))),
+    c: c.map((v, i) => A.reduce((s, a) => s + a[i], v)),
+  };
+}
+
+/**
+ * Los ejemplos que la persona ha dado (al practicar o al corregir) y el modelo adaptado
+ * con ellos. Cada cambio vuelve a adaptar desde los parámetros originales, así quitar
+ * un ejemplo deja la red exactamente como si nunca se hubiera dado.
+ */
+export class Adaptacion {
+  constructor(modelo) {
+    this.modelo = modelo;
+    this.original = { ...modelo.params };
+    this.ejemplos = [];
+  }
+
+  /** Agrega { resumen, glosa } y devuelve el ejemplo (sirve para quitarlo después). */
+  agregar(resumen, glosa) {
+    const k = this.modelo.glosas.indexOf(glosa);
+    if (k < 0) throw new Error(`la glosa ${glosa} no está en el modelo`);
+    const ejemplo = { resumen, k, glosa };
+    this.ejemplos.push(ejemplo);
+    this.aplicar();
+    return ejemplo;
+  }
+
+  quitar(ejemplo) {
+    this.ejemplos = this.ejemplos.filter((e) => e !== ejemplo);
+    this.aplicar();
+  }
+
+  olvidar() {
+    this.ejemplos = [];
+    this.aplicar();
+  }
+
+  aplicar() {
+    this.modelo.params = { ...this.original, ...adaptarSalida({ params: this.original }, this.ejemplos) };
+  }
 }

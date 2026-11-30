@@ -31,6 +31,13 @@ La demo (web/secuencias.js) hace exactamente lo mismo; una prueba los compara.
    1 si la mano está presente. Huecos cortos se interpolan; una mano ausente
    vale 0 con presencia 0.
 6. Se remuestrea en el tiempo a T cuadros con interpolación lineal.
+
+Además, `con_geometria` agrega a cada momento la geometría de cada mano,
+calculada de la forma: ángulos de flexión de los dedos y distancias entre
+puntas. No dependen del giro, la escala ni la posición de la mano, que es
+justo lo que cambia de una persona a otra (ver P8). Se calcula dentro del
+modelo, después del aumento de datos, para que la geometría siga a la mano
+aumentada.
 """
 
 import numpy as np
@@ -42,6 +49,10 @@ HOMBRO_IZQ, HOMBRO_DER = 11, 12
 POR_MANO = 2 + 60 + 1
 D = 2 * POR_MANO
 HUECO_MAXIMO = 3  # cuadros seguidos sin mano que todavía se interpolan
+DEDOS = ((0, 1, 2, 3, 4), (0, 5, 6, 7, 8), (0, 9, 10, 11, 12), (0, 13, 14, 15, 16), (0, 17, 18, 19, 20))
+PUNTAS = (4, 8, 12, 16, 20)
+GEOMETRIA_POR_MANO = 15 + 10 + 5  # ángulos, distancias entre puntas, distancias punta-muñeca
+D_CON_GEOMETRIA = D + 2 * GEOMETRIA_POR_MANO
 
 
 def corregir_aspecto(cuerpo, manos, aspecto):
@@ -202,3 +213,29 @@ def remuestrear(x, t=T):
 def secuencia(cuerpo, manos, aspecto, dominante=None, t=T, centro_respaldo=None):
     """La entrada de la red para una seña: (t, D)."""
     return remuestrear(cuadros(cuerpo, manos, aspecto, dominante, centro_respaldo)[0], t)
+
+
+def geometria_de_mano(forma, presencia):
+    """forma: (..., 60) puntos 1–20 con la muñeca en el origen; presencia: (...,).
+    Devuelve (..., 30): 15 ángulos de flexión (radianes, uno por articulación
+    de cada dedo), 10 distancias entre puntas y 5 de cada punta a la muñeca,
+    todo multiplicado por la presencia (una mano ausente queda en ceros)."""
+    P = forma.reshape(*forma.shape[:-1], 20, 3)
+    P = np.concatenate([np.zeros_like(P[..., :1, :]), P], axis=-2)
+    angulos = []
+    for dedo in DEDOS:
+        for k in range(1, 4):
+            u = P[..., dedo[k - 1], :] - P[..., dedo[k], :]
+            v = P[..., dedo[k + 1], :] - P[..., dedo[k], :]
+            coseno = (u * v).sum(-1) / (np.linalg.norm(u, axis=-1) * np.linalg.norm(v, axis=-1) + 1e-6)
+            angulos.append(np.arccos(np.clip(coseno, -1, 1)))
+    entre_puntas = [np.linalg.norm(P[..., i, :] - P[..., j, :], axis=-1)
+                    for a, i in enumerate(PUNTAS) for j in PUNTAS[a + 1:]]
+    a_muneca = [np.linalg.norm(P[..., i, :], axis=-1) for i in PUNTAS]
+    return np.stack(angulos + entre_puntas + a_muneca, axis=-1) * presencia[..., None]
+
+
+def con_geometria(x):
+    """(..., D) → (..., D_CON_GEOMETRIA): la entrada más la geometría de las dos manos."""
+    partes = [geometria_de_mano(x[..., b + 2:b + 62], x[..., b + 62]) for b in (0, POR_MANO)]
+    return np.concatenate([x, *partes], axis=-1)

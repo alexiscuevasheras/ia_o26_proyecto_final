@@ -6,6 +6,14 @@
   <title>Señas a texto</title>
   <link rel="stylesheet" href="estilos.css">
   <link rel="stylesheet" href="senas.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body>
   <header>
@@ -14,10 +22,17 @@
       <a href="voz.html">Voz → señas</a> ·
       <a href="grabar.html">Grabar datos</a>
     </nav>
-    <h1>De la LSM al español, en vivo</h1>
-    <p>Haz una seña con las manos abajo antes y después. Una red recurrente escrita desde cero
-      reconoce las palabras de su vocabulario; si te quedas quieto con una letra, la deletrea.
-      Todo corre en tu navegador: el video no sale de tu computadora.</p>
+    <h1>De la LSM al español</h1>
+    <p>Una red recurrente escrita desde cero reconoce palabras de la Lengua de Señas Mexicana con
+      tu cámara. Todo corre en tu navegador: el video no sale de tu computadora.</p>
+    <div class="modos" role="tablist" aria-label="Modo">
+      <button id="tab-traducir" role="tab" aria-selected="true" aria-controls="panel-traducir">
+        Traducir en vivo<small>Seña lo que quieras y la red lo escribe</small>
+      </button>
+      <button id="tab-practicar" role="tab" aria-selected="false" aria-controls="panel-practicar">
+        Practicar con guía<small>Te enseña cada seña y la red aprende de ti</small>
+      </button>
+    </div>
   </header>
 
   <main>
@@ -25,18 +40,23 @@
       <div class="marco">
         <video id="video" playsinline muted></video>
         <canvas id="puntos"></canvas>
+        <p id="pedido" class="pedido" hidden></p>
+        <p id="cuenta" class="cuenta" aria-live="assertive" hidden></p>
         <p id="subtitulo" class="subtitulo" aria-hidden="true"></p>
       </div>
       <button id="iniciar">Encender la cámara</button>
       <p id="estado" role="status">Cargando la red y los detectores…</p>
+      <p class="nota">Cómo señar para la red: empieza con las manos abajo, súbelas para hacer la
+        seña y bájalas al terminar. Así sabe dónde empieza y acaba cada palabra.</p>
     </section>
 
-    <section class="resultado">
+    <section id="panel-traducir" class="resultado" role="tabpanel" aria-labelledby="tab-traducir">
       <h2>Ahora: <span id="fase" class="fase">en reposo</span></h2>
       <ol id="mejores" class="mejores" aria-label="Opciones de la última seña"></ol>
 
       <h2>Lo que entendí</h2>
-      <p class="nota">Toca una palabra para corregirla: la red aprende de tus correcciones.</p>
+      <p class="nota">Si una palabra salió mal, tócala y elige la correcta: la red aprende de tus
+        correcciones. Si te quedas quieto con una letra del alfabeto, la deletrea.</p>
       <ol id="reconocidas" class="reconocidas" aria-live="polite"></ol>
 
       <h2>En español</h2>
@@ -48,9 +68,68 @@
         <button id="borrar" class="secundario">Borrar</button>
       </div>
 
-      <h2>Adaptación</h2>
+      <h2>Lo que la red aprendió de ti</h2>
       <p id="adaptacion" class="nota">La red todavía no ha aprendido de ti.</p>
       <button id="olvidar" class="secundario" disabled>Olvidar lo aprendido</button>
+    </section>
+
+    <section id="panel-practicar" class="practica" role="tabpanel" aria-labelledby="tab-practicar" hidden>
+      <div class="progreso">
+        <p id="avance">0 de 10 palabras practicadas; la red todavía no ha aprendido de ti.</p>
+        <progress id="barra-avance" max="10" value="0"></progress>
+        <p id="medida" class="nota"></p>
+      </div>
+
+      <ol class="pasos">
+        <li id="paso-elegir">
+          <h2>1. Elige una palabra</h2>
+          <div class="fila-eleccion">
+            <label class="oculto" for="palabra">Palabra para practicar</label>
+            <select id="palabra" disabled><option>Cargando…</option></select>
+            <button id="sugerir" class="secundario" disabled>Otra palabra</button>
+          </div>
+        </li>
+
+        <li id="paso-mirar">
+          <h2>2. Mira cómo se hace: <span id="objetivo" class="objetivo">—</span></h2>
+          <p id="aviso-sintetico" class="aviso" hidden>Animaciones sintéticas de prueba: genera
+            <code>modelos/animaciones.json</code> para ver las señas reales.</p>
+          <div class="demostracion">
+            <div class="escenario">
+              <canvas id="avatar" aria-label="Avatar que muestra la seña"></canvas>
+            </div>
+            <dl id="descripcion" class="descripcion"></dl>
+          </div>
+          <div class="botones">
+            <button id="ver" class="secundario" disabled>Verla otra vez</button>
+            <label class="casilla"><input id="lento" type="checkbox" checked> Más lento</label>
+          </div>
+          <p class="nota">El avatar te mira de frente y seña con su mano derecha (a tu izquierda en
+            la pantalla). Tú usa tu mano dominante, derecha o izquierda: la red reconoce las dos.</p>
+          <p id="credito" class="nota credito"></p>
+        </li>
+
+        <li id="paso-hacer">
+          <h2>3. Hazla tú frente a la cámara</h2>
+          <p class="nota">Al tocar el botón cuenta 3, 2, 1. Ten las manos abajo; cuando diga
+            «¡Ahora!», haz la seña y baja las manos al terminar.</p>
+          <button id="listo" disabled>Estoy listo</button>
+        </li>
+
+        <li id="paso-resultado">
+          <h2>4. Lo que entendió la red</h2>
+          <p id="veredicto" class="veredicto">Aquí verás qué palabra creyó ver la red.</p>
+          <ol id="opciones-practica" class="mejores" aria-label="Las 3 opciones de la red"></ol>
+          <p id="aprendio" class="nota"></p>
+          <div class="botones">
+            <button id="siguiente" disabled>Siguiente palabra</button>
+            <button id="repetir" class="secundario" disabled>Repetir esta</button>
+            <button id="deshacer" class="secundario" disabled>Deshacer este intento</button>
+          </div>
+        </li>
+      </ol>
+
+      <button id="reiniciar" class="secundario">Reiniciar la práctica y olvidar lo aprendido</button>
     </section>
 
     <section class="activaciones">

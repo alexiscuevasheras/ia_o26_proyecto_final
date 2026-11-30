@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { asignarManos, TraductorEnVivo } from "../../web/en_vivo.js";
+import { asignarManos, faltaManoVisible, manosEnRecortes, TraductorEnVivo } from "../../web/en_vivo.js";
 
 const paridad = JSON.parse(readFileSync(new URL("../../web/fixtures/paridad_palabras.json", import.meta.url)));
 const mano = (x, y) => Array.from({ length: 21 }, (_, i) => [x + 0.001 * i, y - 0.004 * i, 0]);
@@ -41,5 +41,35 @@ test("una seña completa produce una glosa o un «no sé» con 3 opciones", () =
   assert.equal(eventos.length, 1);
   assert.equal(eventos[0].tipo, "no_se"); // con umbral 0.99 y una red al azar
   assert.equal(eventos[0].opciones.length, 3);
-  assert.equal(eventos[0].resumen.length, 2 * paridad.modelo.params.U_z.length);
+  assert.equal(eventos[0].resumen.length, paridad.modelo.params.V[0].length);
+});
+
+test("recortes: las manos nuevas pasan a la imagen completa, sin repetir ni pasar de dos", () => {
+  const llamadas = [];
+  // Un detector falso que en cada recorte ve una mano en el centro del recorte.
+  const detectar = (x0, y0, lado) => {
+    llamadas.push([x0, y0, lado]);
+    return [mano(0.5, 0.5)];
+  };
+  const ya = [mano(0.9, 0.9)];
+  const nuevas = manosEnRecortes(detectar, 640, 480, ya);
+  assert.deepEqual(llamadas.map(([x0, y0]) => [x0, y0]), [[0, 0], [0, 160], [160, 0], [160, 160], [320, 0], [320, 160]]);
+  assert.ok(llamadas.every(([, , lado]) => lado === 320));
+  assert.equal(nuevas.length, 1); // ya había una: solo cabe otra
+  assert.deepEqual(nuevas[0][0], [(0.5 * 320) / 640, (0.5 * 320) / 480, 0]);
+});
+
+test("recortes: una mano a menos de 0.08 de otra ya hallada es la misma", () => {
+  const ya = [mano(0.25, 160 / 480 + 0.01)];
+  const nuevas = manosEnRecortes(() => [mano(0.5, 0.5)], 640, 480, ya);
+  assert.equal(nuevas.length, 1);
+  assert.notDeepEqual(nuevas[0][0].slice(0, 2), [0.25, 160 / 480]);
+});
+
+test("recortes: solo se buscan si falta una mano cuya muñeca se ve", () => {
+  const c = cuerpo([0.65, 0.6], [0.35, 1.3]); // la muñeca derecha queda abajo, fuera de la imagen
+  assert.equal(faltaManoVisible([mano(0.64, 0.6), null], c), false);
+  assert.equal(faltaManoVisible([null, mano(0.36, 0.6)], c), true);
+  assert.equal(faltaManoVisible([mano(0.64, 0.6), mano(0.36, 0.6)], c), false);
+  assert.equal(faltaManoVisible([null, null], null), true);
 });
