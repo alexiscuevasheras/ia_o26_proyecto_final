@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { TraductorEnVivo } from "../../web/en_vivo.js";
-import { asignarManos, buscarRecortes, faltaManoVisible, manosEnRecortes } from "../../web/manos.js";
+import { asignarManos, buscarRecortes, decisionRecortes, faltaManoVisible, manosEnRecortes } from "../../web/manos.js";
 
 const paridad = JSON.parse(readFileSync(new URL("../../web/fixtures/paridad_palabras.json", import.meta.url)));
 const mano = (x, y) => Array.from({ length: 21 }, (_, i) => [x + 0.001 * i, y - 0.004 * i, 0]);
@@ -45,6 +45,12 @@ test("una seña completa produce una glosa o un «no sé» con 3 opciones", () =
   assert.equal(eventos[0].resumen.length, paridad.modelo.params.V[0].length);
 });
 
+test("el umbral guardado en palabras.json llega al traductor y permite override explícito", () => {
+  const modelo = { ...paridad.modelo, umbral: 0.3 };
+  assert.equal(new TraductorEnVivo(modelo, null).umbral, 0.3);
+  assert.equal(new TraductorEnVivo(modelo, null, { umbral: 0.7 }).umbral, 0.7);
+});
+
 test("recortes: las manos nuevas pasan a la imagen completa, sin repetir ni pasar de dos", () => {
   const llamadas = [];
   // Un detector falso que en cada recorte ve una mano en el centro del recorte.
@@ -80,6 +86,13 @@ test("recortes: evita búsquedas en reposo estable y las conserva al iniciar y d
   assert.equal(buscarRecortes({ manos: [mano(0.64, 0.6), null], cuerpo: c }, false, 4 / 3), false);
   assert.equal(buscarRecortes({ manos: [null, mano(0.36, 0.6)], cuerpo: c }, false, 4 / 3), true);
   assert.equal(buscarRecortes({ manos: [mano(0.64, 0.6), null], cuerpo: c }, true, 4 / 3), true);
+});
+
+test("recortes: explica la decisión para medir ahorro y condiciones de seguridad", () => {
+  const reposo = { manos: [mano(0.64, 0.6), null], cuerpo: cuerpo([0.65, 0.3], [0.35, 0.9]) };
+  assert.deepEqual(decisionRecortes(reposo, false, 4 / 3), { buscar: false, motivo: "mano-en-reposo" });
+  assert.deepEqual(decisionRecortes(reposo, true, 4 / 3), { buscar: true, motivo: "sena-activa" });
+  assert.deepEqual(decisionRecortes({ ...reposo, cuerpo: null }, false, 4 / 3), { buscar: true, motivo: "sin-cuerpo" });
 });
 
 test("el centro de respaldo solo se toma de hombros creíbles, no de una ventana vacía", () => {
