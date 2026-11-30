@@ -11,6 +11,11 @@ una cámara distinta producirían sin cambiar la seña.
   con esa probabilidad, como cuando MediaPipe no la ve (en UAEMex no ve
   ninguna mano en el 15 % de los cuadros; ver P7 y P8).
 
+- Cortes corridos (opcional, `corrimiento`, N7): en vivo la página corta cada
+  seña sola y a veces empieza o termina uno o dos cuadros antes o después que
+  el corte a mano del dataset (resultados/simulacion_vivo.json). El inicio y
+  el fin se corren cada uno una fracción al azar del largo de la seña.
+
 - Reemplazo (opcional, P9): con probabilidad `prob` una seña toma, de otra
   seña de la misma glosa hecha por otra persona, la mano no dominante o
   todo lo que sigue de un corte al azar. Combina personas sin salirse de la
@@ -40,6 +45,26 @@ def deformar_tiempo(X, rng, intensidad=1.0):
     return X[i] * (1 - f) + X[i + 1] * f
 
 
+def recortar(X, inicio, fin):
+    """Corre el inicio y el fin de una seña (T, D), en fracciones de su largo.
+
+    inicio < 0: empieza antes (se repite el primer cuadro, el reposo, como en la
+    página); inicio > 0: empieza tarde (se pierde ese pedazo). Igual con fin:
+    fin > 0 termina después y fin < 0 termina antes. Se vuelve a muestrear a T
+    cuadros por interpolación lineal, como secuencias.remuestrear."""
+    T = X.shape[0]
+    nuevo = np.clip(np.linspace(inicio, 1 + fin, T), 0, 1) * (T - 1)
+    i = np.minimum(nuevo.astype(int), T - 2)
+    f = (nuevo - i)[:, None]
+    return X[i] * (1 - f) + X[i + 1] * f
+
+
+def correr_cortes(X, rng, maximo):
+    """recortar con inicio y fin al azar, cada uno uniforme en [−maximo, maximo]."""
+    inicio, fin = rng.uniform(-maximo, maximo, 2)
+    return recortar(X, inicio, fin)
+
+
 def apagar_cuadros(x, prob, rng):
     """Pone en ceros (con presencia 0) cada mano de cada cuadro con probabilidad `prob`."""
     for mano in range(2):
@@ -48,8 +73,10 @@ def apagar_cuadros(x, prob, rng):
     return x
 
 
-def aumentar_una(x, rng, apagar=0.0, intensidad=1.0):
+def aumentar_una(x, rng, apagar=0.0, intensidad=1.0, corrimiento=0.0):
     k = intensidad
+    if corrimiento:  # sin corrimiento no se pide ningún número al azar: lo demás queda igual que antes
+        x = correr_cortes(x, rng, corrimiento)
     x = deformar_tiempo(x, rng, k)
     for mano in range(2):
         b = mano * POR_MANO
@@ -66,9 +93,9 @@ def aumentar_una(x, rng, apagar=0.0, intensidad=1.0):
     return apagar_cuadros(x, apagar, rng) if apagar else x
 
 
-def aumentar(X, rng, apagar=0.0, intensidad=1.0):
+def aumentar(X, rng, apagar=0.0, intensidad=1.0, corrimiento=0.0):
     """X: (n, T, D). Devuelve una copia aumentada."""
-    return np.stack([aumentar_una(x.copy(), rng, apagar, intensidad) for x in X])
+    return np.stack([aumentar_una(x.copy(), rng, apagar, intensidad, corrimiento) for x in X])
 
 
 def candidatos_misma_glosa(y, persona):
