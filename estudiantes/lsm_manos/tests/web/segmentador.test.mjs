@@ -38,6 +38,16 @@ test("un cuadro aislado cerca de la línea de inicio sigue siendo reposo", () =>
   }
 });
 
+test("el inicio fuerte configurable filtra un cuadro espurio y acepta dos cercanos", () => {
+  const regla = { cuadrosFuertes: 2 };
+  const aislado = new Segmentador(regla);
+  for (const y of [1.5, 0.1, 1.5, 1.5, 1.5]) assert.equal(aislado.agregar(cuadro(y), marco), null);
+  const repetido = new Segmentador(regla);
+  const salidas = [1.5, 0.1, 0.2, 1.5, 1.5, 1.5, 1.5]
+    .map((y) => repetido.agregar(cuadro(y), marco)).filter(Boolean);
+  assert.equal(salidas.length, 1);
+});
+
 test("sin manos a la vista no hay seña", () => {
   const seg = new Segmentador();
   for (let i = 0; i < 20; i++) assert.equal(seg.agregar({ manos: [null, null] }, marco), null);
