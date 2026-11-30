@@ -49,8 +49,7 @@ from ..conjunto import (cargar, centros_por_persona, corregir_aspecto, cortes, d
                         glosa_de, leer_secuencias, leer_vocabulario, personas_de, personas_de_prueba)
 from ..modelos import (ConfigGRU, ConfigLineal, ModeloGRU, ModeloLineal, combinar, resumen_temporal)
 from ..secuencias import (POR_MANO, D, T, con_geometria, preparar_sena, remuestrear)
-from .comun import evaluar, resumir_metricas
-from .p8_mejoras import comparacion_pareada
+from .comun import comparacion_con_top5, evaluar, resumir_metricas
 
 RUTAS = {"normal": Path("datos/secuencias_uaemex.npz"), "recortes": Path("datos/secuencias_uaemex_recortes.npz")}
 CACHE = Path("datos/p9_datos_cache")
@@ -572,10 +571,10 @@ def evaluar_variantes():
                               "por_persona": por_persona}
     for nombre, r in resultados.items():
         if nombre != REFERENCIA and REFERENCIA in resultados:
-            r["contra_p8"] = comparacion(resultados[REFERENCIA]["por_persona"], r["por_persona"])
+            r["contra_p8"] = comparacion_con_top5(resultados[REFERENCIA]["por_persona"], r["por_persona"])
         referencia = referencia_de_tamiz(nombre)
         if referencia and referencia != nombre and referencia in resultados:
-            r["contra_" + referencia] = comparacion(resultados[referencia]["por_persona"], r["por_persona"])
+            r["contra_" + referencia] = comparacion_con_top5(resultados[referencia]["por_persona"], r["por_persona"])
     return resultados
 
 
@@ -587,12 +586,6 @@ def referencia_de_tamiz(nombre):
         if nombre.endswith(tipo) or f"_{tipo}_" in nombre:
             return f"tamiz_ref_{tipo}"
     return None
-
-
-def comparacion(antes, despues):
-    c = comparacion_pareada(antes, despues)
-    c["diferencia_top5_media"] = float(np.mean([despues[p]["top5"] - antes[p]["top5"] for p in antes]))
-    return c
 
 
 def guardar_probabilidades(nombres):

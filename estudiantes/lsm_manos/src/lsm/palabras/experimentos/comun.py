@@ -1,11 +1,13 @@
-"""Piezas compartidas por los experimentos de palabras (P1–P5)."""
+"""Piezas compartidas por los experimentos de palabras (P1–P10)."""
 
-from concurrent.futures import ProcessPoolExecutor
+import json
+from concurrent.futures import ProcessPoolExecutor, as_completed
 
 import numpy as np
+from scipy.stats import binomtest, wilcoxon
 
 from ...evaluar import matriz_confusion
-from ...experimentos.comun import resumir
+from ...experimentos.comun import entorno, resumir
 from ..conjunto import cargar, personas_de_prueba
 from ..secuencias import T
 
@@ -43,12 +45,73 @@ def evaluar(P, y, K):
             "f1_macro": float(f1[np.unique(y)].mean())}
 
 
+METRICAS = ("top1", "top5", "f1_macro")
+TINY = np.finfo(float).tiny
+
+
+def log_seguro(P):
+    """log P sin −inf: una probabilidad redondeada a 0 haría −inf todo promedio de logaritmos."""
+    return np.log(np.maximum(P, TINY))
+
+
+def medias(por_persona):
+    """La media de cada métrica sobre las personas."""
+    return {m: float(np.mean([r[m] for r in por_persona.values()])) for m in METRICAS}
+
+
+def pruebas_pareadas(d):
+    """p de Wilcoxon y de la prueba de signos para las diferencias por persona.
+    Si todas son 0 no hay nada que probar (y wilcoxon fallaría): p = 1."""
+    distintas = int((d != 0).sum())
+    if not distintas:
+        return {"p_wilcoxon": 1.0, "p_signos": 1.0}
+    return {"p_wilcoxon": float(wilcoxon(d).pvalue),
+            "p_signos": float(binomtest(int((d > 0).sum()), distintas, 0.5).pvalue)}
+
+
+def comparacion_pareada(antes, despues):
+    """Diferencia de top-1 pareada por persona entre dos {persona: métricas}."""
+    personas = sorted(antes)
+    d = np.array([despues[p]["top1"] - antes[p]["top1"] for p in personas])
+    return {"diferencia_top1_media": float(d.mean()), "personas_que_mejoran": int((d > 0).sum()),
+            "personas": len(personas), **pruebas_pareadas(d)}
+
+
+def comparacion_con_top5(antes, despues):
+    c = comparacion_pareada(antes, despues)
+    c["diferencia_top5_media"] = float(np.mean([despues[p]["top5"] - antes[p]["top5"] for p in antes]))
+    return c
+
+
+def guardar_clave(ruta, clave, valor):
+    """Escribe `clave` en el json de resultados sin borrar las demás (cada fase guarda la suya)."""
+    datos = json.loads(ruta.read_text()) if ruta.exists() else {}
+    datos[clave] = valor
+    datos["entorno"] = entorno()
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text(json.dumps(datos, indent=2, ensure_ascii=False))
+
+
+def entrenar_en_procesos(pliegue, tareas, procesos, **opciones_del_ejecutor):
+    """Corre `pliegue(tarea)` en `procesos` procesos y guarda en un .npz cada
+    (ruta, {nombre: arreglo}, segundos) que devuelve, conforme van terminando."""
+    if not tareas:
+        return
+    print(f"{len(tareas)} entrenamientos pendientes con {procesos} procesos", flush=True)
+    with ProcessPoolExecutor(procesos, **opciones_del_ejecutor) as ejecutor:
+        for futuro in as_completed([ejecutor.submit(pliegue, t) for t in tareas]):
+            ruta, salida, segundos = futuro.result()
+            ruta.parent.mkdir(parents=True, exist_ok=True)
+            np.savez_compressed(ruta, **salida)
+            print(f"  {ruta.parent.name} · {ruta.stem}: {segundos:.0f} s", flush=True)
+
+
 def resumen_con_peor(valores):
     return {**resumir(valores), "peor": float(np.min(valores))}
 
 
 def resumir_metricas(por_persona):
-    return {m: resumen_con_peor([r[m] for r in por_persona.values()]) for m in ("top1", "top5", "f1_macro")}
+    return {m: resumen_con_peor([r[m] for r in por_persona.values()]) for m in METRICAS}
 
 
 def _pliegue(tarea):

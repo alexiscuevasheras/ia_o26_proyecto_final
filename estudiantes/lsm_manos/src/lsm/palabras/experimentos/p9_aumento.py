@@ -38,12 +38,10 @@ import argparse
 import hashlib
 import json
 import time
-from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
-from scipy.stats import binomtest, wilcoxon
 
 from redneuronal import recurrente
 
@@ -51,7 +49,7 @@ from ...experimentos.comun import entorno
 from ..aumento import GIRO_MAXIMO, aumentar
 from ..modelos import ConfigGRU, ConfigLineal, Estandar, ModeloGRU, ModeloLineal, combinar, softmax_filas
 from ..secuencias import POR_MANO
-from .comun import evaluar, preparar
+from .comun import entrenar_en_procesos, evaluar, log_seguro, preparar, pruebas_pareadas
 
 PLIEGUES_SELECCION = tuple(f"uaemex-0{i}" for i in range(1, 7))
 RESERVADAS = ("uaemex-07", "uaemex-08", "uaemex-09")  # entrenan, nunca se evalúan aquí
@@ -200,7 +198,7 @@ def log_prob_tta(modelo, X, transformaciones):
     """log de la media geométrica normalizada de las probabilidades de la
     original y de sus versiones transformadas (= promedio de logits)."""
     Ps = [modelo.probabilidades(X)] + [modelo.probabilidades(transformar(X, *t)) for t in transformaciones]
-    return np.log(np.maximum(combinar(Ps, [1 / len(Ps)] * len(Ps)), np.finfo(float).tiny))
+    return log_seguro(combinar(Ps, [1 / len(Ps)] * len(Ps)))
 
 
 # --------------------------------------------------------------------------
@@ -449,17 +447,17 @@ def _iniciar(ruta):
 
 
 def _pliegue(tarea):
-    miembro, persona_fuera = tarea
+    miembro, persona_fuera, ruta = tarea
     d = _DATOS["datos"]
     y, K = _DATOS["y"], _DATOS["K"]
     fuera = d.persona == persona_fuera
     inicio = time.time()
     modelo = fabricar(miembro).ajustar(d.X[~fuera], y[~fuera], K, persona=d.persona[~fuera])
     Xv = d.X[fuera]
-    salida = {"simple": np.log(np.maximum(modelo.probabilidades(Xv), np.finfo(float).tiny))}
+    salida = {"simple": log_seguro(modelo.probabilidades(Xv))}
     for nombre, transformaciones in TTA.items():
         salida[nombre] = log_prob_tta(modelo, Xv, transformaciones)
-    return miembro, persona_fuera, {k: v.astype(np.float32) for k, v in salida.items()}, time.time() - inicio
+    return ruta, {k: v.astype(np.float32) for k, v in salida.items()}, time.time() - inicio
 
 
 def archivo_cache(cache, miembro, persona):
@@ -467,24 +465,16 @@ def archivo_cache(cache, miembro, persona):
 
 
 def entrenar_faltantes(miembros, pliegues, ruta, cache, procesos):
-    tareas = [(m, p) for m in miembros for p in pliegues if not archivo_cache(cache, m, p).exists()]
-    if not tareas:
-        return
-    print(f"entrenando {len(tareas)} pliegues con {procesos} procesos", flush=True)
-    with ProcessPoolExecutor(procesos, initializer=_iniciar, initargs=(ruta,)) as ejecutor:
-        for futuro in as_completed([ejecutor.submit(_pliegue, t) for t in tareas]):
-            miembro, persona, salida, segundos = futuro.result()
-            archivo = archivo_cache(cache, miembro, persona)
-            archivo.parent.mkdir(parents=True, exist_ok=True)
-            np.savez_compressed(archivo, **salida)
-            print(f"  {miembro} · {persona}: {segundos:.0f} s", flush=True)
+    tareas = [(m, p, archivo_cache(cache, m, p)) for m in miembros for p in pliegues]
+    tareas = [t for t in tareas if not t[2].exists()]
+    entrenar_en_procesos(_pliegue, tareas, procesos, initializer=_iniciar, initargs=(ruta,))
 
 
 def log_probabilidades(clave, pliegues, cache):
     """{persona: log P} de 'miembro' o 'miembro@salida'; 'p8:nombre' lee el caché de P8."""
     if clave.startswith("p8:"):
         with np.load(CACHE_P8 / f"{clave[3:]}.npz") as z:
-            return {p: np.log(np.maximum(z[p], np.finfo(float).tiny)) for p in pliegues}
+            return {p: log_seguro(z[p]) for p in pliegues}
     miembro, _, salida = clave.partition("@")
     resultado = {}
     for p in pliegues:
@@ -632,15 +622,12 @@ def variante(nombre):
 def comparacion_pareada(antes, despues, metrica="top1"):
     personas = sorted(antes)
     d = np.array([despues[p][metrica] - antes[p][metrica] for p in personas])
-    distintas = int((d != 0).sum())
-    mejoran = int((d > 0).sum())
     return {
         "diferencia_media": float(d.mean()),
         "diferencias": {p: float(x) for p, x in zip(personas, d)},
-        "personas_que_mejoran": mejoran,
+        "personas_que_mejoran": int((d > 0).sum()),
         "personas_que_empeoran": int((d < 0).sum()),
-        "p_wilcoxon": float(wilcoxon(d).pvalue) if distintas else 1.0,
-        "p_signos": float(binomtest(mejoran, distintas, 0.5).pvalue) if distintas else 1.0,
+        **pruebas_pareadas(d),
     }
 
 
@@ -689,8 +676,8 @@ def exportar(nombre, pliegues, cache):
     otras familias sin reentrenar. Devuelve su descripción para el json."""
     pesos = variante(nombre)
     por_miembro = {c: log_probabilidades(c, pliegues, cache) for c in pesos}
-    combinada = {p: np.log(np.maximum(combinar([np.exp(por_miembro[c][p]) for c in pesos], list(pesos.values())),
-                                      np.finfo(float).tiny)) for p in pliegues}
+    combinada = {p: log_seguro(combinar([np.exp(por_miembro[c][p]) for c in pesos], list(pesos.values())))
+                 for p in pliegues}
     archivo = cache / f"exportada_{nombre.replace(':', '_')}.npz"
     np.savez_compressed(archivo, **{f"combinada/{p}": v.astype(np.float32) for p, v in combinada.items()},
                         **{f"{c}/{p}": por_miembro[c][p].astype(np.float32) for c in pesos for p in pliegues})

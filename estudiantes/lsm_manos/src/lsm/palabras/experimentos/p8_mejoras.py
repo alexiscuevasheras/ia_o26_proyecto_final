@@ -42,12 +42,11 @@ from functools import partial
 from pathlib import Path
 
 import numpy as np
-from scipy.stats import binomtest, wilcoxon
 
 from ...experimentos.comun import entorno
 from ..modelos import ConfigGRU, ConfigLineal, ModeloGRU, ModeloLineal, combinar
 from ..conjunto import leer_secuencias
-from .comun import dejando_una_persona_fuera, evaluar, preparar, resumir_metricas
+from .comun import comparacion_pareada, dejando_una_persona_fuera, evaluar, preparar, resumir_metricas
 
 SEMILLAS = (0, 1, 2)
 APAGAR = 0.15
@@ -137,20 +136,6 @@ REFERENCIAS = {
     "geo_apagar_6+lineal": "geo_apagar_3_semillas+lineal",
     "geo_apagar_6+lineal_aumento": "geo_apagar_6+lineal",
 }
-
-
-def comparacion_pareada(antes, despues):
-    personas = sorted(antes)
-    d = np.array([despues[p]["top1"] - antes[p]["top1"] for p in personas])
-    mejoran = int((d > 0).sum())
-    distintas = int((d != 0).sum())
-    return {
-        "diferencia_top1_media": float(d.mean()),
-        "personas_que_mejoran": mejoran,
-        "personas": len(personas),
-        "p_signos": float(binomtest(mejoran, distintas, 0.5).pvalue) if distintas else 1.0,
-        "p_wilcoxon": float(wilcoxon(d).pvalue) if distintas else 1.0,
-    }
 
 
 def probabilidades_de(nombre, datos, y, K, procesos, cache):
