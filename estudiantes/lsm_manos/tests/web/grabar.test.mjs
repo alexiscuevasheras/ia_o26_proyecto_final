@@ -1,0 +1,121 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+
+import { Segmentador } from "../../web/segmentador.js";
+import { leerGlosas } from "../../web/lista_glosas.js";
+
+// Ejecuta la página con DOM y cámara simulados; conserva el segmentador real.
+// Los imports se sustituyen por las dependencias del contexto para no cargar el CDN.
+const codigo = readFileSync(new URL("../../web/grabar.js", import.meta.url), "utf8")
+  .replace(/^import .*;$/gm, "");
+
+async function pagina(repeticiones = 1) {
+  const elementos = new Map();
+  const eventos = {};
+  let cuadro;
+  let archivo;
+  let aperturas = 0;
+  let confirmar = true;
+  let confirmaciones = 0;
+  const $ = (id) => {
+    if (!elementos.has(id)) elementos.set(id, {
+      value: "", disabled: true, textContent: "", dataset: {}, eventos: {},
+      addEventListener(tipo, fn) { this.eventos[tipo] = fn; },
+    });
+    return elementos.get(id);
+  };
+  $("video").videoWidth = 640;
+  $("video").videoHeight = 480;
+  $("alias").value = "p1";
+  $("repeticiones").value = String(repeticiones);
+  await runInNewContext(codigo, {
+    document: { getElementById: $, createElement: () => ({ click() {} }) },
+    window: { addEventListener: (tipo, fn) => { eventos[tipo] = fn; },
+      confirm() { confirmaciones++; return confirmar; } },
+    fetch: async () => ({ json: async () => ({ glosas: { HOLA: {} } }) }),
+    cargarDetectores: async () => [],
+    encenderCamara: async () => { aperturas++; },
+    cicloDeVideo: (_video, _detectores, fn) => { cuadro = fn; },
+    dibujarEscena() {},
+    HandLandmarker: { HAND_CONNECTIONS: [] },
+    marcoEnVivo: () => ({ centro: [0.5, 0.3], escala: 0.2 }),
+    Segmentador, leerGlosas, Blob,
+    URL: { createObjectURL: (blob) => { archivo = blob; return "blob:sesion"; }, revokeObjectURL() {} },
+  });
+  $("lista").value = "HOLA";
+  await $("empezar").eventos.click();
+  return {
+    $, aperturas: () => aperturas,
+    confirmar: (valor) => { confirmar = valor; },
+    confirmaciones: () => confirmaciones,
+    archivo: () => archivo,
+    cuadros(alturas, x = 0.4) {
+      for (const y of alturas) cuadro({
+        cuerpo: null, cuerpo3d: null, manos3d: [null, null],
+        manos: [null, Array.from({ length: 21 }, () => [x, 0.3 + y * 0.2, 0])],
+      });
+    },
+    async descargar() {
+      $("descargar").eventos.click();
+      return JSON.parse(await archivo.text());
+    },
+    avisaAlSalir() {
+      let aviso = false;
+      eventos.beforeunload({ preventDefault() { aviso = true; } });
+      return aviso;
+    },
+  };
+}
+
+const sena = [1.5, 1.5, 1.5, 0.5, 0.4, 0.2, 1.5, 1.5, 1.5, 1.5];
+
+test("al descartar la última muestra de una sesión completa se puede volver a grabar", async () => {
+  const p = await pagina();
+  p.cuadros(sena);
+  assert.equal(p.$("progreso").textContent, "1 repeticiones grabadas.");
+  assert.equal((await p.descargar()).muestras.length, 1);
+  assert.equal(p.avisaAlSalir(), false);
+
+  p.$("descartar").eventos.click();
+  assert.equal(p.avisaAlSalir(), true, "descartar cambia la sesión ya descargada");
+  assert.equal(p.$("indicacion").textContent, "HOLA  (1/1)");
+  p.cuadros(sena, 0.7);
+  const sesion = await p.descargar();
+  assert.equal(sesion.muestras.length, 1);
+  assert.equal(sesion.muestras[0].glosa, "HOLA");
+  assert.ok(sesion.muestras[0].cuadros.every((c) => c.manos[1][0][0] === 0.7));
+  assert.equal(p.aperturas(), 1, "se reutiliza el ciclo de cámara existente");
+});
+
+test("descartar mientras se hace otra repetición no mezcla sus cuadros con el reemplazo", async () => {
+  const p = await pagina(2);
+  p.cuadros(sena);
+  p.cuadros([0.5, 0.4, 0.2], 0.9);
+  p.$("descartar").eventos.click();
+  p.cuadros([1.5, 1.5, 1.5, 1.5], 0.9);
+  assert.equal((await p.descargar()).muestras.length, 0, "se descarta el segmento en curso");
+  p.cuadros(sena, 0.7);
+  p.cuadros(sena, 0.8);
+  const sesion = await p.descargar();
+  assert.equal(sesion.muestras.length, 2);
+  assert.ok(sesion.muestras[0].cuadros.every((c) => c.manos[1][0][0] === 0.7));
+  assert.ok(sesion.muestras[1].cuadros.every((c) => c.manos[1][0][0] === 0.8));
+});
+
+test("muestra avance por glosa y avisa antes de descargar una sesión incompleta", async () => {
+  const p = await pagina(2);
+  assert.match(p.$("resumen-glosas").textContent, /HOLA: 0\/2/);
+  p.cuadros(sena);
+  assert.match(p.$("resumen-glosas").textContent, /HOLA: 1\/2 · faltan 1/);
+  p.confirmar(false);
+  p.$("descargar").eventos.click();
+  assert.equal(p.confirmaciones(), 1);
+  assert.equal(p.archivo(), undefined);
+  p.confirmar(true);
+  p.cuadros(sena);
+  assert.match(p.$("resumen-glosas").textContent, /HOLA: 2\/2 · lista/);
+  await p.descargar();
+  assert.equal(p.confirmaciones(), 1, "una sesión completa no necesita aviso");
+});

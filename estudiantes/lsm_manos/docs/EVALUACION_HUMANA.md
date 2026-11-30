@@ -14,6 +14,13 @@ de correrlo, para que los números no se ajusten después.
 
 ## Tarea A: señas → texto (persona nueva)
 
+Para registrar manualmente una sesión, abre `web/evaluar.html` y la demo en otra pestaña. Usa
+un alias sin nombre real. Por intento anota glosa esperada, primera predicción (o «no sé»),
+hasta tres opciones, fase antes/después de corregir, luz, encuadre y, si se puede medir,
+latencia en milisegundos. Descarga el JSON antes de cerrar la pestaña; el formulario no envía
+datos al servidor. El porcentaje que muestra durante la sesión es descriptivo y no sustituye
+la evaluación final con personas reservadas.
+
 1. Se usa una lista fija de 30 glosas del vocabulario, elegidas al azar con semilla 0 antes de
    la sesión, y 5 frases cortas armadas con ellas (por ejemplo YO COMER ESCUELA).
 2. La persona seña cada glosa una vez **sin adaptación**. Se registra:
@@ -28,7 +35,31 @@ de correrlo, para que los números no se ajusten después.
 **Métrica principal:** top-1 antes y después de adaptar, por persona. Con 30 glosas se reporta
 el intervalo de confianza de Wilson al 95 %.
 
+Cuando haya exportaciones reales, colócalas en `datos/evaluaciones/` (fuera de Git) y resume sin
+confiar en los aciertos precalculados por la página:
+
+```bash
+PYTHONPATH=src .venv/bin/python -m lsm.palabras.analizar_vivo \
+  datos/evaluaciones/evaluacion_*.json --salida resultados/humana_senas.json
+```
+
+El script informa top-1, top-3 y «no sé» por alias y fase; en el total cada persona pesa igual.
+El intervalo Wilson por intentos es descriptivo porque las señas de una persona pueden estar
+correlacionadas. No generes un resultado con datos ficticios para presentarlo como prueba humana.
+
 ## Tarea B: voz → señas (inteligibilidad del avatar)
+
+El operador puede usar `web/evaluar_avatar.html` en otra pestaña mientras el participante mira
+solo el avatar en `voz.html`. El formulario descarga un JSON sin video, con alias, tipo de clip,
+glosa esperada, respuesta, naturalidad y comentario. Para resumir varias sesiones reales:
+
+```bash
+PYTHONPATH=src .venv/bin/python -m lsm.palabras.analizar_avatar \
+  datos/evaluaciones/avatar_*.json --salida resultados/humana_avatar.json
+```
+
+Se reporta comprensión y naturalidad por persona y por tipo de clip; cada persona pesa igual en
+la media. Revisa los comentarios para quitar datos personales antes de compartir resultados.
 
 1. Se eligen 20 glosas con animación y 5 palabras deletreadas, en orden aleatorio.
 2. El avatar seña cada una sin texto en pantalla. El señante escribe qué entendió y califica la
@@ -54,4 +85,5 @@ README tal como los dijeron.
 
 - Contactar a la comunidad sorda o a intérpretes. Nos lo pueden orientar el profesor, el área de
   inclusión del ITAM o una asociación de personas sordas.
-- Agregar a la página un botón «exportar sesión» que guarde los eventos (sin video).
+- El registro manual ya exporta JSON sin video. Falta automatizar la captura de eventos de la
+  demo si el equipo quiere evitar transcribir las predicciones a mano.

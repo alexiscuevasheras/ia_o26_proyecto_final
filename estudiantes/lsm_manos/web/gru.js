@@ -26,6 +26,7 @@ function deMitad(bits) {
 /** {forma: [f, c], float16: base64 little-endian, fila tras fila} → f filas de c números. */
 function descompactarMatriz({ forma: [filas, columnas], float16 }) {
   const bytes = Uint8Array.from(atob(float16), (letra) => letra.charCodeAt(0));
+  if (bytes.length !== filas * columnas * 2) throw new Error("matriz float16 truncada");
   const datos = new DataView(bytes.buffer);
   return Array.from({ length: filas }, (_, i) =>
     Array.from({ length: columnas }, (_, j) => deMitad(datos.getUint16(2 * (i * columnas + j), true))));

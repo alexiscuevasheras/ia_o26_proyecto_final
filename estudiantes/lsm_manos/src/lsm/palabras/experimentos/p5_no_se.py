@@ -56,6 +56,8 @@ from .comun import dejando_una_persona_fuera, personas_de_validacion, preparar
 UMBRALES = np.round(np.arange(0.0, 1.0, 0.05), 2)
 EXACTITUD_OBJETIVO = 0.9
 COBERTURA_MINIMA = 0.2
+EXACTITUD_OPERACION = 0.55
+COBERTURA_OPERACION = 0.4
 FRACCION_DESCONOCIDAS = 0.2
 
 
@@ -175,6 +177,9 @@ def main():
     tau_final = temperatura(P, yv)  # para la página: con todas las personas de validación
     print(f"ECE sin calibrar {sin_calibrar['ece']:.3f}, calibrado {calibrado['ece']:.3f}; τ = {tau_final:.2f}", flush=True)
     elegido = calibrado["umbral_objetivo"] or calibrado["umbral_exactitud_por_cobertura"]
+    operativo = next((p for p in calibrado["curva"] if p["exactitud"] is not None
+                      and p["exactitud"] >= EXACTITUD_OPERACION
+                      and p["cobertura"] >= COBERTURA_OPERACION), elegido)
 
     P_conocidas, P_desconocidas, desconocidas = senas_desconocidas(fabrica, datos, y, K, args.procesos)
     confianza_conocidas = calibrar(np.log(np.clip(P_conocidas, 1e-12, None)), tau_final).max(axis=1)
@@ -198,6 +203,8 @@ def main():
         "calibrado": {**calibrado, "temperatura_por_persona": taus},
         "temperatura_final": tau_final,
         "umbral_elegido": elegido,
+        "umbral_operacion": {**operativo, "origen": "curva calibrada de P5; punto operativo exploratorio (no es la regla original de P5)",
+                             "criterio": "primer umbral de la rejilla con exactitud >= 0.55 y cobertura >= 0.40"},
         "criterio": f"menor umbral con exactitud de lo respondido >= {EXACTITUD_OBJETIVO} y cobertura >= "
                     f"{COBERTURA_MINIMA}; si ninguno, "
                     "el que maximiza exactitud × cobertura (curva calibrada)",

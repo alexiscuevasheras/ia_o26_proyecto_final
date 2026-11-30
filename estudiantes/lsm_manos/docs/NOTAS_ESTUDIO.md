@@ -49,7 +49,8 @@ finitas sobre la red grande confirma la derivación.
 2. Si olvidas el 2 en `δ(L) = 2(ŷ − y)`, ¿por qué la comprobación por diferencias finitas da 1/3 en
    **todos** los bloques, y no solo en la última capa?
 3. Con `η = 0.1` y `μ = 0.01`, ¿cuánto acercan a cero un peso de 0.7 el ridge y el lasso en un paso?
-   ¿Por qué el lasso deja pesos exactamente en cero y el ridge no? (Esto es lo que usaremos en Q1.)
+   ¿Por qué lasso favorece pesos exactamente cero en el óptimo, y por qué el descenso con
+   subgradiente implementado no garantiza alcanzarlos? (Esto es lo que usaremos en Q1.)
 
 ---
 
@@ -143,6 +144,82 @@ Nos quedamos con x, y, z sin rotar.
    «sesgo contra varianza»?
 3. ¿Qué letras de la LSM esperarías que se confundan si se quita la orientación al rotar? Comprobarlo
    en la matriz de confusión es una tarea pendiente.
+
+---
+
+## Respuestas de repaso de los hitos 1–3 · Bernardo (`Berny-mk`)
+
+Preparadas con apoyo del asistente el 2026-11-27 y contrastadas con el código y los resultados
+guardados. Son una guía para estudiar; queda que Bernardo las explique sin consultar el código.
+
+### Hito 1
+
+1. **Filas, columnas y gradiente cero.** `W(2)` tiene forma 2 × 3: cada fila corresponde a una
+   neurona de destino de la capa 2 y cada columna a una neurona de origen de la capa 1.
+   `W(2)[i,j]` conecta la neurona j de la primera capa con la i de la segunda. En el ejemplo,
+   la segunda neurona de la capa 1 recibe z = −0.2: ReLU y su derivada valen cero allí.
+   Por eso su delta es cero y toda la fila 2 de `∇W(1) ℓ` es cero. Esto se refiere al gradiente
+   de los datos; un castigo sobre los pesos sí puede modificar esa fila.
+2. **El error relativo de 1/3.** Si se omite el factor 2 de la pérdida cuadrática, el gradiente
+   analítico queda en la mitad del correcto. La retropropagación propaga ese mismo factor a
+   todas las capas. Para un bloque con gradiente no nulo g, la comprobación da
+   `‖g/2 − g‖ / (‖g/2‖ + ‖g‖) = 1/3`. Un bloque completamente nulo da cero, no 1/3.
+   La conclusión supone que se compara la pérdida sin un término de regularización adicional.
+3. **Ridge y lasso.** Considerando solo el castigo, con w = 0.7, η = 0.1 y μ = 0.01:
+   ridge resta `η·2μw = 0.0014` y deja 0.6986; lasso resta `η·μ·sign(w) = 0.001` y deja 0.699.
+   Ridge reduce proporcionalmente al tamaño del peso; lasso tiene una esquina en cero y puede
+   producir soluciones óptimas dispersas. Sin embargo, `optimizador.paso` usa subgradiente
+   ordinario: cerca de cero puede cruzarlo y oscilar sin quedarse exactamente ahí. Un paso
+   proximal con umbral suave sí pone en cero los pesos dentro del umbral. No está implementado.
+
+Referencias: `tests/test_hilo_curso.py`, `src/redneuronal/gradcheck.py`,
+`src/redneuronal/perdida.py` y `src/redneuronal/optimizador.py`.
+
+### Hito 2
+
+1. **Separar por participante.** Fotos de una misma persona comparten anatomía, condiciones de
+   captura y, a veces, cuadros casi iguales de una grabación. Repartirlas al azar entre
+   entrenamiento y evaluación mediría reconocimiento de condiciones ya vistas y podría inflar
+   exactitud, F1 y MCC al presentarlos como rendimiento con personas nuevas. Separar por persona
+   evalúa mejor ese objetivo y evita compartir participantes entre conjuntos.
+2. **Qué le falta a la regresión logística.** Con una sola capa, los logits son funciones afines
+   de los 60 números; las fronteras entre clases son lineales. Las capas ocultas con ReLU
+   permiten combinar las features de forma no lineal. En E1, el F1 macro medio pasa de unos
+   0.870 en logística a 0.932 en la red. Esto sugiere que las features usadas no se separan
+   suficientemente bien con las fronteras lineales aprendidas; no demuestra que cualquier
+   entrenamiento lineal sea incapaz de mejorar ni que haga falta una arquitectura concreta.
+3. **Mayoritaria y F1 macro.** Predecir siempre la misma letra acierta aproximadamente su
+   frecuencia, 0.049. Pero el F1 de las otras 20 clases es cero. Si p es la frecuencia de la
+   clase predicha, su precisión es p y su exhaustividad es 1; su F1 es `2p/(1+p)`.
+   Al promediar entre 21 clases, `F1 macro = 2p / (21·(1+p))`, aproximadamente 0.004.
+   F1 macro da el mismo peso a cada letra y revela que el clasificador ignora casi todas.
+
+Referencia de las métricas: `resultados/e1_baselines.json`.
+
+### Hito 3
+
+1. **Selección y evaluación final.** La configuración y la época ganadoras de E2 se escogieron
+   mirando los mismos pliegues cuyo F1 se reporta. Escoger el máximo también selecciona ruido
+   favorable, así que 0.942 es un resultado de selección, no una estimación final independiente.
+   Para letras, corresponde congelar el procedimiento, entrenar con la partición de
+   entrenamiento y medir una vez en la prueba oficial de D1 (participantes 18 y 20).
+   El resultado final aún está pendiente; no debe confundirse con la prueba de palabras de
+   UAEMex, que reserva a las personas 10 y 11.
+2. **Sesgo y varianza.** Un ridge más fuerte restringe el ajuste y puede reducir varianza,
+   pero aumenta el sesgo. Con μ = 1e-3 también empeora la pérdida de entrenamiento: parte de
+   la reducción de la brecha se obtiene empeorando el entrenamiento, no mejorando validación.
+   Una brecha pequeña no basta para elegir el modelo; hay que mirar el rendimiento absoluto
+   en validación. Los resultados son compatibles con subajuste por castigo excesivo, sin que
+   estas cifras constituyan por sí solas una descomposición medida de sesgo y varianza.
+3. **Confusiones al quitar orientación.** La hipótesis es que se confundan letras cuya forma
+   de la mano sea parecida y cuya diferencia relevante sea la orientación que se normaliza.
+   No hay un par concreto de letras demostrado por los resúmenes de E3: contienen métricas
+   agregadas, no matrices de confusión. Para identificarlo hay que comparar las matrices de
+   las variantes con y sin rotación en los mismos pliegues de validación y comprobar los pares
+   con una referencia fiable de LSM. Esa comprobación queda pendiente y no requiere abrir
+   la prueba final.
+
+Referencias: `resultados/e2_ajuste.json`, `resultados/e3_ablaciones.json` y `src/lsm/datos.py`.
 
 ---
 

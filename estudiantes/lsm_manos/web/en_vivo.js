@@ -13,7 +13,7 @@ import { adelanteExtracciones, mejoresGlosas } from "./gru.js";
 import { cuadrosAEntrada, extraccionesDeSena, marcoEnVivo, secuencia } from "./secuencias.js";
 import { Segmentador } from "./segmentador.js";
 
-export const UMBRAL_NO_SE = 0.5; // si palabras.json no trae el umbral elegido en el experimento P5
+export const UMBRAL_NO_SE = 0.3; // punto operativo de resultados/p5_no_se_pagina.json
 const LETRA_QUIETA = 0.03; // anchos de hombro por cuadro
 const LETRA_CUADROS = 8;
 const LETRA_PROBABILIDAD = 0.8;
@@ -22,7 +22,7 @@ const SENAS_PARA_DOMINANCIA = 3;
 
 export class TraductorEnVivo {
   /** modeloPalabras: palabras.json; redLetras: pesos.json (o null para solo palabras). */
-  constructor(modeloPalabras, redLetras, { umbral = modeloPalabras.umbral ?? UMBRAL_NO_SE } = {}) {
+  constructor(modeloPalabras, redLetras, { umbral = modeloPalabras.umbral > 0 ? modeloPalabras.umbral : UMBRAL_NO_SE } = {}) {
     this.modelo = modeloPalabras;
     this.letras = redLetras;
     this.umbral = umbral;

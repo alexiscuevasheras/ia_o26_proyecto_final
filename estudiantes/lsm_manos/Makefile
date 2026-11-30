@@ -6,6 +6,7 @@ entorno:
 
 pruebas:
 	$(PY) -m pytest -q
+	node --test tests/web/*.test.mjs
 
 demo:
 	@echo "Abre http://localhost:8000/web/ (necesita modelos/pesos.json y modelos/hand_landmarker.task)"
@@ -14,4 +15,13 @@ demo:
 publicar-demo:
 	PYTHONPATH=src $(PY) -m lsm.publicar_demo
 
-.PHONY: entorno pruebas demo publicar-demo
+modelos:
+	PYTHONPATH=src python3 -m lsm.descargar_modelos
+
+docker: modelos
+	docker compose up --build
+
+resumen:
+	PYTHONPATH=src $(PY) -m lsm.palabras.resumir_resultados
+
+.PHONY: entorno pruebas demo publicar-demo modelos resumen docker

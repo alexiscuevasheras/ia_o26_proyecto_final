@@ -75,9 +75,8 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
                                              el modelo de la página la usa para entrenar)
     datos/secuencias_iteso.npz      242 MB   puntos de ITESO (los 2,159 videos, umbral 0.1)
     datos/landmarks_d1.csv          350 MB   puntos del alfabeto D1 (solo si vas a tocar letras)
-    modelos/palabras.json          25 MB     ensamble de palabras de P9 (UAEMex con 3 extracciones +
-                                             ITESO, 280 glosas); la página lo lee así o compactado
-                                             a 6.4 MB con `exportar compactar` (ver abajo)
+    modelos/palabras.json          6.4 MB   ensamble de palabras de P9 en float16 (UAEMex con 3 extracciones +
+                                             ITESO, 280 glosas)
     modelos/animaciones.json        8.8 MB   clips del avatar (263 glosas + 21 letras)
     modelos/pesos.json              1.0 MB   red de letras
     modelos/hand_landmarker.task    7.5 MB   detector de MediaPipe (también se baja, ver abajo)
@@ -89,8 +88,8 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
     e949f728b2862a7e  datos/secuencias_uaemex.npz     27,266,092 bytes
     834c8fbe137e8883  datos/secuencias_iteso.npz     241,971,066 bytes
     bc670ba68a7fea79  datos/secuencias_uaemex_recortes.npz 33,186,674 bytes
-    14c39d20441e0ba9  modelos/palabras.json           24,611,714 bytes (ensamble P9, 2026-11-29)
-    33e66becc4242915  modelos/palabras.json            6,371,766 bytes (el mismo en float16)
+    33e66becc4242915  modelos/palabras.json            6,371,766 bytes (P9 compacto de la demo pública)
+    14c39d20441e0ba9  modelos/palabras.json           24,611,714 bytes (P9 original, si se reentrena)
     08413a9dc836f1be  modelos/palabras_solo_uaemex.json 23,318,145 bytes (P9 sin ITESO, 2026-11-29)
     57f7a5d79c761933  modelos/animaciones.json         8,765,359 bytes (manos derechas, 2026-11-28)
     b04b3006304726b0  modelos/pesos.json               1,045,360 bytes
@@ -100,6 +99,8 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
   El palabras.json viejo (1.7 MB, una sola GRU) ya no lo lee web/gru.js: el formato cambió con
   P8 (docs/FORMATOS.md). El de P8 (17 MB) sí lo lee, pero sin TCN ni extracciones. Si lo tienes,
   regenéralo con el comando de exportar de abajo.
+  `make modelos` descarga los cinco archivos actuales de la demo pública, comprueba tamaño y
+  prefijo SHA-256 y conserva cada archivo anterior si una descarga falla.
   Los .task se bajan de una URL «latest»: si la huella no coincide, Google publicó otra versión
   y los números pueden cambiar un poco; usa la copia del Drive.
   Si un .npz mide 23,341,480 (UAEMex) o 232,812,857 (ITESO) bytes es de la extracción vieja
@@ -199,9 +200,12 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
     #                                               Chrome manda el audio a Google; escribir no)
     #         http://localhost:8000/web/grabar.html (grabar el dataset propio)
 
-  Docker: docker compose up --build  → http://localhost:8000. Imagen estática (~200 MB, sin
+  Docker: make docker (modelos verificados + docker compose up --build) → http://localhost:8000.
+  Imagen estática (~200 MB, sin
   modelos) que sirve la página; modelos/ se monta de solo lectura. Probado el 2026-11-25 con
-  Docker 29.5: sirve las tres páginas y los modelos, y el avatar seña desde el contenedor.
+  Docker 29.1.3: el 2026-11-30 se probó desde una copia sin datos ni modelos: make modelos bajó
+  los cinco archivos públicos, Compose construyó y sirvió la demo, el grabador, los dos
+  formularios y los modelos por HTTP. El contenedor temporal se retiró al terminar.
 
   Demo pública: https://alexiscuevasheras.github.io/lsm-manos-demo/ (GitHub Pages del repo
   público alexiscuevasheras/lsm-manos-demo; solo hospeda la demo, el código vive aquí).
@@ -316,8 +320,9 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
   P2 ablaciones (GRU): sin forma de la mano 0.052 · solo dominante 0.108 · sin posición 0.126 ·
                        sin aumento 0.130 · T=8 0.133 · T=32 0.135
   P3 entre datasets (11 glosas compartidas, azar 0.091): UAEMex→ITESO 0.344; ITESO→UAEMex 0.232
-  P4 adaptación con k ejemplos: PENDIENTE, necesita el dataset propio (script ya listo y probado
-     de punta a punta con datos falsos)
+  P4 adaptación con k ejemplos: piloto de cuatro glosas con p1 y p2 (resultados/p4_adaptacion.json):
+     top-1 medio 0.833 sin adaptación y 0.967 con 5 ejemplos. No representa el vocabulario
+     completo; Python adapta una GRU y la página adapta el ensamble.
   P5 «no sé»: temperatura baja el ECE de 0.367 a 0.029 (τ 2.47); con ITESO 0.433 → 0.017 (τ 2.78,
      la del modelo de antes de P8). Ningún umbral que responda al menos al 20 % llega a 90 % de
      exactitud → umbral 0 (sin esa cobertura mínima el criterio elegía uno que respondía al 0.7 %).
@@ -327,8 +332,9 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
      P9): acierta 0.350 de las señas de UAEMex de personas nuevas (el de P8 acertaba 0.229; esa
      versión del json está en el historial de git; la GRU sola con ITESO, 0.110). Sale bien
      calibrado de origen: ECE 0.052 sin calibrar y 0.063 calibrado sin trampa (τ 1.22; la
-     temperatura ya casi no aporta). Umbral 0 otra vez: ningún umbral llega a 90 % respondiendo
-     al menos al 20 %; con umbral 0.3 responde al 42 % y acierta el 55 %. AUROC
+     temperatura ya casi no aporta). La regla original de P5 da umbral 0: ningún umbral llega a
+     90 % respondiendo al menos al 20 %. Como punto operativo exploratorio se usa 0.3: responde
+     al 42 % y acierta el 55 % de lo respondido en validación. AUROC
      conocidas/desconocidas 0.519: sigue sin distinguirlas. Entrenar con ITESO sigue costando
      acierto en UAEMex (sin ITESO, P9 en las 9 personas: 0.373; ojo, 0.350 es sobre todas las
      señas juntas y 0.373 es la media por persona), a cambio de 31 glosas más: decisión del
@@ -340,7 +346,9 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
      El umbral se eligió por la detección (400 fotos y revisión a ojo), no por la exactitud.
   P8 mejoras al modelo (mismas particiones y semillas que P1; resultados/p8_mejoras.json):
      ensamble de la página 0.276 ± 0.090 (top-5 0.493) contra 0.146: mejoran las 9 personas
-     (Wilcoxon p = 0.004). Paso a paso (top-1): 3 semillas de la GRU 0.175 · + geometría de la
+     (Wilcoxon p cruda = 0.004). Las 23 comparaciones exploratorias contra su referencia
+     inmediata están en resultados/p8_holm.json; ninguna queda en p < 0.05 tras Holm.
+     Paso a paso (top-1): 3 semillas de la GRU 0.175 · + geometría de la
      mano (ángulos de dedos y distancias entre puntas) 0.210 · + apagar 15 % de cuadros de mano
      al entrenar 0.230 · + cabeza lineal (ridge sobre media, desviación, mín., máx. y medias por
      mitades y tercios) 0.253 · 6 GRU (3 leen la seña al revés) + cabeza lineal con aumento 0.276.
@@ -402,6 +410,13 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
      Estado (2026-11-29): p1 (Bernardo) y p2 (Nadia) grabaron solo YO, ADIOS, COMER y DORMIR
      × 10; P1 y P4 con esas sesiones están en resultados/ (sus aciertos están inflados porque
      las dos personas grabaron las mismas 4 glosas). Falta grabar las 50.
+     Aporte de Bernardo del viernes 2026-11-27: grabó con la cámara su sesión p1 de esas cuatro
+     glosas y añadió ese JSON al conjunto de datos propios compartido en Drive. Los archivos de
+     datos/ están ignorados por Git y la sesión se compartió por Drive, así que el archivo grabado
+     y esa aportación al material de entrenamiento no aparecen como archivos en sus commits.
+     Los resultados versionados de P1 y P4 muestran el piloto hecho después con p1 y p2; Nadia
+     registró que corrió esos experimentos con el modelo de P8. No atribuir a este piloto una
+     evaluación del modelo final de P9 ni una mejora sobre las 280 glosas.
      Cómo se graba (no se graba video; nadie tiene que subir un video):
        a. Abrir web/grabar.html (o la demo pública: .../lsm-manos-demo/web/grabar.html) en Chrome.
        b. Alias: siempre el mismo por persona y distinto entre personas (p1 Bernardo, p2 Nadia).
@@ -416,6 +431,7 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
      Después, cada quien en su compu (bajando de «propios» todas las sesiones):
        mkdir -p datos/propios   # ahí van los JSON (datos/ no se sube)
        .venv/bin/python -m lsm.palabras.revisar_sesion datos/propios/*.json
+       #   resume por glosa grabadas/válidas, cortes, cuadros sin mano y duración estimada;
        #   dice qué sesiones NO USAR (p. ej. muchas repeticiones cortadas por tiempo): moverlas
        #   a datos/propios_descartadas/ para que el siguiente comando no las tome
        .venv/bin/python -m lsm.palabras.importar_propios datos/propios/*.json \
@@ -426,14 +442,15 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
        .venv/bin/python -m lsm.palabras.experimentos.p4_adaptacion datos/secuencias_uaemex.npz \
            datos/secuencias_propias.npz --iteso datos/secuencias_iteso.npz
      y volver a exportar el modelo con --propios.
-  2. proyecto.toml: poner los 3 logins reales de GitHub en `equipo` (hoy tiene marcadores, y el
-     revisor del curso falla por eso). Cada quien agrega el suyo en su primer commit.
+  2. (Hecho) proyecto.toml ya tiene los 3 logins reales de GitHub en `equipo`.
   3. El PR de la propuesta al repo del curso (lo abre el equipo, no un agente).
   4. (Hecho) Docker probado; falta decidir con el profesor si los modelos van dentro de la imagen.
   5. Preguntas pendientes al profesor: ¿equipo de 3 permitido?, ¿modelos dentro de Docker o
      montados?, fecha de entrega.
   6. Evaluación humana del avatar con señantes (protocolo en docs/EVALUACION_HUMANA.md).
-  7. BITACORA.md está vacía: cada quien registra lo que hizo, con evidencia.
+  7. BITACORA.md ya tiene registros de Nadia y una fila de Bernardo sobre la grabación p1.
+     Esta fila usa evidencia pública indirecta (PR #2);
+     falta reemplazarla o complementarla con un enlace directo verificable del Drive privado.
   8. Decidir si se borra la carpeta vieja Redes/lsm_manos/ (fuera del repo, en la compu de Alexis).
 
   Ideas técnicas que siguen, por si sobra tiempo:
@@ -451,12 +468,13 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
      de detector: 15 % de UAEMex no empiezan o no terminan en reposo) y probar si excluirlas o
      corregir su centro sube P1. Decidirlo sin mirar a las personas 10 y 11.
   11. Las personas de prueba 10 y 11 NO se han evaluado nunca. Se evalúan una sola vez, al final,
-     con el modelo ya elegido. Falta escribir ese script (ningún experimento actual los toca).
+      con el modelo ya elegido. p9_prueba_final.py está preparado y exige --ejecutar-final; no
+      ejecutar hasta congelar la receta, ni usarlo para elegir otro modelo.
   12. Avatar: 8 clips quedan topados en la coronilla y en 26 una mano casi no se ve
      (revisar_animaciones.py los lista). La evaluación humana dirá cuáles importan.
 
 --------------------------------------------------------------------------
-7. RELEVO (estado exacto al dejarlo, 2026-11-25 por la noche)
+7. RELEVO HISTÓRICO (estado al 2026-11-25; ver arriba y REPARTO para avances posteriores)
 --------------------------------------------------------------------------
 
   - Todo el código, resultados y documentación están en main del fork; no queda nada sin commit
