@@ -22,12 +22,13 @@ export function alturas(cuadro, marco) {
 }
 
 export class Segmentador {
-  constructor({ subir = SUBIR, subirEnUnCuadro = 0.3, bajar = BAJAR, cuadrosParaEmpezar = CUADROS_PARA_EMPEZAR,
+  constructor({ subir = SUBIR, subirEnUnCuadro = 0.5, cuadrosFuertes = 1, bajar = BAJAR, cuadrosParaEmpezar = CUADROS_PARA_EMPEZAR,
     cuadrosParaTerminar = CUADROS_PARA_TERMINAR, margen = MARGEN } = {}) {
-    this.regla = { subir, subirEnUnCuadro, bajar, cuadrosParaEmpezar, cuadrosParaTerminar, margen };
+    this.regla = { subir, subirEnUnCuadro, cuadrosFuertes, bajar, cuadrosParaEmpezar, cuadrosParaTerminar, margen };
     this.previos = [];
     this.actual = null;
     this.arriba = 0;
+    this.fuertes = [];
     this.abajo = 0;
     this.cortadaPorTiempo = false; // ¿la última seña se cortó por MAXIMO y no por reposo?
   }
@@ -39,16 +40,20 @@ export class Segmentador {
    */
   agregar(cuadro, marco) {
     const ys = alturas(cuadro, marco);
-    const { subir, subirEnUnCuadro, bajar, cuadrosParaEmpezar, cuadrosParaTerminar, margen } = this.regla;
+    const { subir, subirEnUnCuadro, cuadrosFuertes, bajar, cuadrosParaEmpezar, cuadrosParaTerminar, margen } = this.regla;
     const algunaArriba = ys.some((y) => y < subir);
     const todasAbajo = ys.every((y) => y > bajar);
 
     if (!this.actual) {
       this.previos = [...this.previos, cuadro].slice(-margen - cuadrosParaEmpezar);
       this.arriba = algunaArriba ? this.arriba + 1 : 0;
-      if (this.arriba >= cuadrosParaEmpezar || ys.some((y) => y < subirEnUnCuadro)) {
+      this.fuertes.push(ys.some((y) => y < subirEnUnCuadro));
+      this.fuertes = this.fuertes.slice(-cuadrosFuertes);
+      const ascensoFuerte = this.fuertes.filter(Boolean).length >= cuadrosFuertes;
+      if (this.arriba >= cuadrosParaEmpezar || ascensoFuerte) {
         this.actual = this.previos;
         this.abajo = 0;
+        this.fuertes = [];
       }
       return null;
     }
@@ -60,6 +65,7 @@ export class Segmentador {
       this.actual = null;
       this.previos = [];
       this.arriba = 0;
+      this.fuertes = [];
       return sena;
     }
     return null;
