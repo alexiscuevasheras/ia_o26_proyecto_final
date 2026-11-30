@@ -178,6 +178,14 @@ elegir nada.
   UAEMex y 18/20 de D1 se evalúan una sola vez, tras congelar la receta. El script exige
   `--ejecutar-final` y se niega a sobrescribir el resultado.
 
+### Comparación con trabajos publicados
+
+El estudio original de [MX-ITESO-100](https://doi.org/10.3390/mti7080083) reporta 99.12 %
+en su evaluación de 100 gestos. Sus personas aparecen tanto en entrenamiento como en
+validación; nuestro P1 y P9 separan a las personas evaluadas y cubren 249–280 glosas.
+Por esas diferencias de participantes, vocabulario y protocolo, 99.12 % no es una meta
+directamente comparable con nuestros porcentajes.
+
 ## Créditos
 
 Ver `docs/DATOS.md` para las citas de los datasets (D1, UAEMex, MX-ITESO-100) y de MediaPipe.
