@@ -186,6 +186,13 @@ validación; nuestro P1 y P9 separan a las personas evaluadas y cubren 249–280
 Por esas diferencias de participantes, vocabulario y protocolo, 99.12 % no es una meta
 directamente comparable con nuestros porcentajes.
 
+Otro [estudio de LSM con separación por señante](https://doi.org/10.3390/app162211248)
+midió 22 señas de cinco personas: el mismo Transformer pasó de 96.1 % con división
+aleatoria de clips a 63.1 % de media al dejar fuera a quien se evaluaba. Es evidencia
+de que el protocolo cambia mucho la cifra, pero sus 22 señas y su corpus tampoco
+permiten ordenar su modelo y el nuestro por exactitud. La comparación directa válida
+para nuestras mejoras es P8 frente a P9 sobre las mismas personas 07–09.
+
 ## Créditos
 
 Ver `docs/DATOS.md` para las citas de los datasets (D1, UAEMex, MX-ITESO-100) y de MediaPipe.
