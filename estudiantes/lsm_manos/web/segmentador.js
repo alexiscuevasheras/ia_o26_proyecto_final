@@ -22,7 +22,9 @@ export function alturas(cuadro, marco) {
 }
 
 export class Segmentador {
-  constructor() {
+  constructor({ subir = SUBIR, subirEnUnCuadro = 0.3, bajar = BAJAR, cuadrosParaEmpezar = CUADROS_PARA_EMPEZAR,
+    cuadrosParaTerminar = CUADROS_PARA_TERMINAR, margen = MARGEN } = {}) {
+    this.regla = { subir, subirEnUnCuadro, bajar, cuadrosParaEmpezar, cuadrosParaTerminar, margen };
     this.previos = [];
     this.actual = null;
     this.arriba = 0;
@@ -37,13 +39,14 @@ export class Segmentador {
    */
   agregar(cuadro, marco) {
     const ys = alturas(cuadro, marco);
-    const algunaArriba = ys.some((y) => y < SUBIR);
-    const todasAbajo = ys.every((y) => y > BAJAR);
+    const { subir, subirEnUnCuadro, bajar, cuadrosParaEmpezar, cuadrosParaTerminar, margen } = this.regla;
+    const algunaArriba = ys.some((y) => y < subir);
+    const todasAbajo = ys.every((y) => y > bajar);
 
     if (!this.actual) {
-      this.previos = [...this.previos, cuadro].slice(-MARGEN - CUADROS_PARA_EMPEZAR);
+      this.previos = [...this.previos, cuadro].slice(-margen - cuadrosParaEmpezar);
       this.arriba = algunaArriba ? this.arriba + 1 : 0;
-      if (this.arriba >= CUADROS_PARA_EMPEZAR) {
+      if (this.arriba >= cuadrosParaEmpezar || ys.some((y) => y < subirEnUnCuadro)) {
         this.actual = this.previos;
         this.abajo = 0;
       }
@@ -51,9 +54,9 @@ export class Segmentador {
     }
     this.actual.push(cuadro);
     this.abajo = todasAbajo ? this.abajo + 1 : 0;
-    if (this.abajo >= CUADROS_PARA_TERMINAR || this.actual.length >= MAXIMO) {
-      this.cortadaPorTiempo = this.abajo < CUADROS_PARA_TERMINAR;
-      const sena = this.actual.slice(0, this.actual.length - Math.max(0, this.abajo - MARGEN));
+    if (this.abajo >= cuadrosParaTerminar || this.actual.length >= MAXIMO) {
+      this.cortadaPorTiempo = this.abajo < cuadrosParaTerminar;
+      const sena = this.actual.slice(0, this.actual.length - Math.max(0, this.abajo - margen));
       this.actual = null;
       this.previos = [];
       this.arriba = 0;

@@ -24,6 +24,20 @@ test("un temblor cerca del umbral no corta la seña", () => {
   assert.equal(senas.length, 1);
 });
 
+test("un gesto breve que sube claramente inicia en un cuadro", () => {
+  const seg = new Segmentador();
+  const senas = [1.5, 1.5, 0.1, 1.5, 1.5, 1.5, 1.5].map((y) => seg.agregar(cuadro(y), marco)).filter(Boolean);
+  assert.equal(senas.length, 1);
+  assert.ok(senas[0].some((c) => Math.abs((c.manos[1][0][1] - 0.3) / 0.2 - 0.1) < 1e-9));
+});
+
+test("un cuadro aislado cerca de la línea de inicio sigue siendo reposo", () => {
+  const seg = new Segmentador();
+  for (const y of [1.5, 1.0, 1.5, 1.0, 1.5, 1.5, 1.5]) {
+    assert.equal(seg.agregar(cuadro(y), marco), null);
+  }
+});
+
 test("sin manos a la vista no hay seña", () => {
   const seg = new Segmentador();
   for (let i = 0; i < 20; i++) assert.equal(seg.agregar({ manos: [null, null] }, marco), null);
