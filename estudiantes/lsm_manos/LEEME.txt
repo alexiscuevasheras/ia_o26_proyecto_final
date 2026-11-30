@@ -76,7 +76,8 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
     datos/secuencias_iteso.npz      242 MB   puntos de ITESO (los 2,159 videos, umbral 0.1)
     datos/landmarks_d1.csv          350 MB   puntos del alfabeto D1 (solo si vas a tocar letras)
     modelos/palabras.json          25 MB     ensamble de palabras de P9 (UAEMex con 3 extracciones +
-                                             ITESO, 280 glosas)
+                                             ITESO, 280 glosas); la página lo lee así o compactado
+                                             a 6.4 MB con `exportar compactar` (ver abajo)
     modelos/animaciones.json        8.8 MB   clips del avatar (263 glosas + 21 letras)
     modelos/pesos.json              1.0 MB   red de letras
     modelos/hand_landmarker.task    7.5 MB   detector de MediaPipe (también se baja, ver abajo)
@@ -89,6 +90,7 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
     834c8fbe137e8883  datos/secuencias_iteso.npz     241,971,066 bytes
     bc670ba68a7fea79  datos/secuencias_uaemex_recortes.npz 33,186,674 bytes
     14c39d20441e0ba9  modelos/palabras.json           24,611,714 bytes (ensamble P9, 2026-11-29)
+    33e66becc4242915  modelos/palabras.json            6,371,766 bytes (el mismo en float16)
     08413a9dc836f1be  modelos/palabras_solo_uaemex.json 23,318,145 bytes (P9 sin ITESO, 2026-11-29)
     57f7a5d79c761933  modelos/animaciones.json         8,765,359 bytes (manos derechas, 2026-11-28)
     b04b3006304726b0  modelos/pesos.json               1,045,360 bytes
@@ -133,6 +135,8 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
     .venv/bin/python -m lsm.palabras.exportar modelo modelos/palabras.json \
         --uaemex datos/secuencias_uaemex.npz --recortes datos/secuencias_uaemex_recortes.npz \
         --iteso datos/secuencias_iteso.npz --no-se resultados/p5_no_se_pagina.json
+    #   (ya sale en float16, docs/FORMATOS.md; uno viejo con los pesos en listas se convierte sin
+    #   reentrenar: .venv/bin/python -m lsm.palabras.exportar compactar viejo.json modelos/palabras.json)
     #   (sin ITESO: el mismo comando sin --iteso ni --no-se, a modelos/palabras_solo_uaemex.json;
     #   su temperatura sale entonces de resultados/p5_no_se.json, la de la GRU sola: la página
     #   no usa ese archivo)
@@ -181,6 +185,9 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
     # y luego el modelo de la página y las animaciones (comandos de 2.2, camino largo), y:
     $PY -m lsm.palabras.revisar_animaciones modelos/animaciones.json \
         --salida resultados/revisar_animaciones.json       # poses imposibles y manos espejadas
+    $PY -m lsm.palabras.experimentos.compresion_modelo modelos/palabras_listas.json \
+        --compacto modelos/palabras.json --uaemex $U --recortes datos/secuencias_uaemex_recortes.npz
+        #   (palabras_listas.json = el palabras.json de 24.6 MB del Drive, 14c39d…; float16 contra int8)
   La GRU usa semillas fijas: los números deben salir iguales a los de la sección 5.
   Tiempos de referencia (laptop de Alexis): P1 y P5 tardan decenas de minutos; P2, más de una hora.
 
@@ -277,12 +284,15 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
                                    (debe coincidir con web/camara.js)
   src/lsm/palabras/revisar_animaciones.py  cuenta poses imposibles en animaciones.json
   src/lsm/palabras/importar_propios.py  JSON de grabar.html → npz del dataset propio
-  src/lsm/palabras/experimentos/   P1–P9 (ver sección 5); comun.py tiene la validación
+  src/lsm/palabras/experimentos/   P1–P10 (ver sección 5); comun.py tiene la validación, las
+                                   pruebas pareadas y el entrenamiento en procesos
   web/secuencias.js, gru.js        espejo exacto de Python (pruebas de paridad); gru.js corre el
                                    ensamble completo, GRU y TCN, sobre las 3 extracciones
                                    (formato en docs/FORMATOS.md)
   web/camara.js                    MediaPipe por cuadro; si falta una mano cuya muñeca se ve, la
                                    busca en 6 recortes (como extraer.py --recortes)
+  web/manos.js                     manos → brazos y búsqueda en recortes (como extraer.py); aparte
+                                   de en_vivo.js para que grabar.html no cargue la red
   web/segmentador.js, en_vivo.js   corta de reposo a reposo; letra vs palabra; «no sé»
   web/avatar.js, cinematica.js     avatar three.js 0.170.0; cinematica.js reconstruye cada mano con
                                    falanges y límites anatómicos y elige el codo (puro, con pruebas)
