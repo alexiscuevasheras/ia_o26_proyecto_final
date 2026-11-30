@@ -29,3 +29,15 @@ test("sin manos a la vista no hay seña", () => {
   for (let i = 0; i < 20; i++) assert.equal(seg.agregar({ manos: [null, null] }, marco), null);
   assert.equal(seg.enSena, false);
 });
+
+test("distingue una seña cortada por tiempo de una que terminó en reposo", () => {
+  const seg = new Segmentador();
+  const bien = [1.5, 1.5, 0.5, 0.2, 1.5, 1.5, 1.5, 1.5].map((y) => seg.agregar(cuadro(y), marco)).filter(Boolean);
+  assert.equal(bien.length, 1);
+  assert.equal(seg.cortadaPorTiempo, false);
+  // Una mano que nunca baja del nivel de los hombros: solo el límite de 150 cuadros la corta.
+  const cortadas = Array.from({ length: 200 }, () => seg.agregar(cuadro(0.2), marco)).filter(Boolean);
+  assert.equal(cortadas.length, 1);
+  assert.equal(cortadas[0].length, 150);
+  assert.equal(seg.cortadaPorTiempo, true);
+});

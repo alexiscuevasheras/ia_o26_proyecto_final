@@ -27,6 +27,7 @@ export class Segmentador {
     this.actual = null;
     this.arriba = 0;
     this.abajo = 0;
+    this.cortadaPorTiempo = false; // ¿la última seña se cortó por MAXIMO y no por reposo?
   }
 
   /**
@@ -51,6 +52,7 @@ export class Segmentador {
     this.actual.push(cuadro);
     this.abajo = todasAbajo ? this.abajo + 1 : 0;
     if (this.abajo >= CUADROS_PARA_TERMINAR || this.actual.length >= MAXIMO) {
+      this.cortadaPorTiempo = this.abajo < CUADROS_PARA_TERMINAR;
       const sena = this.actual.slice(0, this.actual.length - Math.max(0, this.abajo - MARGEN));
       this.actual = null;
       this.previos = [];
