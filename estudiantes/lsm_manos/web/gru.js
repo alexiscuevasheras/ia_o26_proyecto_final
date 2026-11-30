@@ -11,6 +11,34 @@ function matVec(M, v) {
 
 const sigma = (x) => 0.5 * (1 + Math.tanh(0.5 * x));
 
+function deMitad(bits) {
+  const signo = bits & 0x8000 ? -1 : 1;
+  const exponente = (bits >> 10) & 0x1f;
+  const fraccion = bits & 0x3ff;
+  if (exponente === 0) return signo * fraccion * 2 ** -24;
+  if (exponente === 0x1f) return fraccion ? NaN : signo * Infinity;
+  return signo * (1 + fraccion / 1024) * 2 ** (exponente - 15);
+}
+
+function descompactarMatriz({ forma: [filas, columnas], float16 }) {
+  const bytes = Uint8Array.from(atob(float16), (letra) => letra.charCodeAt(0));
+  if (bytes.length !== filas * columnas * 2) throw new Error("matriz float16 truncada");
+  const datos = new DataView(bytes.buffer);
+  return Array.from({ length: filas }, (_, i) =>
+    Array.from({ length: columnas }, (_, j) => deMitad(datos.getUint16(2 * (i * columnas + j), true))));
+}
+
+/** Convierte pesos float16 de la demo pública al formato de matrices que usa la página. */
+export function descompactar(modelo) {
+  if (modelo.pesos === undefined) return modelo;
+  if (modelo.pesos !== "float16") throw new Error(`formato de pesos desconocido: ${modelo.pesos}`);
+  const params = (p) => Object.fromEntries(Object.entries(p).map(([k, v]) =>
+    [k, Array.isArray(v) ? v : descompactarMatriz(v)]));
+  const red = (r) => ({ ...r, params: params(r.params) });
+  const { pesos, ...resto } = modelo;
+  return { ...resto, grus: resto.grus.map(red), tcns: (resto.tcns ?? []).map(red), params: params(resto.params) };
+}
+
 export function softmax(z) {
   const max = Math.max(...z);
   const e = z.map((v) => Math.exp(v - max));
