@@ -10,9 +10,10 @@ from ..conjunto import cargar, personas_de_prueba
 from ..secuencias import T
 
 
-def preparar(rutas, t=T):
-    """Conjunto sin las personas de prueba, etiquetas y lista de glosas."""
-    datos = cargar(rutas, t)
+def preparar(rutas, t=T, recortes=None):
+    """Conjunto sin las personas de prueba, etiquetas y lista de glosas. Con
+    `recortes`, X trae las 3 extracciones (conjunto.cargar)."""
+    datos = cargar(rutas, t, recortes)
     prueba = personas_de_prueba(datos.persona)
     datos = datos.filtrar(~np.isin(datos.persona, list(prueba)))
     glosas = sorted(set(datos.glosa))
@@ -51,8 +52,8 @@ def resumir_metricas(por_persona):
 
 
 def _pliegue(tarea):
-    fabrica, X, y, es_val, K = tarea
-    modelo = fabrica().ajustar(X[~es_val], y[~es_val], K)
+    fabrica, X, y, persona, es_val, K = tarea
+    modelo = fabrica().ajustar(X[~es_val], y[~es_val], K, persona=persona[~es_val])
     return modelo.probabilidades(X[es_val])
 
 
@@ -62,7 +63,7 @@ def dejando_una_persona_fuera(fabrica, datos, X, y, K, procesos=6):
     validacion = personas_de_validacion(datos)
     mascaras = [datos.persona == p for p in validacion]
     with ProcessPoolExecutor(procesos) as ejecutor:
-        probabilidades = list(ejecutor.map(_pliegue, [(fabrica, X, y, m, K) for m in mascaras]))
+        probabilidades = list(ejecutor.map(_pliegue, [(fabrica, X, y, datos.persona, m, K) for m in mascaras]))
     salidas = {p: (P, y[m]) for p, P, m in zip(validacion, probabilidades, mascaras)}
     return {p: evaluar(P, yv, K) for p, (P, yv) in salidas.items()}, salidas
 

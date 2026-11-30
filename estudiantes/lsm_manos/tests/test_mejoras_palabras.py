@@ -1,13 +1,15 @@
-"""Piezas de P8: geometría de la mano, cuadros apagados, cabeza lineal y ensamble."""
+"""Piezas de P8 y P9: geometría de la mano, cuadros apagados, cabeza lineal, ensamble,
+aumento por reemplazo, extracción filtrada y el modelo de varias extracciones."""
 
 from functools import partial
 
 import numpy as np
 
-from lsm.palabras.aumento import apagar_cuadros
-from lsm.palabras.modelos import (ConfigGRU, ConfigLineal, ModeloEnsamble, ModeloGRU, ModeloLineal, combinar,
-                                  resumen_temporal, softmax_filas)
-from lsm.palabras.secuencias import D, D_CON_GEOMETRIA, POR_MANO, con_geometria, geometria_de_mano
+from lsm.palabras.aumento import apagar_cuadros, candidatos_misma_glosa, reemplazar
+from lsm.palabras.conjunto import filtrada
+from lsm.palabras.modelos import (ConfigGRU, ConfigLineal, ConfigTCN, ModeloEnsamble, ModeloExtracciones, ModeloGRU,
+                                  ModeloLineal, ModeloTCN, combinar, resumen_temporal, softmax_filas)
+from lsm.palabras.secuencias import (D_CON_GEOMETRIA, POR_MANO, D, con_geometria, geometria_de_mano)
 
 
 def _forma(rng):
@@ -87,3 +89,52 @@ def test_el_ensamble_combina_a_sus_miembros():
     gru, lineal = ensamble.modelos
     np.testing.assert_allclose(ensamble.probabilidades(X),
                                combinar([gru.probabilidades(X), lineal.probabilidades(X)], [0.5, 0.5]))
+
+
+def test_el_reemplazo_toma_partes_de_otra_persona_en_la_misma_glosa():
+    rng = np.random.default_rng(6)
+    y = np.array([0, 0, 1, 1, 0])
+    persona = np.array(["a", "b", "a", "b", "a"])
+    X = np.stack([np.full((16, D), float(i)) for i in range(5)])
+    candidatos = candidatos_misma_glosa(y, persona)
+    assert [list(c) for c in candidatos] == [[1], [0, 4], [3], [2], [1]]
+    R = reemplazar(X, candidatos, rng, prob=1.0)
+    for i in range(5):
+        otros = set(np.unique(R[i])) - {float(i)}
+        assert otros and otros <= {float(j) for j in candidatos[i]}
+        mano = np.all(R[i, :, :POR_MANO] == i)  # o la mano no dominante o el final de la seña
+        assert mano or np.all(R[i, :4] == i)
+
+
+def test_filtrada_agrega_solo_manos_de_tamano_plausible():
+    manos = np.full((4, 2, 21, 3), 0.5)
+    manos[:, :, 9, 1] += 0.1  # palmas de 0.1
+    recortes = manos.copy()
+    manos[1, 0] = manos[2, 0] = manos[3, 1] = np.nan
+    recortes[2, 0, 9, 1] = recortes[2, 0, 0, 1] + 0.3  # tres veces más grande: se descarta
+    z = filtrada({"manos": manos, "inicio": np.array([0, 4])}, {"manos": recortes})
+    assert np.isfinite(z["manos"][1, 0]).all() and np.isfinite(z["manos"][3, 1]).all()
+    assert np.isnan(z["manos"][2, 0]).all()
+    np.testing.assert_array_equal(z["manos"][0], manos[0])
+
+
+def test_varias_extracciones_se_entrenan_juntas_y_se_promedian():
+    rng = np.random.default_rng(7)
+    X, y = _datos_separables(rng, n=30)
+    X3 = np.stack([X, X + 0.01, X - 0.01], axis=1)
+    modelo = ModeloExtracciones(partial(ModeloLineal, ConfigLineal())).ajustar(X3, y, 3)
+    adentro = modelo.modelo
+    np.testing.assert_allclose(modelo.probabilidades(X3),
+                               combinar([adentro.probabilidades(X3[:, e]) for e in range(3)], [1 / 3] * 3))
+    np.testing.assert_allclose(modelo.probabilidades(X), adentro.probabilidades(X))
+
+
+def test_gru_con_opciones_de_p9_y_tcn_aprenden_un_problema_facil():
+    rng = np.random.default_rng(8)
+    X, y = _datos_separables(rng, n=60)
+    persona = np.arange(60) % 3
+    gru = ModeloGRU(ConfigGRU(oculta=16, epocas=15, eta=1e-2, coseno=True, reemplazo=0.5, abandono=0.3)).ajustar(
+        X, y, 3, persona=persona)
+    tcn = ModeloTCN(ConfigTCN(oculta=16, epocas=40, swa_desde=35)).ajustar(X, y, 3)
+    for modelo in (gru, tcn):
+        assert np.mean(modelo.probabilidades(X).argmax(axis=1) == y) > 0.9

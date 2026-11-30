@@ -1,14 +1,19 @@
 """Los clasificadores de palabras: todos reciben X (n, T, D) y glosas como índices.
 
 - `gru`: la GRU desde cero de redneuronal/recurrente.py.
+- `ModeloTCN`: la red convolucional temporal de redneuronal/convolucional.py.
 - `mlp`: la red densa de la unidad 10 sobre la secuencia aplanada (T·D).
 - `lineal`: regresión ridge (forma cerrada) sobre resúmenes en el tiempo de
   cada columna (media, desviación, mínimo, máximo y la media por tramos).
 - `ModeloEnsamble`: promedia, con pesos, el logaritmo de las probabilidades
   de varios modelos (ver `combinar`).
+- `ModeloExtracciones`: entrena con varias extracciones de cada seña (X de
+  forma (n, E, T, D)) y al predecir promedia los logits de las E (P9).
 - Líneas base de scikit-learn (solo para comparar): kNN, regresión logística, SVM.
 
 Las features se estandarizan con media y desviación del entrenamiento.
+`ajustar` recibe además `persona` (la de cada seña): la usa el aumento por
+reemplazo de la GRU; los demás modelos la ignoran.
 """
 
 from dataclasses import dataclass
@@ -19,13 +24,13 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.svm import SVC
 
-from redneuronal import recurrente
+from redneuronal import convolucional, recurrente
 from redneuronal.optimizador import entrenar as entrenar_densa
 from redneuronal.perdida import Castigo, EntropiaCruzada
 from redneuronal.red import predecir as predecir_densa
 from redneuronal.red import red_inicial
 
-from .aumento import aumentar
+from .aumento import aumentar, candidatos_misma_glosa, reemplazar
 from .secuencias import con_geometria
 
 
@@ -56,6 +61,25 @@ class ConfigGRU:
     apagar: float = 0.0  # aumento: probabilidad de borrar una mano de un cuadro
     intensidad: float = 1.0  # aumento: multiplica los rangos de tiempo, posición y giro
     invertir: bool = False  # leer la seña al revés en el tiempo (otro punto de vista para un ensamble)
+    coseno: bool = False  # P9: el paso baja de eta a eta·eta_final con medio coseno a lo largo de las épocas
+    eta_final: float = 0.02
+    reemplazo: float = 0.0  # P9: probabilidad del aumento por reemplazo (aumento.reemplazar); necesita persona
+    abandono: float = 0.0  # P9: dropout invertido del resumen [h_T; h̄] al entrenar
+    semilla: int = 0
+
+
+@dataclass
+class ConfigTCN:
+    oculta: int = 128  # canales de cada capa
+    epocas: int = 60
+    lote: int = 32
+    eta: float = 2e-3
+    mu: float = 1e-5
+    geometria: bool = True
+    apagar: float = 0.15
+    invertir: bool = False
+    abandono: float = 0.5  # dropout invertido del resumen r al entrenar
+    swa_desde: int = 40  # pesos finales = promedio de los del final de cada época desde ésta (SWA); −1 = sin
     semilla: int = 0
 
 
@@ -106,6 +130,11 @@ def resumen_temporal(X, tramos=()):
     return np.concatenate(partes, axis=1)
 
 
+def paso_coseno(c, epoca):
+    """η de la época con decaimiento coseno: de c.eta a c.eta·c.eta_final."""
+    return c.eta * (c.eta_final + (1 - c.eta_final) * 0.5 * (1 + np.cos(np.pi * epoca / c.epocas)))
+
+
 def sin_columnas(X, columnas):
     if not columnas:
         return X
@@ -129,20 +158,28 @@ class ModeloGRU:
             X = con_geometria(X)
         return X[:, ::-1] if c.invertir else X
 
-    def ajustar(self, X, y, K, al_terminar_epoca=None):
+    def ajustar(self, X, y, K, al_terminar_epoca=None, persona=None):
         c = self.config
         self.estandar = Estandar.ajustar(self.entrada(X))
         rng = np.random.default_rng(c.semilla)
         red = recurrente.gru_inicial(self.estandar.media.size, c.oculta, K, c.semilla)
         opt = recurrente.Adam(eta=c.eta)
+        if c.reemplazo and persona is None:
+            raise ValueError("el aumento por reemplazo necesita la persona de cada seña")
+        candidatos = candidatos_misma_glosa(y, persona) if c.reemplazo else None
         for epoca in range(c.epocas):
-            Xe = self.entrada(aumentar(X, rng, c.apagar, c.intensidad) if c.aumentar else X)
+            if c.coseno:
+                opt.eta = paso_coseno(c, epoca)
+            Xe = self.entrada(self._aumentar(X, rng, candidatos) if c.aumentar else X)
             Xe = np.transpose(self.estandar(Xe), (1, 2, 0))  # T × D × n
             Y = np.eye(K)[:, y]
             orden = rng.permutation(len(y))
             for i in range(0, len(y), c.lote):
                 idx = orden[i:i + c.lote]
-                _, g = recurrente.gradiente(red, Xe[:, :, idx], Y[:, idx], c.mu)
+                mascara = None
+                if c.abandono:
+                    mascara = (rng.random((2 * c.oculta, len(idx))) >= c.abandono) / (1 - c.abandono)
+                _, g = recurrente.gradiente(red, Xe[:, :, idx], Y[:, idx], c.mu, mascara)
                 opt.paso(red.p, g)
             if al_terminar_epoca:
                 self.red = red
@@ -150,10 +187,60 @@ class ModeloGRU:
         self.red = red
         return self
 
+    def _aumentar(self, X, rng, candidatos):
+        c = self.config
+        if candidatos is not None:
+            X = reemplazar(X, candidatos, rng, c.reemplazo)
+        return aumentar(X, rng, c.apagar, c.intensidad)
+
     def probabilidades(self, X):
         """(n, K)."""
         Xe = np.transpose(self.estandar(self.entrada(X)), (1, 2, 0))
         return np.concatenate([recurrente.predecir(self.red, Xe[:, :, i:i + 512]).T
+                               for i in range(0, Xe.shape[2], 512)])
+
+
+class ModeloTCN:
+    """La TCN de redneuronal/convolucional.py con la misma entrada y el mismo
+    aumento que la GRU (geometría, apagar cuadros), abandono del resumen r y
+    promedio de pesos de las últimas épocas (SWA): promediar pesos de varias
+    épocas cae en un punto más plano del error, que generaliza mejor."""
+
+    def __init__(self, config=ConfigTCN()):
+        self.config = config
+
+    def entrada(self, X):
+        X = con_geometria(X) if self.config.geometria else X
+        return X[:, ::-1] if self.config.invertir else X
+
+    def ajustar(self, X, y, K, al_terminar_epoca=None, persona=None):
+        c = self.config
+        self.estandar = Estandar.ajustar(self.entrada(X))
+        p = convolucional.tcn_inicial(self.estandar.media.size, c.oculta, K, c.semilla)
+        rng = np.random.default_rng(c.semilla)
+        opt = recurrente.Adam(eta=c.eta)
+        Y = np.eye(K)[:, y]
+        promedio, n_promedio = None, 0
+        for epoca in range(c.epocas):
+            Xe = np.transpose(self.estandar(self.entrada(aumentar(X, rng, c.apagar))), (1, 2, 0))
+            orden = rng.permutation(len(y))
+            for i in range(0, len(y), c.lote):
+                idx = orden[i:i + c.lote]
+                mascara = None
+                if c.abandono:
+                    mascara = (rng.random((2 * c.oculta, len(idx))) >= c.abandono) / (1 - c.abandono)
+                _, g = convolucional.gradiente(p, Xe[:, :, idx], Y[:, idx], c.mu, mascara)
+                opt.paso(p, g)
+            if 0 <= c.swa_desde <= epoca:
+                n_promedio += 1
+                promedio = {k: v.copy() for k, v in p.items()} if promedio is None else {
+                    k: promedio[k] + (p[k] - promedio[k]) / n_promedio for k in p}
+        self.p = promedio if promedio is not None else p
+        return self
+
+    def probabilidades(self, X):
+        Xe = np.transpose(self.estandar(self.entrada(X)), (1, 2, 0))
+        return np.concatenate([convolucional.predecir(self.p, Xe[:, :, i:i + 512]).T
                                for i in range(0, Xe.shape[2], 512)])
 
 
@@ -170,7 +257,7 @@ class ModeloLineal:
     def resumen(self, X):
         return resumen_temporal(con_geometria(X) if self.config.geometria else X, self.config.tramos)
 
-    def ajustar(self, X, y, K, al_terminar_epoca=None):
+    def ajustar(self, X, y, K, al_terminar_epoca=None, persona=None):
         c = self.config
         rng = np.random.default_rng(c.semilla)
         X = np.concatenate([X] + [aumentar(X, rng) for _ in range(c.copias_aumentadas)])
@@ -198,19 +285,51 @@ class ModeloEnsamble:
     def __init__(self, miembros):
         self.miembros = miembros
 
-    def ajustar(self, X, y, K, al_terminar_epoca=None):
-        self.modelos = [fabrica().ajustar(X, y, K) for fabrica, _ in self.miembros]
+    def ajustar(self, X, y, K, al_terminar_epoca=None, persona=None):
+        self.modelos = [fabrica().ajustar(X, y, K, persona=persona) for fabrica, _ in self.miembros]
         return self
 
     def probabilidades(self, X):
         return combinar([m.probabilidades(X) for m in self.modelos], [w for _, w in self.miembros])
 
 
+class ModeloExtracciones:
+    """Un modelo entrenado con varias extracciones de las mismas señas (P9).
+
+    X es (n, E, T, D): la extracción e de la seña i en X[i, e] (las de un
+    dataset con una sola extracción vienen repetidas; ver conjunto.cargar). Se
+    entrena con las E juntas, en orden extracción por extracción, como más
+    datos; al predecir se corre el modelo en cada extracción y se promedian los
+    logaritmos de las probabilidades con pesos 1/E (= promediar los logits;
+    la página promedia los resúmenes, que es lo mismo porque la salida es
+    lineal en ellos). Con X de forma (n, T, D) es el modelo de adentro."""
+
+    def __init__(self, fabrica):
+        self.fabrica = fabrica
+
+    @staticmethod
+    def _con_extracciones(X):
+        return X if X.ndim == 4 else X[:, None]
+
+    def ajustar(self, X, y, K, al_terminar_epoca=None, persona=None):
+        X = self._con_extracciones(X)
+        E = X.shape[1]
+        plano = np.concatenate([X[:, e] for e in range(E)])
+        self.modelo = self.fabrica().ajustar(plano, np.tile(y, E), K,
+                                             persona=None if persona is None else np.tile(persona, E))
+        return self
+
+    def probabilidades(self, X):
+        X = self._con_extracciones(X)
+        E = X.shape[1]
+        return combinar([self.modelo.probabilidades(X[:, e]) for e in range(E)], [1 / E] * E)
+
+
 class ModeloMLP:
     def __init__(self, config=ConfigMLP()):
         self.config = config
 
-    def ajustar(self, X, y, K, al_terminar_epoca=None):
+    def ajustar(self, X, y, K, al_terminar_epoca=None, persona=None):
         c = self.config
         self.estandar = Estandar.ajustar(X)
         rng = np.random.default_rng(c.semilla)
@@ -238,7 +357,7 @@ class ModeloSklearn:
     def __init__(self, clase, **parametros):
         self.clase, self.parametros = clase, parametros
 
-    def ajustar(self, X, y, K, al_terminar_epoca=None):
+    def ajustar(self, X, y, K, al_terminar_epoca=None, persona=None):
         self.estandar = Estandar.ajustar(X)
         self.K = K
         self.modelo = self.clase(**self.parametros).fit(self.estandar(X).reshape(len(X), -1), y)
@@ -254,14 +373,24 @@ class ModeloSklearn:
         return P
 
 
-# El modelo de la página, elegido en P8: 6 GRU con geometría y cuadros apagados (3
-# semillas, leyendo la seña hacia adelante y hacia atrás) y la cabeza lineal con
-# aumento, mitad y mitad (pesos fijados de antemano).
-GRUS_PAGINA = tuple(partial(ModeloGRU, ConfigGRU(geometria=True, apagar=0.15, invertir=invertir, semilla=s))
+# El modelo de la página, elegido en P9 con los pliegues uaemex-01..06 y confirmado en
+# 07..09 (resultados/p9_confirmacion.json). Se entrena con las 3 extracciones de UAEMex
+# juntas (conjunto.EXTRACCIONES), así que 20 épocas dan los mismos pasos que 60 con una:
+# - 6 GRU con geometría y cuadros apagados (3 semillas, hacia adelante y al revés) más
+#   paso coseno, aumento por reemplazo 0.8 y abandono 0.5 del resumen;
+# - 3 TCN con abandono 0.5 y SWA sobre el último tercio de las épocas;
+# - la cabeza lineal con aumento de P8;
+# un tercio del peso para cada bloque. Al predecir se promedian las 3 extracciones.
+EPOCAS_PAGINA = 20
+GRUS_PAGINA = tuple(partial(ModeloGRU, ConfigGRU(geometria=True, apagar=0.15, epocas=EPOCAS_PAGINA, coseno=True,
+                                                 reemplazo=0.8, abandono=0.5, invertir=invertir, semilla=s))
                     for invertir in (False, True) for s in range(3))
-MIEMBROS_PAGINA = (*((gru, 0.5 / len(GRUS_PAGINA)) for gru in GRUS_PAGINA),
-                   (partial(ModeloLineal, ConfigLineal(copias_aumentadas=4)), 0.5))
-MODELO_PAGINA = partial(ModeloEnsamble, MIEMBROS_PAGINA)
+TCNS_PAGINA = tuple(partial(ModeloTCN, ConfigTCN(epocas=EPOCAS_PAGINA, swa_desde=EPOCAS_PAGINA - EPOCAS_PAGINA // 3,
+                                                 semilla=s)) for s in range(3))
+MIEMBROS_PAGINA = (*((gru, 1 / 3 / len(GRUS_PAGINA)) for gru in GRUS_PAGINA),
+                   *((tcn, 1 / 3 / len(TCNS_PAGINA)) for tcn in TCNS_PAGINA),
+                   (partial(ModeloLineal, ConfigLineal(copias_aumentadas=4)), 1 / 3))
+MODELO_PAGINA = partial(ModeloExtracciones, partial(ModeloEnsamble, MIEMBROS_PAGINA))
 
 # Fábricas con partial (no lambdas) para que se puedan mandar a otros procesos.
 MODELOS = {

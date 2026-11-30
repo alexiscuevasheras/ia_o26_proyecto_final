@@ -30,12 +30,16 @@ Con --iteso o --propios esos datos entran al entrenamiento de cada pliegue
 se calibra el modelo de la página con los mismos datos con que se entrena.
 
 --modelo elige el clasificador de modelos.MODELOS (la GRU sola por omisión;
-«pagina» es el ensamble de P8 que usa la página).
+«pagina» es el ensamble de P9 que usa la página, que necesita --recortes: se
+entrena con las 3 extracciones de UAEMex y prueba promediándolas).
 
 Uso:
     python -m lsm.palabras.experimentos.p5_no_se datos/secuencias_uaemex.npz
     python -m lsm.palabras.experimentos.p5_no_se datos/secuencias_uaemex.npz \\
         --iteso datos/secuencias_iteso.npz --salida resultados/p5_no_se_con_iteso.json
+    python -m lsm.palabras.experimentos.p5_no_se datos/secuencias_uaemex.npz \\
+        --recortes datos/secuencias_uaemex_recortes.npz --iteso datos/secuencias_iteso.npz \\
+        --modelo pagina --salida resultados/p5_no_se_pagina.json
 """
 
 import argparse
@@ -124,8 +128,8 @@ def auroc(positivos, negativos):
 def _pliegue_abierto(tarea):
     """Entrena sin la persona y sin las glosas desconocidas; devuelve las
     probabilidades en sus señas conocidas y en sus desconocidas."""
-    fabrica, X, y, entrenar, conocidas_val, desconocidas_val, K = tarea
-    modelo = fabrica().ajustar(X[entrenar], y[entrenar], K)
+    fabrica, X, y, persona, entrenar, conocidas_val, desconocidas_val, K = tarea
+    modelo = fabrica().ajustar(X[entrenar], y[entrenar], K, persona=persona[entrenar])
     return modelo.probabilidades(X[conocidas_val]), modelo.probabilidades(X[desconocidas_val])
 
 
@@ -138,7 +142,7 @@ def senas_desconocidas(fabrica, datos, y, K, procesos):
     tareas = []
     for p in personas_de_validacion(datos):
         suyas = datos.persona == p
-        tareas.append((fabrica, datos.X, y_nueva, (datos.persona != p) & conocida, suyas & conocida, suyas & ~conocida,
+        tareas.append((fabrica, datos.X, y_nueva, datos.persona, (datos.persona != p) & conocida, suyas & conocida, suyas & ~conocida,
                        len(restantes)))
     with ProcessPoolExecutor(procesos) as ejecutor:
         pares = list(ejecutor.map(_pliegue_abierto, tareas))
@@ -148,6 +152,7 @@ def senas_desconocidas(fabrica, datos, y, K, procesos):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("uaemex", type=Path)
+    ap.add_argument("--recortes", type=Path, help="extracción de UAEMex con recortes (la pide --modelo pagina)")
     ap.add_argument("--iteso", type=Path)
     ap.add_argument("--propios", type=Path)
     ap.add_argument("--modelo", choices=list(MODELOS), default="gru")
@@ -155,8 +160,10 @@ def main():
     ap.add_argument("--procesos", type=int, default=6)
     args = ap.parse_args()
 
+    if args.modelo == "pagina" and not args.recortes:
+        ap.error("--modelo pagina se entrena con las 3 extracciones: falta --recortes")
     rutas = [args.uaemex] + [r for r in (args.iteso, args.propios) if r]
-    datos, y, glosas, _ = preparar(rutas)
+    datos, y, glosas, _ = preparar(rutas, recortes=args.recortes)
     K = len(glosas)
     fabrica = MODELOS[args.modelo]
     _, salidas = dejando_una_persona_fuera(fabrica, datos, datos.X, y, K, args.procesos)
@@ -185,7 +192,7 @@ def main():
     args.salida.parent.mkdir(parents=True, exist_ok=True)
     args.salida.write_text(json.dumps({
         "experimento": "P5 «no sé»: cobertura contra exactitud, calibración y señas desconocidas",
-        "datos": [str(r) for r in rutas],
+        "datos": [str(r) for r in rutas] + ([f"recortes: {args.recortes}"] if args.recortes else []),
         "modelo": args.modelo,
         "sin_calibrar": sin_calibrar,
         "calibrado": {**calibrado, "temperatura_por_persona": taus},

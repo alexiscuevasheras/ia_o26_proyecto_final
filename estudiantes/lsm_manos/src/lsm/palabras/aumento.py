@@ -11,6 +11,11 @@ una cámara distinta producirían sin cambiar la seña.
   con esa probabilidad, como cuando MediaPipe no la ve (en UAEMex no ve
   ninguna mano en el 15 % de los cuadros; ver P7 y P8).
 
+- Reemplazo (opcional, P9): con probabilidad `prob` una seña toma, de otra
+  seña de la misma glosa hecha por otra persona, la mano no dominante o
+  todo lo que sigue de un corte al azar. Combina personas sin salirse de la
+  glosa: más variedad que la que hay en ~8 ejemplos por glosa.
+
 `intensidad` multiplica los rangos de tiempo, posición y giro (1 = los de
 arriba; P8 probó 2, como los aumentos más fuertes de los ganadores de GISLR).
 
@@ -64,3 +69,26 @@ def aumentar_una(x, rng, apagar=0.0, intensidad=1.0):
 def aumentar(X, rng, apagar=0.0, intensidad=1.0):
     """X: (n, T, D). Devuelve una copia aumentada."""
     return np.stack([aumentar_una(x.copy(), rng, apagar, intensidad) for x in X])
+
+
+def candidatos_misma_glosa(y, persona):
+    """Para cada seña, los índices de las señas de la misma glosa hechas por otra persona."""
+    return [np.flatnonzero((y == y[i]) & (persona != persona[i])) for i in range(len(y))]
+
+
+def reemplazar(X, candidatos, rng, prob):
+    """Aumento por reemplazo: con probabilidad `prob`, cada seña toma de otra de
+    `candidatos` (elegida al azar), con probabilidad 1/2 cada cosa, el bloque
+    completo de la mano no dominante o todo desde un corte t ∈ [T/4, 3T/4]."""
+    X = X.copy()
+    T = X.shape[1]
+    for i in np.flatnonzero(rng.random(len(X)) < prob):
+        if len(candidatos[i]) == 0:
+            continue
+        j = rng.choice(candidatos[i])
+        if rng.integers(2) == 0:
+            X[i, :, POR_MANO:] = X[j, :, POR_MANO:]
+        else:
+            corte = rng.integers(T // 4, 3 * T // 4 + 1)
+            X[i, corte:] = X[j, corte:]
+    return X

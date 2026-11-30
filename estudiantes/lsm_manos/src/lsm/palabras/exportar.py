@@ -2,15 +2,19 @@
 
 Uso:
     python -m lsm.palabras.exportar modelo modelos/palabras.json \
-        --uaemex datos/secuencias_uaemex.npz [--iteso datos/secuencias_iteso.npz]
+        --uaemex datos/secuencias_uaemex.npz --recortes datos/secuencias_uaemex_recortes.npz \
+        [--iteso datos/secuencias_iteso.npz]
     python -m lsm.palabras.exportar paridad web/fixtures/paridad_palabras.json
 
 El modelo final (`modelos.MODELO_PAGINA`) se entrena con todas las personas
-menos las de prueba. Es un ensamble, y se exporta como lo corre web/gru.js:
-cada GRU sin su capa de salida, la cabeza lineal con su estandarización y
-una sola capa de salida V, c sobre todos los resúmenes puestos uno tras otro
-(ver `modelos.combinar`: es el mismo modelo, no una aproximación). Así la
-adaptación de la página (web/adaptar.js) sigue reentrenando solo V y c.
+menos las de prueba y con las 3 extracciones de UAEMex (conjunto.EXTRACCIONES).
+Es un ensamble, y se exporta como lo corre web/gru.js: cada GRU y cada TCN
+sin su capa de salida, la cabeza lineal con su estandarización y una sola
+capa de salida V, c sobre todos los resúmenes puestos uno tras otro (ver
+`modelos.combinar`: es el mismo modelo, no una aproximación). Así la
+adaptación de la página (web/adaptar.js) sigue reentrenando solo V y c. El
+campo `extracciones` le dice a la página que corra el ensamble en cada
+extracción de la seña y promedie los resúmenes (= promediar los logits).
 """
 
 import argparse
@@ -20,8 +24,9 @@ from pathlib import Path
 
 import numpy as np
 
-from .conjunto import cargar, personas_de_prueba
-from .modelos import ConfigGRU, ConfigLineal, ModeloEnsamble, ModeloGRU, ModeloLineal, MODELO_PAGINA
+from .conjunto import EXTRACCIONES, cargar, cortes, filtrada, personas_de_prueba
+from .modelos import (MODELO_PAGINA, ConfigGRU, ConfigLineal, ConfigTCN, ModeloEnsamble, ModeloExtracciones, ModeloGRU,
+                      ModeloLineal, ModeloTCN)
 from .secuencias import D, T, secuencia
 
 
@@ -34,31 +39,35 @@ def _f64(a):
     return np.asarray(a, dtype=float).round(9).tolist()
 
 
-def modelo_a_json(ensamble, glosas, redondear=True):
-    """ModeloEnsamble ya entrenado → dict de palabras.json. Las GRU van primero y
-    la cabeza lineal al final, en el mismo orden que sus bloques de V."""
+def modelo_a_json(modelo, glosas, redondear=True):
+    """ModeloEnsamble (o ModeloExtracciones de un ensamble) ya entrenado → dict de
+    palabras.json. Los bloques de V van en el orden en que web/gru.js arma el
+    resumen: primero las GRU, luego las TCN y al final la cabeza lineal."""
     numeros = _f32 if redondear else _f64
+    extracciones = list(EXTRACCIONES) if isinstance(modelo, ModeloExtracciones) else ["normal"]
+    ensamble = modelo.modelo if isinstance(modelo, ModeloExtracciones) else modelo
 
     def estandar(e):
         return {"media": numeros(e.media), "desv": numeros(e.desv)}
 
-    grus, bloques, c, lineal, bloque_lineal = [], [], 0, None, None
-    for modelo, (_, peso) in zip(ensamble.modelos, ensamble.miembros):
-        if isinstance(modelo, ModeloGRU):
-            p = modelo.red.p
-            grus.append({"params": {k: numeros(v) for k, v in p.items() if k not in ("V", "c")},
-                         "estandar": estandar(modelo.estandar),
-                         "geometria": modelo.config.geometria, "invertir": modelo.config.invertir})
-            bloques.append(peso * p["V"])
-            c = c + peso * p["c"]
-        else:
-            lineal = {"estandar": estandar(modelo.estandar), "geometria": modelo.config.geometria,
-                      "tramos": list(modelo.config.tramos)}
-            bloque_lineal = peso * modelo.W.T / modelo.escala
-            c = c + peso * modelo.b / modelo.escala
-    V = np.hstack(bloques + ([bloque_lineal] if lineal else []))
-    return {"tipo": "ensamble", "T": T, "D": D, "glosas": list(glosas), "grus": grus, "lineal": lineal,
-            "params": {"V": numeros(V), "c": numeros(c)}, "features": {"version": 2}}
+    def red(p, m):
+        return {"params": {k: numeros(v) for k, v in p.items() if k not in ("V", "c")}, "estandar": estandar(m.estandar),
+                "geometria": m.config.geometria, "invertir": m.config.invertir}
+
+    grus, tcns, bloques, c, lineal = [], [], {"gru": [], "tcn": [], "lineal": []}, 0, None
+    for m, (_, peso) in zip(ensamble.modelos, ensamble.miembros):
+        if isinstance(m, ModeloLineal):
+            lineal = {"estandar": estandar(m.estandar), "geometria": m.config.geometria, "tramos": list(m.config.tramos)}
+            bloques["lineal"].append(peso * m.W.T / m.escala)
+            c = c + peso * m.b / m.escala
+            continue
+        p = m.red.p if isinstance(m, ModeloGRU) else m.p
+        (grus if isinstance(m, ModeloGRU) else tcns).append(red(p, m))
+        bloques["gru" if isinstance(m, ModeloGRU) else "tcn"].append(peso * p["V"])
+        c = c + peso * p["c"]
+    V = np.hstack(bloques["gru"] + bloques["tcn"] + bloques["lineal"])
+    return {"tipo": "ensamble", "T": T, "D": D, "glosas": list(glosas), "extracciones": extracciones, "grus": grus,
+            "tcns": tcns, "lineal": lineal, "params": {"V": numeros(V), "c": numeros(c)}, "features": {"version": 3}}
 
 
 def calibracion(ruta_p5):
@@ -69,12 +78,13 @@ def calibracion(ruta_p5):
     return p5["temperatura_final"], p5["umbral_elegido"]["umbral"]
 
 
-def entrenar_final(rutas):
-    datos = cargar(rutas)
+def entrenar_final(rutas, recortes):
+    datos = cargar(rutas, recortes=recortes)
     datos = datos.filtrar(~np.isin(datos.persona, list(personas_de_prueba(datos.persona))))
     glosas = sorted(set(datos.glosa))
     indice = {g: k for k, g in enumerate(glosas)}
-    modelo = MODELO_PAGINA().ajustar(datos.X, np.array([indice[g] for g in datos.glosa]), len(glosas))
+    modelo = MODELO_PAGINA().ajustar(datos.X, np.array([indice[g] for g in datos.glosa]), len(glosas),
+                                     persona=datos.persona)
     return modelo_a_json(modelo, glosas)
 
 
@@ -125,21 +135,50 @@ def generar_paridad(semilla=0):
 
     modelo = ensamble_de_prueba(rng)
     for caso in casos:
-        caso["probabilidades"] = modelo.probabilidades(np.array(caso["x"])[None])[0].tolist()
-    return {"modelo": modelo_a_json(modelo, [f"G{k}" for k in range(5)], redondear=False), "casos": casos}
+        caso["probabilidades"] = modelo.modelo.probabilidades(np.array(caso["x"])[None])[0].tolist()
+    # Tres extracciones de una seña (aquí, tres casos cualesquiera): la página promedia.
+    tres = np.array([casos[k]["x"] for k in range(len(EXTRACCIONES))])[None]
+    varias = {"casos": list(range(len(EXTRACCIONES))), "probabilidades": modelo.probabilidades(tres)[0].tolist()}
+    return {"modelo": modelo_a_json(modelo, [f"G{k}" for k in range(5)], redondear=False), "casos": casos,
+            "extracciones": varias, "filtrada": caso_de_filtrada(rng)}
 
 
 def ensamble_de_prueba(rng, K=5):
-    """Ensamble chico entrenado con datos al azar, con todas las piezas que corre la
-    página: una GRU con geometría, otra al revés en el tiempo y la cabeza lineal."""
-    X = rng.normal(0, 1, (40, T, D))
-    X[:, :, [62, D - 1]] = 1  # las dos manos presentes
+    """Ensamble chico entrenado con datos al azar (con 3 extracciones), con todas las
+    piezas que corre la página: una GRU con geometría y las opciones de P9, otra al
+    revés en el tiempo, una TCN y la cabeza lineal."""
+    X = rng.normal(0, 1, (40, len(EXTRACCIONES), T, D))
+    # Presencias de 0 o 1: si fueran todas 1 su desviación sería ~0 y una mano ausente en
+    # un caso de prueba daría entradas enormes (la TCN y la cabeza lineal no se saturan).
+    X[..., [62, D - 1]] = rng.integers(0, 2, (40, len(EXTRACCIONES), T, 2))
     y = np.arange(40) % K
+    persona = np.arange(40) % 4
     gru = dict(oculta=8, epocas=2)
-    miembros = ((partial(ModeloGRU, ConfigGRU(geometria=True, apagar=0.15, **gru)), 0.3),
+    miembros = ((partial(ModeloGRU, ConfigGRU(geometria=True, apagar=0.15, coseno=True, reemplazo=0.8,
+                                             abandono=0.5, **gru)), 0.3),
                 (partial(ModeloGRU, ConfigGRU(invertir=True, semilla=1, **gru)), 0.2),
-                (partial(ModeloLineal, ConfigLineal()), 0.5))
-    return ModeloEnsamble(miembros).ajustar(X, y, K)
+                (partial(ModeloTCN, ConfigTCN(oculta=8, epocas=3, swa_desde=1, invertir=True)), 0.2),
+                (partial(ModeloLineal, ConfigLineal()), 0.3))
+    return ModeloExtracciones(partial(ModeloEnsamble, miembros)).ajustar(X, y, K, persona=persona)
+
+
+def caso_de_filtrada(rng, F=12):
+    """Una seña con manos que solo hallaron los recortes, de tamaños plausibles y no:
+    la extracción filtrada de Python (conjunto.filtrada) para comparar con la página."""
+    normal = rng.uniform(0.3, 0.7, (F, 2, 21, 3))
+    normal[:, :, 9, :2] = normal[:, :, 0, :2] + [0.0, 0.05]  # palma de 0.05
+    recortes = normal.copy()
+    normal[[2, 3, 7], 0] = np.nan
+    normal[[1, 5, 9, 10], 1] = np.nan
+    for f, mano, palma in ((2, 0, 0.05), (3, 0, 0.01), (7, 0, 0.09), (1, 1, 0.026), (5, 1, 0.07), (9, 1, 0.2)):
+        recortes[f, mano, 9, :2] = recortes[f, mano, 0, :2] + [palma, 0.0]
+    recortes[10, 1] = np.nan  # tampoco la hallaron los recortes
+    z = filtrada({"manos": normal, "inicio": np.array([0, F])}, {"manos": recortes})
+    assert cortes(z) == [(0, F)]
+
+    def lista(m):
+        return [[None if np.isnan(mano).any() else mano.round(8).tolist() for mano in cuadro] for cuadro in m]
+    return {"manos": lista(normal), "manos_recortes": lista(recortes), "filtrada": lista(z["manos"])}
 
 
 def main():
@@ -148,6 +187,7 @@ def main():
     m = sub.add_parser("modelo")
     m.add_argument("salida", type=Path)
     m.add_argument("--uaemex", type=Path, required=True)
+    m.add_argument("--recortes", type=Path, required=True, help="la extracción de UAEMex con recortes")
     m.add_argument("--iteso", type=Path)
     m.add_argument("--propios", type=Path)
     m.add_argument("--no-se", type=Path, default=Path("resultados/p5_no_se.json"),
@@ -157,7 +197,7 @@ def main():
     args = ap.parse_args()
 
     if args.que == "modelo":
-        datos = entrenar_final([args.uaemex] + [r for r in (args.iteso, args.propios) if r])
+        datos = entrenar_final([args.uaemex] + [r for r in (args.iteso, args.propios) if r], args.recortes)
         datos["temperatura"], datos["umbral"] = calibracion(args.no_se)
     else:
         datos = generar_paridad()
