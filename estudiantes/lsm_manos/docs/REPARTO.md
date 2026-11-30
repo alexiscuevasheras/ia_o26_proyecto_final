@@ -1,13 +1,11 @@
-# Reparto del trabajo (propuesta del 2026-11-29; ajústenla entre los tres)
+# Reparto del trabajo (actualizado el 2026-11-30; ajústenlo entre los tres)
 
-## Por qué urge
+## Cómo se evalúa
 
 El profesor califica a cada quien por su evidencia: sus commits, con su propia cuenta de GitHub,
-y sus filas de `BITACORA.md`. Nadia ya tiene commits y filas integrados; Bernardo tiene trabajo
-en su rama local, pendiente de integrar mediante PR. Por eso todo lo de abajo requiere evidencia
-propia y revisión de Alexis.
-No se vale nada retroactivo: las fechas de git se ven. Lo que cuenta es el trabajo de aquí en
-adelante.
+y sus filas de `BITACORA.md`. Las fechas de git se ven, así que lo que cuenta es el trabajo de
+aquí a la entrega. Cada tarea de abajo debe dejar commits propios o una fila de bitácora con
+evidencia.
 
 ## Cómo empezar (una sola vez)
 
@@ -16,67 +14,67 @@ adelante.
 3. Revisa que git use el correo de tu cuenta: `git config user.email`. Si no, tus commits no
    cuentan como tuyos.
 4. `make entorno && make pruebas` y `node --test tests/web/*.test.mjs`: todo debe pasar.
-5. Datos y modelos: pide acceso a la carpeta de Drive y verifica las huellas sha256 de LEEME 2.2.
-   `palabras.json` cambió de formato en el PR #1; si tu copia es vieja, reexpórtala.
+5. Modelos: `make modelos` los baja de la demo pública y verifica sus huellas. Los datos (`.npz`,
+   sesiones propias) están en el Drive del equipo; verifica las huellas de LEEME 2.2.
 
-Forma de trabajar: una rama por tarea (`git switch -c nadia/dataset-propio`), commits pequeños en
+Forma de trabajar: una rama por tarea (`git switch -c nadia/p4-ensamble`), commits pequeños en
 español que digan qué y por qué, PR al `main` del fork, y lo revisa alguien distinto de quien lo
-hizo. Cada sesión que no deje commit (grabar, probar en vivo, ensayar) es una fila de bitácora con
-evidencia: una foto sin caras, una captura, un json o un link.
+hizo. No se empuja directo a `main`. Cada sesión que no deje commit (grabar, probar en vivo,
+ensayar) es una fila de bitácora con evidencia: una foto sin caras, una captura, un json o un
+link.
 
-## Trabajo de datos que no aparece en Git
+Las grabaciones propias (JSON de `web/grabar.html`) van a la carpeta «propios» del Drive, porque
+`datos/` no se sube. Hasta hoy hay dos sesiones piloto: p1 (Bernardo, 2026-11-27) y p2 (Nadia),
+con YO, ADIOS, COMER y DORMIR; cada quien registró la suya en la bitácora.
 
-El viernes 2026-11-27 Bernardo grabó la sesión propia p1 con YO, ADIOS, COMER y DORMIR y añadió
-el JSON a los datos compartidos en Drive. Es una aportación al conjunto usado en el piloto de P1
-y P4 junto con la sesión p2 de Nadia. El JSON y los archivos derivados de `datos/` no se suben al
-repo: esa carpeta está ignorada y el equipo comparte los datos por Drive. Por ello los commits de
-Bernardo documentan código y avances, pero no contienen el archivo de su grabación. Los resultados
-del piloto sí están versionados; Nadia registró la ejecución de P1 y P4 en `BITACORA.md`. Para
-dejar evidencia individual de la grabación sin publicar los datos, Bernardo añadió una fila a la
-bitácora con el PR #2 como evidencia pública indirecta; conviene complementarla con un enlace
-verificable al registro privado de Drive.
+## Dónde estamos (para elegir qué atacar)
+
+- Reconocimiento de palabras, persona nueva: top-1 0.309 en UAEMex 07–09 (P9,
+  `resultados/p9_confirmacion.json`). P10 probó seis ideas más y ninguna pasó la regla
+  (`resultados/p10_seleccion.json`): el modelo ya no es el cuello de botella.
+- La página en vivo, simulada con fotos del dataset, da 0.193 contra 0.309 sin la página
+  (`resultados/simulacion_vivo.json`). Lo que se pierde está en el **segmentador**, que solo corta
+  ~65 % de las señas, y en los cortes corridos 1–2 cuadros. Ahí está la mejora más grande.
+- Las personas 07–09 ya se usaron varias veces; el único número limpio que queda es la prueba
+  final con las personas 10 y 11 (B1).
 
 ## Tareas
 
-Cada fila es independiente. «Sube» es lo que estimó la auditoría que gana el proyecto.
+«Sube» es lo que estimó la auditoría que gana el proyecto.
 
-### Nadia (propuesta)
-
-| # | tarea | cómo | sube |
-|---|---|---|---|
-| N1 | Revisar y aprobar el PR #1 | Leer el diff, correr las pruebas, probar la demo y dejar comentarios en GitHub | evidencia |
-| N2 | Dataset propio | Grabar con `web/grabar.html` las glosas de `vocabulario.csv` (sin caras: solo se guardan puntos), los tres y algún conocido; importarlas con `importar_propios.py` | +0.4 |
-| N3 | P4 sobre el ensamble | Correr `p4_adaptacion.py` con lo grabado. Ojo: hoy `src/lsm/palabras/adaptar.py` adapta una sola GRU y la página adapta el ensamble; hay que alinearlos para medir lo que de verdad hace el producto | +0.4 |
-| N4 | Medición en vivo | Seguir `docs/EVALUACION_HUMANA.md`: 20 señas por persona frente a la cámara en la demo pública, anotar aciertos y guardar el json en `resultados/` | +0.3 |
-| N5 | Evaluar el avatar | 5–10 personas ven clips en `voz.html` y dicen qué seña creen ver; reportar el % de acierto | +0.2 |
-
-### Bernardo (propuesta)
+### Nadia
 
 | # | tarea | cómo | sube |
 |---|---|---|---|
-| B1 | Prueba final, personas 10 y 11 | Escribir `p9_prueba_final.py`: el ensamble de P8 (solo UAEMex) y el modelo de la página sobre las personas 10 y 11, y la red de letras sobre los participantes 18 y 20 de D1, con intervalo de confianza. **Se corre UNA sola vez y solo cuando el equipo decida que el modelo es el final**; ese número va a la cabecera del README | +0.7 |
-| B2 | Estadística de P8 honesta | Aplicar corrección de Holm a las pruebas de Wilcoxon de `p8_mejoras.json`, declarar P8 como exploratorio y corregir que «cada paso pasó p < 0.05»: apagar cuadros con 3 semillas dio p = 0.074 y leer al revés dio p = 0.74 | +0.3 |
-| B3 | «No sé» de verdad | El umbral operativo es 0.30; en P5 calibrado responde al 42 % y acierta el 55 % de lo respondido. Falta validarlo en vivo y regenerar el modelo exportado con ese umbral | +0.4 |
-| B4 | Docker reproducible | Hecho: `make modelos` baja y verifica los cinco modelos públicos sin entorno virtual; `make docker` levanta Compose. Probado el 2026-11-30 desde una copia limpia, con respuestas HTTP de páginas y modelos | +0.4 |
-| B5 | Documentación al día | README: 280 glosas (no 285), mencionar P7 y P8, comparar contra el estado del arte y contra 3 GRU base (0.175), no contra una sola. Borrar `animacion_sintetica.py`, que nadie usa | +0.5 |
+| N1 | Revisar el PR #1 | ✅ Hecho (comentario en el PR #1 y fila de bitácora) | evidencia |
+| N2 | Dataset propio completo | Que p1, p2, p3 y al menos dos conocidos graben las 50 glosas × 10 con la demo pública (`web/grabar.html`). Pasar cada sesión por `revisar_sesion` antes de importarla con `importar_propios.py`. Llevar en la bitácora quién grabó qué | +0.4 |
+| N3 | P4 sobre el ensamble de P9 | Alinear `src/lsm/palabras/adaptar.py` con lo que adapta la página (`web/adaptar.js` adapta el ensamble, no una GRU) y correr `p4_adaptacion.py` con las 50 glosas. Repetir también P1 con propios con el modelo de P9 | +0.4 |
+| N4 | Medición en vivo con personas | Seguir `docs/EVALUACION_HUMANA.md` con el formulario `web/evaluar.html`: 20 señas por persona frente a la cámara en la demo pública. Resumir con `analizar_vivo.py` y guardar el json en `resultados/` | +0.3 |
+| N5 | Evaluar el avatar | 5–10 personas en `web/evaluar_avatar.html`; resumir con `analizar_avatar.py` y reportar el % de acierto por tipo de clip | +0.2 |
+| N6 | Centro de respaldo en el grabador | `web/grabar.js` tiene el mismo patrón del «último centro bueno» que se corrigió en `web/en_vivo.js` y `secuencias.js` (solo recordar un centro medido en hombros creíbles). Alinearlo y agregar su prueba | +0.1 |
+| N7 | Entrenar con cortes corridos | La simulación muestra que correr 1–2 cuadros el inicio o el fin de una seña cuesta ~5 puntos. Probar un aumento que desplace los cortes ±2 cuadros al entrenar, eligiendo solo con 01–06 como en P10 | +0.3 |
 
-Avance local de Bernardo (sin commit): B1 tiene script y guardia de ejecución, pero no se ha
-corrido la prueba reservada; B2 tiene el análisis Holm (23 comparaciones, ninguna significativa
-tras el ajuste); B3 tiene un umbral operativo exploratorio de 0.30; B4 descargó y verificó los
-cinco archivos públicos en esta computadora; B5 tiene correcciones parciales del README. Faltan
-las mediciones finales, validar en vivo y completar el resto de B5.
+### Bernardo
+
+| # | tarea | cómo | sube |
+|---|---|---|---|
+| B1 | Prueba final, personas 10 y 11 | El script `p9_prueba_final.py` y su guardia están listos. **Se corre UNA sola vez, cuando el equipo congele el modelo** (después de B6 y N7); el número, con intervalo de confianza, va a la cabecera del README | +0.7 |
+| B2 | Estadística de P8 honesta | ✅ Hecho (`resultados/p8_holm.json`). Falta que el README cite el ajuste de Holm donde menciona P8 | +0.3 |
+| B3 | «No sé» de verdad | La página usa 0.30 como respaldo, pero `palabras.json` sigue exportando `umbral: 0`. Exportar el umbral dentro del modelo y validarlo con los datos de N4 | +0.4 |
+| B4 | Docker reproducible | ✅ Hecho: `make modelos` y `make docker` funcionan desde un clon limpio | +0.4 |
+| B5 | Documentación al día | README: cabecera con P9 (0.309), el resultado negativo de P10, la simulación en vivo y el modelo compacto de 6.4 MB; comparar contra el estado del arte. Revisar que LEEME y FORMATOS coincidan con el código | +0.5 |
+| B6 | Mejorar el segmentador | Con `simulacion_vivo` sobre las personas 01–06 (nunca 07–11), ajustar `web/segmentador.js` (reposo, cuadros para terminar, margen) para que corte más señas y con menos corrimiento. Fijar la regla de aceptación antes de medir y reportar el json | +0.5 |
+| B7 | Más cuadros por segundo | Hoy la página corre a 9–17 cuadros/s y los cuadros con búsqueda en recortes son los caros. Probar buscar en recortes solo durante la seña y medir en la simulación (modo «camara») cuadros/s y exactitud | +0.2 |
 
 ### Los tres
 
 | # | tarea | sube |
 |---|---|---|
 | T1 | Diapositivas (8–10, sin código), guion con tiempos para 8 y 12 min, y cada quien presenta una parte | +0.6 |
-| T2 | Video de respaldo de la demo, por si fallan la cámara o el wifi | incluido en T1 |
-| T3 | Cada quien contesta por escrito las preguntas de `NOTAS_ESTUDIO.md`. El profe va a preguntar sin código, p. ej. «deriva ∂L/∂h_{t−1} en la GRU» o «¿por qué el modelo de la página da 0.229 y no 0.276?» | defensa |
+| T2 | Video de respaldo de la demo y ensayo completo en la computadora con la que se presenta | incluido en T1 |
+| T3 | Cada quien contesta por escrito las preguntas de `NOTAS_ESTUDIO.md`. El profe va a preguntar sin código, p. ej. «deriva ∂L/∂h_{t−1} en la GRU» o «¿por qué en vivo da 0.193 y sin la página 0.309?» | defensa |
 | T4 | PR de entrega al repo del curso: `estado = "entrega"`, `demo = "https://alexiscuevasheras.github.io/lsm-manos-demo/"`, `revisar.py` en ✅ y Docker construyendo | requisito |
 
-Alexis: revisa los PRs, publica la demo (`make publicar-demo`) cuando se mergee algo y actualiza
-Drive.
+Alexis revisa los PRs y publica la demo (`make publicar-demo`) cuando se mergea algo.
 
-Cada viernes contamos commits y filas de bitácora por persona; si el trabajo se vuelve a
-concentrar, se reparte de nuevo.
+Cada viernes revisamos la bitácora y los PRs abiertos y reajustamos el reparto si hace falta.
