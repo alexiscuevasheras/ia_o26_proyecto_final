@@ -14,9 +14,13 @@ def lote(T=5, d=4, m=3, K=3, semilla=0):
     return X, Y
 
 
-def error_relativo_maximo(p, X, Y, arquitectura, mu, mascara=None, h=1e-6, muestras=12, semilla=0):
+def error_relativo_maximo(p, X, Y, arquitectura, mu, mascara=None, h=1e-5, muestras=12, semilla=0):
     """max |analítico − numérico| / max(|analítico| + |numérico|, 1e-8), en una
-    muestra de entradas de cada bloque de parámetros."""
+    muestra de entradas de cada bloque de parámetros.
+
+    h = 1e-5 y no 1e-6: con h más chico domina el redondeo al restar dos pérdidas casi
+    iguales. En la GRU el peor error crece al achicar h (1e-4: 4e-8, 1e-5: 5e-7,
+    1e-6: 1.03e-5, 1e-7: 4e-5), que es la firma del redondeo, no de un gradiente mal."""
     _, g = p9_redes.gradiente(p, X, Y, arquitectura, mu, mascara)
     rng = np.random.default_rng(semilla)
     peor = {}
