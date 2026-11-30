@@ -50,7 +50,7 @@ def main():
                              input=json.dumps(ejemplos(raiz / "datos" / "secuencias_uaemex.npz")),
                              text=True, capture_output=True, check=True)
     resultado = json.loads(proceso.stdout)
-    destino = raiz / "resultados" / "segmentador_01_06.json"
+    destino = raiz / "resultados" / "segmentador_seleccion_validacion.json"
     destino.write_text(json.dumps(resultado, ensure_ascii=False, indent=2) + "\n")
     print(f"escrito {destino}: {resultado['anterior']['cobertura']:.1%} → "
           f"{resultado['nuevo']['cobertura']:.1%} de señas cortadas")
