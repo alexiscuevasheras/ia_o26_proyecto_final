@@ -125,6 +125,11 @@ make publicar-demo   # = PYTHONPATH=src .venv/bin/python -m lsm.publicar_demo (u
 Publica lo que haya en tu carpeta, con o sin commit (el mensaje del repo de la demo dice de qué
 commit salió). `--solo-armar carpeta/` arma el sitio sin subirlo.
 
+**Estado de entrega al curso:** `proyecto.toml` ya identifica los tres logins del equipo,
+pero conserva `estado = "propuesta"` y `demo = ""`. Antes del PR de entrega hay que cambiar
+esos campos, comprobar la URL pública y ejecutar `python3 ../../herramientas/revisar.py .`
+desde `estudiantes/lsm_manos/`. El enlace de esta sección no sustituye el campo `demo`.
+
 ## Cómo funciona
 
 | Pieza | Dónde | Qué hace |
