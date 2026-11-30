@@ -68,8 +68,8 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
 
 2.2 Datos y modelos (no están en git). Dos caminos:
 
-  CAMINO CORTO (recomendado para ponerse al día): pedirle a Alexis por Drive los archivos ya
-  generados y ponerlos tal cual:
+  CAMINO CORTO (recomendado para ponerse al día): bajar del Drive del equipo (sección 7) los
+  archivos ya generados y ponerlos tal cual:
     datos/secuencias_uaemex.npz      26 MB   puntos de UAEMex (umbral de manos 0.1)
     datos/secuencias_iteso.npz      242 MB   puntos de ITESO (los 2,159 videos, umbral 0.1)
     datos/landmarks_d1.csv          350 MB   puntos del alfabeto D1 (solo si vas a tocar letras)
@@ -93,7 +93,7 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
   El palabras.json viejo (1.7 MB, una sola GRU) ya no lo lee web/gru.js: el formato cambió con
   P8 (docs/FORMATOS.md). Si lo tienes, regenéralo con el comando de exportar de abajo.
   Los .task se bajan de una URL «latest»: si la huella no coincide, Google publicó otra versión
-  y los números pueden cambiar un poco; pide a Alexis la copia de Drive.
+  y los números pueden cambiar un poco; usa la copia del Drive.
   Si un .npz mide 23,341,480 (UAEMex) o 232,812,857 (ITESO) bytes es de la extracción vieja
   (umbral 0.3): pide la nueva o regenérala con el camino largo. Los modelos se regeneran a
   partir de los .npz con los tres últimos comandos de palabras del camino largo.
@@ -329,10 +329,25 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
 --------------------------------------------------------------------------
 
   1. GRABAR EL DATASET PROPIO — es la palanca principal y necesita a Nadia y Bernardo.
-     web/grabar.html: 50 glosas predeterminadas × ~10 repeticiones por persona (30–40 min cada
-     quien), con la cámara web, igual que la demo. Descarga un JSON por sesión (solo puntos y un
-     alias, nunca video ni nombre). Después:
+     Estado (2026-11-29): p1 (Bernardo) y p2 (Nadia) grabaron solo YO, ADIOS, COMER y DORMIR
+     × 10; P1 y P4 con esas sesiones están en resultados/ (sus aciertos están inflados porque
+     las dos personas grabaron las mismas 4 glosas). Falta grabar las 50.
+     Cómo se graba (no se graba video; nadie tiene que subir un video):
+       a. Abrir web/grabar.html (o la demo pública: .../lsm-manos-demo/web/grabar.html) en Chrome.
+       b. Alias: siempre el mismo por persona y distinto entre personas (p1 Bernardo, p2 Nadia).
+          Dos personas con el mismo alias son una sola para la validación.
+       c. Dejar la lista de 50 glosas tal cual. La página no empieza si alguna glosa no está en
+          el vocabulario; las frases van con guiones (BUENOS-DIAS).
+       d. Entre seña y seña, bajar LAS DOS manos (a las piernas o fuera de la cámara). Si una
+          mano se queda a la altura del pecho, la página no ve el reposo, corta a los 5 s y
+          descarta esa repetición (avisa en rojo sobre la cámara).
+       e. «Descargar sesión (.json)» antes de cerrar. Se puede grabar en varias sesiones.
+       f. Subir el JSON a la subcarpeta «propios» del Drive del equipo, para que todos lo tengan.
+     Después, cada quien en su compu (bajando de «propios» todas las sesiones):
        mkdir -p datos/propios   # ahí van los JSON (datos/ no se sube)
+       .venv/bin/python -m lsm.palabras.revisar_sesion datos/propios/*.json
+       #   dice qué sesiones NO USAR (p. ej. muchas repeticiones cortadas por tiempo): moverlas
+       #   a datos/propios_descartadas/ para que el siguiente comando no las tome
        .venv/bin/python -m lsm.palabras.importar_propios datos/propios/*.json \
            --salida datos/secuencias_propias.npz
        .venv/bin/python -m lsm.palabras.experimentos.p1_reconocimiento datos/secuencias_uaemex.npz \
