@@ -14,6 +14,13 @@ de correrlo, para que los números no se ajusten después.
 
 ## Tarea A: señas → texto (persona nueva)
 
+Para registrar manualmente una sesión, abre `web/evaluar.html` y la demo en otra pestaña. Usa
+un alias sin nombre real. Por intento anota glosa esperada, primera predicción (o «no sé»),
+hasta tres opciones, fase antes/después de corregir, luz, encuadre y, si se puede medir,
+latencia en milisegundos. Descarga el JSON antes de cerrar la pestaña; el formulario no envía
+datos al servidor. El porcentaje que muestra durante la sesión es descriptivo y no sustituye
+la evaluación final con personas reservadas.
+
 1. Se usa una lista fija de 30 glosas del vocabulario, elegidas al azar con semilla 0 antes de
    la sesión, y 5 frases cortas armadas con ellas (por ejemplo YO COMER ESCUELA).
 2. La persona seña cada glosa una vez **sin adaptación**. Se registra:
@@ -54,4 +61,5 @@ README tal como los dijeron.
 
 - Contactar a la comunidad sorda o a intérpretes. Nos lo pueden orientar el profesor, el área de
   inclusión del ITAM o una asociación de personas sordas.
-- Agregar a la página un botón «exportar sesión» que guarde los eventos (sin video).
+- El registro manual ya exporta JSON sin video. Falta automatizar la captura de eventos de la
+  demo si el equipo quiere evitar transcribir las predicciones a mano.
