@@ -150,6 +150,11 @@ elegir nada.
   | P9, selección (personas 01–06) | tres familias de ideas y su combinación, contra P8 en los mismos pliegues (0.309) | 3 extracciones de cada seña 0.377; + GRU con coseno, reemplazo y abandono + 3 TCN, en tercios: **0.405 (top-5 0.653)**, mejoran 6 de 6 |
   | P9, confirmación (personas 07–09, una vez) | el candidato congelado contra P8 | **0.211 → 0.309** (top-5 0.412 → 0.554); mejoran las 3 personas. En las 9 personas 0.276 → 0.373 (optimista: incluye las de selección) |
 
+  El piloto propio de P1 y P4 evalúa solo las mismas cuatro glosas grabadas por p1 y p2;
+  sus porcentajes no estiman la exactitud en las 280 glosas ni en señantes nuevos. Además,
+  P4 adapta una GRU en Python, mientras que la página adapta la salida del ensamble: el
+  resultado de P4 todavía no mide exactamente la adaptación de la demo.
+
   **Qué dicen juntos.** P6 no mide generalización: las mismas personas están en entrenamiento
   y en evaluación. Sirve para ubicar el error. En ITESO la GRU acierta casi todo, incluso con
   tan pocos ejemplos por glosa como UAEMex, así que la red y la entrada funcionan. En UAEMex
