@@ -23,7 +23,8 @@ personas que el modelo no vio.**
    operativo es 0.30, elegido de la curva de validación por persona de P5.
 
 > Estado: en desarrollo. Los números de este README salen de `resultados/*.json`. P1–P3 y
-> P4 ya tiene una prueba piloto con cuatro glosas propias; P5–P9 están corridos.
+> P5–P9 están corridos; P4 tiene solo una prueba piloto con cuatro glosas propias. La prueba
+> final con las personas reservadas y las evaluaciones humanas siguen pendientes.
 
 ## Cómo correrlo
 
