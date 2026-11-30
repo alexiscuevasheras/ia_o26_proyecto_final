@@ -30,6 +30,7 @@ let centro = null;
 let grabando = false;
 let guardada = true; // ¿ya se descargó todo lo grabado?
 let temporizadorAviso = null;
+let metas = new Map(); // glosa → repeticiones elegidas al empezar
 
 const redondear = (filas) => filas && filas.map((p) => p.map((v) => Math.round(v * 1e5) / 1e5));
 
@@ -61,6 +62,12 @@ function avisar(texto) {
 
 function mostrarProgreso() {
   const total = sesion.muestras.length;
+  if (metas.size) {
+    $("resumen-glosas").textContent = [...metas].map(([glosa, meta]) => {
+      const hechas = sesion.muestras.filter((m) => m.glosa === glosa).length;
+      return `${glosa}: ${hechas}/${meta}${hechas < meta ? " · faltan " + (meta - hechas) : " · lista"}`;
+    }).join("\n");
+  }
   if (!cola.length) {
     $("indicacion").textContent = grabando ? "¡Listo! Descarga la sesión." : "";
     $("progreso").textContent = `${total} repeticiones grabadas.`;
@@ -124,6 +131,11 @@ function saltar() {
 }
 
 function descargar() {
+  const incompletas = [...metas].filter(([glosa, meta]) =>
+    sesion.muestras.filter((m) => m.glosa === glosa).length < meta);
+  if (incompletas.length && !window.confirm(
+    `${incompletas.length} palabras aún no llegan a las repeticiones elegidas. `
+    + "¿Descargar la sesión incompleta de todos modos? Puedes continuar en otra sesión.")) return;
   sesion.alias = leerAlias();
   const archivo = new Blob([JSON.stringify(sesion)], { type: "application/json" });
   const enlace = document.createElement("a");
@@ -149,6 +161,7 @@ async function main() {
     if (!glosas || !leerAlias()) return;
     $("alias").disabled = true; // el alias es de toda la sesión
     const meta = Number($("repeticiones").value);
+    metas = new Map(glosas.map((glosa) => [glosa, meta]));
     // Intercaladas (todas las palabras una vez, luego otra vuelta…) para que el cansancio
     // y la luz no se concentren en una sola palabra.
     cola = Array.from({ length: meta }, () => glosas).flat();

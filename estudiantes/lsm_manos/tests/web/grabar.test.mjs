@@ -17,6 +17,8 @@ async function pagina(repeticiones = 1) {
   let cuadro;
   let archivo;
   let aperturas = 0;
+  let confirmar = true;
+  let confirmaciones = 0;
   const $ = (id) => {
     if (!elementos.has(id)) elementos.set(id, {
       value: "", disabled: true, textContent: "", dataset: {}, eventos: {},
@@ -30,7 +32,8 @@ async function pagina(repeticiones = 1) {
   $("repeticiones").value = String(repeticiones);
   await runInNewContext(codigo, {
     document: { getElementById: $, createElement: () => ({ click() {} }) },
-    window: { addEventListener: (tipo, fn) => { eventos[tipo] = fn; } },
+    window: { addEventListener: (tipo, fn) => { eventos[tipo] = fn; },
+      confirm() { confirmaciones++; return confirmar; } },
     fetch: async () => ({ json: async () => ({ glosas: { HOLA: {} } }) }),
     cargarDetectores: async () => [],
     encenderCamara: async () => { aperturas++; },
@@ -45,6 +48,9 @@ async function pagina(repeticiones = 1) {
   await $("empezar").eventos.click();
   return {
     $, aperturas: () => aperturas,
+    confirmar: (valor) => { confirmar = valor; },
+    confirmaciones: () => confirmaciones,
+    archivo: () => archivo,
     cuadros(alturas, x = 0.4) {
       for (const y of alturas) cuadro({
         cuerpo: null, cuerpo3d: null, manos3d: [null, null],
@@ -96,4 +102,20 @@ test("descartar mientras se hace otra repetición no mezcla sus cuadros con el r
   assert.equal(sesion.muestras.length, 2);
   assert.ok(sesion.muestras[0].cuadros.every((c) => c.manos[1][0][0] === 0.7));
   assert.ok(sesion.muestras[1].cuadros.every((c) => c.manos[1][0][0] === 0.8));
+});
+
+test("muestra avance por glosa y avisa antes de descargar una sesión incompleta", async () => {
+  const p = await pagina(2);
+  assert.match(p.$("resumen-glosas").textContent, /HOLA: 0\/2/);
+  p.cuadros(sena);
+  assert.match(p.$("resumen-glosas").textContent, /HOLA: 1\/2 · faltan 1/);
+  p.confirmar(false);
+  p.$("descargar").eventos.click();
+  assert.equal(p.confirmaciones(), 1);
+  assert.equal(p.archivo(), undefined);
+  p.confirmar(true);
+  p.cuadros(sena);
+  assert.match(p.$("resumen-glosas").textContent, /HOLA: 2\/2 · lista/);
+  await p.descargar();
+  assert.equal(p.confirmaciones(), 1, "una sesión completa no necesita aviso");
 });
