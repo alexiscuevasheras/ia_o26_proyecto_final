@@ -2,7 +2,7 @@
 // para que las dos produzcan exactamente los mismos cuadros.
 
 import { FilesetResolver, HandLandmarker, PoseLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/vision_bundle.mjs";
-import { asignarManos, faltaManoVisible, manosEnRecortes } from "./en_vivo.js";
+import { asignarManos, faltaManoVisible, manosEnRecortes } from "./manos.js";
 
 export { HandLandmarker };
 
@@ -84,7 +84,7 @@ export async function encenderCamara(video, lienzo) {
  */
 export function cicloDeVideo(video, [detectorManos, detectorCuerpo, detectorRecortes], alCuadro, alError) {
   let ultimoTiempo = -1;
-  const lienzoRecorte = document.createElement("canvas");
+  const lienzoRecorte = detectorRecortes ? document.createElement("canvas") : null;
   const paso = () => {
     if (video.currentTime !== ultimoTiempo) { // no repetir el mismo cuadro del video
       ultimoTiempo = video.currentTime;

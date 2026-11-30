@@ -1,0 +1,62 @@
+// Manos detectadas → brazos, y búsqueda de las que faltan en recortes, igual que extraer.py.
+// Va aparte del traductor para que la página de grabación use la cámara sin cargar la red.
+
+const MUNECA_IZQ = 15;
+const MUNECA_DER = 16;
+const SEPARACION_MINIMA = 0.08; // entre muñecas, en fracción de la imagen: igual que extraer.py
+
+/** Mano 0 = brazo izquierdo de la persona; igual que lado_de_mano en extraer.py. */
+export function asignarManos(manosDetectadas, cuerpo) {
+  const manos = [null, null];
+  for (const mano of manosDetectadas) {
+    const libres = [0, 1].filter((i) => !manos[i]);
+    let orden;
+    if (cuerpo) {
+      const d = [MUNECA_IZQ, MUNECA_DER].map((k) => Math.hypot(mano[0][0] - cuerpo[k][0], mano[0][1] - cuerpo[k][1]));
+      orden = d[0] <= d[1] ? [0, 1] : [1, 0];
+    } else {
+      orden = mano[0][0] > 0.5 ? [0, 1] : [1, 0];
+    }
+    const lado = orden.find((i) => libres.includes(i)) ?? orden[0];
+    manos[lado] = mano;
+  }
+  return manos;
+}
+
+/**
+ * Manos nuevas (hasta completar dos) en 6 recortes cuadrados de 2/3 del alto, igual que
+ * manos_en_recortes en extraer.py. detectar(x0, y0, lado) corre el detector en el recorte
+ * y devuelve sus manos en coordenadas del recorte; aquí se pasan a la imagen completa y se
+ * ignora la que cae a menos de SEPARACION_MINIMA de una ya hallada (`ya`).
+ */
+export function manosEnRecortes(detectar, ancho, alto, ya) {
+  const lado = Math.floor((2 * alto) / 3);
+  const nuevas = [];
+  for (const x0 of [0, Math.floor((ancho - lado) / 2), ancho - lado]) {
+    for (const y0 of [0, alto - lado]) {
+      for (const mano of detectar(x0, y0, lado)) {
+        const m = mano.map(([x, y, z]) => [(x * lado + x0) / ancho, (y * lado + y0) / alto, (z * lado) / ancho]);
+        const vistas = [...ya, ...nuevas];
+        const lejos = vistas.every((v) => Math.hypot(m[0][0] - v[0][0], m[0][1] - v[0][1]) > SEPARACION_MINIMA);
+        if (vistas.length < 2 && lejos) nuevas.push(m);
+      }
+    }
+  }
+  return nuevas;
+}
+
+const VISIBILIDAD_MINIMA = 0.5;
+
+/**
+ * ¿Vale la pena buscar en recortes? Solo si a un brazo le falta su mano y el detector de
+ * cuerpo ve esa muñeca dentro de la imagen (sin cuerpo, siempre). En UAEMex se buscaba en
+ * toda foto con menos de dos manos; en vivo eso costaría 6 detecciones más en casi todos los
+ * cuadros de reposo (manos abajo, fuera de cuadro), donde los recortes no tienen qué hallar.
+ */
+export function faltaManoVisible(manos, cuerpo) {
+  if (!cuerpo) return manos.some((m) => !m);
+  return [MUNECA_IZQ, MUNECA_DER].some((k, brazo) => {
+    const [x, y, , visibilidad] = cuerpo[k];
+    return !manos[brazo] && visibilidad >= VISIBILIDAD_MINIMA && x >= 0 && x <= 1 && y >= 0 && y <= 1;
+  });
+}

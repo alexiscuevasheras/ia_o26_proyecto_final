@@ -1,7 +1,7 @@
 // La lógica del traductor en vivo, sin DOM ni cámara (se prueba con cuadros falsos).
 //
 // Por cuadro: resultados de MediaPipe → cuadro { cuerpo, manos } con cada mano en
-// su brazo (igual que extraer.py) → segmentador. Al cerrar una seña:
+// su brazo (manos.js, igual que extraer.py) → segmentador. Al cerrar una seña:
 // - si durante la seña la mano dominante se quedó quieta con una letra clara,
 //   era deletreo y salen esas letras;
 // - si no, la GRU clasifica la seña completa; con probabilidad baja dice «no sé»
@@ -13,71 +13,12 @@ import { adelanteExtracciones, mejoresGlosas } from "./gru.js";
 import { cuadrosAEntrada, extraccionesDeSena, marcoEnVivo, secuencia } from "./secuencias.js";
 import { Segmentador } from "./segmentador.js";
 
-const MUNECA_IZQ = 15;
-const MUNECA_DER = 16;
-const SEPARACION_MINIMA = 0.08; // entre muñecas, en fracción de la imagen: igual que extraer.py
 export const UMBRAL_NO_SE = 0.5; // si palabras.json no trae el umbral elegido en el experimento P5
 const LETRA_QUIETA = 0.03; // anchos de hombro por cuadro
 const LETRA_CUADROS = 8;
 const LETRA_PROBABILIDAD = 0.8;
 const CUADROS_DEL_MARCO = 90; // ~3 s de cuerpo para la mediana de los hombros
 const SENAS_PARA_DOMINANCIA = 3;
-
-/** Mano 0 = brazo izquierdo de la persona; igual que lado_de_mano en extraer.py. */
-export function asignarManos(manosDetectadas, cuerpo) {
-  const manos = [null, null];
-  for (const mano of manosDetectadas) {
-    const libres = [0, 1].filter((i) => !manos[i]);
-    let orden;
-    if (cuerpo) {
-      const d = [MUNECA_IZQ, MUNECA_DER].map((k) => Math.hypot(mano[0][0] - cuerpo[k][0], mano[0][1] - cuerpo[k][1]));
-      orden = d[0] <= d[1] ? [0, 1] : [1, 0];
-    } else {
-      orden = mano[0][0] > 0.5 ? [0, 1] : [1, 0];
-    }
-    const lado = orden.find((i) => libres.includes(i)) ?? orden[0];
-    manos[lado] = mano;
-  }
-  return manos;
-}
-
-/**
- * Manos nuevas (hasta completar dos) en 6 recortes cuadrados de 2/3 del alto, igual que
- * manos_en_recortes en extraer.py. detectar(x0, y0, lado) corre el detector en el recorte
- * y devuelve sus manos en coordenadas del recorte; aquí se pasan a la imagen completa y se
- * ignora la que cae a menos de SEPARACION_MINIMA de una ya hallada (`ya`).
- */
-export function manosEnRecortes(detectar, ancho, alto, ya) {
-  const lado = Math.floor((2 * alto) / 3);
-  const nuevas = [];
-  for (const x0 of [0, Math.floor((ancho - lado) / 2), ancho - lado]) {
-    for (const y0 of [0, alto - lado]) {
-      for (const mano of detectar(x0, y0, lado)) {
-        const m = mano.map(([x, y, z]) => [(x * lado + x0) / ancho, (y * lado + y0) / alto, (z * lado) / ancho]);
-        const vistas = [...ya, ...nuevas];
-        const lejos = vistas.every((v) => Math.hypot(m[0][0] - v[0][0], m[0][1] - v[0][1]) > SEPARACION_MINIMA);
-        if (vistas.length < 2 && lejos) nuevas.push(m);
-      }
-    }
-  }
-  return nuevas;
-}
-
-const VISIBILIDAD_MINIMA = 0.5;
-
-/**
- * ¿Vale la pena buscar en recortes? Solo si a un brazo le falta su mano y el detector de
- * cuerpo ve esa muñeca dentro de la imagen (sin cuerpo, siempre). En UAEMex se buscaba en
- * toda foto con menos de dos manos; en vivo eso costaría 6 detecciones más en casi todos los
- * cuadros de reposo (manos abajo, fuera de cuadro), donde los recortes no tienen qué hallar.
- */
-export function faltaManoVisible(manos, cuerpo) {
-  if (!cuerpo) return manos.some((m) => !m);
-  return [MUNECA_IZQ, MUNECA_DER].some((k, brazo) => {
-    const [x, y, , visibilidad] = cuerpo[k];
-    return !manos[brazo] && visibilidad >= VISIBILIDAD_MINIMA && x >= 0 && x <= 1 && y >= 0 && y <= 1;
-  });
-}
 
 export class TraductorEnVivo {
   /** modeloPalabras: palabras.json; redLetras: pesos.json (o null para solo palabras). */
@@ -122,9 +63,12 @@ export class TraductorEnVivo {
    */
   agregar(cuadro, aspecto) {
     this.recientes = [...this.recientes, cuadro].slice(-CUADROS_DEL_MARCO);
-    // Si en la ventana no hay hombros plausibles, se queda el último centro bueno.
+    // Si en la ventana no hay hombros plausibles, se queda el último centro bueno. Solo los
+    // hombros cuentan como bueno: la estimación sin cuerpo de una ventana sin manos es [0.5, 0.5]
+    // y, guardada como respaldo, desplazaba todas las señas siguientes (como en UAEMex, donde el
+    // cuerpo casi no se detecta). El respaldo de Python también sale solo de hombros.
     const marco = marcoEnVivo(this.recientes, aspecto, this.centro);
-    this.centro = marco.centro;
+    this.centro = marco.hombros ?? this.centro;
     const enSenaAntes = this.segmentador.enSena;
     const sena = this.segmentador.agregar(cuadro, marco);
     let evento = null;

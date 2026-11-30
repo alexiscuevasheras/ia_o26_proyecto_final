@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { asignarManos, faltaManoVisible, manosEnRecortes, TraductorEnVivo } from "../../web/en_vivo.js";
+import { TraductorEnVivo } from "../../web/en_vivo.js";
+import { asignarManos, faltaManoVisible, manosEnRecortes } from "../../web/manos.js";
 
 const paridad = JSON.parse(readFileSync(new URL("../../web/fixtures/paridad_palabras.json", import.meta.url)));
 const mano = (x, y) => Array.from({ length: 21 }, (_, i) => [x + 0.001 * i, y - 0.004 * i, 0]);
@@ -72,4 +73,14 @@ test("recortes: solo se buscan si falta una mano cuya muñeca se ve", () => {
   assert.equal(faltaManoVisible([null, mano(0.36, 0.6)], c), true);
   assert.equal(faltaManoVisible([mano(0.64, 0.6), mano(0.36, 0.6)], c), false);
   assert.equal(faltaManoVisible([null, null], null), true);
+});
+
+test("el centro de respaldo solo se toma de hombros creíbles, no de una ventana vacía", () => {
+  const traductor = new TraductorEnVivo(paridad.modelo, null);
+  traductor.agregar({ cuerpo: null, manos: [null, null] }, 1); // sin nadie: la estimación sería [0.5, 0.5]
+  traductor.agregar({ cuerpo: null, manos: [null, mano(0.4, 0.8)] }, 1);
+  assert.equal(traductor.centro, null);
+  // Palma de 0.037 → escala 0.15: hombros a 0.2 (1.3 escalas) son creíbles (de 0.6 a 1.6).
+  traductor.agregar({ cuerpo: cuerpo([0.6, 0.6], [0.4, 0.8]), manos: [null, mano(0.4, 0.8)] }, 1);
+  assert.deepEqual(traductor.centro, [0.5, 0.3]);
 });
