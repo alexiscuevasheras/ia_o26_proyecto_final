@@ -92,6 +92,12 @@ def recalibrar_modelo(modelo, ruta_p5):
     if not Path(ruta_p5).is_file():
         raise FileNotFoundError(f"no existe el resultado P5: {ruta_p5}")
     temperatura, umbral = calibracion(ruta_p5)
+    if not isinstance(temperatura, (int, float)) or not np.isfinite(temperatura) or temperatura <= 0:
+        raise ValueError("temperatura de P5 inválida")
+    if umbral is not None and (not isinstance(umbral, (int, float)) or not np.isfinite(umbral) or not 0 <= umbral <= 1):
+        raise ValueError("umbral de P5 inválido")
+    if modelo.get("tipo") != "ensamble" or not modelo.get("params"):
+        raise ValueError("el archivo de entrada no parece un modelo de palabras exportado")
     return {**modelo, "temperatura": temperatura, "umbral": umbral}
 
 

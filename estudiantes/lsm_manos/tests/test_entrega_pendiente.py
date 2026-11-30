@@ -23,13 +23,15 @@ def test_umbral_operativo_del_resultado_p5():
 
 
 def test_recalibrar_conserva_pesos_y_exige_resultado(tmp_path):
-    original = {"pesos": "float16", "params": {"V": {"float16": "AA=="}}, "umbral": 0}
+    original = {"tipo": "ensamble", "pesos": "float16", "params": {"V": {"float16": "AA=="}}, "umbral": 0}
     nuevo = recalibrar_modelo(original, "resultados/p5_no_se_pagina.json")
     assert nuevo["umbral"] == 0.3
     assert nuevo["params"] is original["params"]
     assert original["umbral"] == 0
     with pytest.raises(FileNotFoundError):
         recalibrar_modelo(original, tmp_path / "ausente.json")
+    with pytest.raises(ValueError, match="no parece"):
+        recalibrar_modelo({"params": {}}, "resultados/p5_no_se_pagina.json")
 
 
 def test_holm_es_monotono_y_controla_familia():
