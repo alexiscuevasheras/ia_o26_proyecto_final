@@ -30,19 +30,16 @@ Uso:
 import argparse
 import json
 import time
-from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import asdict, dataclass
 from functools import cache
 from pathlib import Path
 
 import numpy as np
 
-from ...experimentos.comun import entorno
 from ..conjunto import EXTRACCIONES
 from ..modelos import (ConfigGRU, ConfigLineal, ConfigTCN, ModeloExtracciones, ModeloGRU, ModeloLineal, ModeloTCN,
                        softmax_filas)
-from .comun import evaluar, preparar
-from .p8_mejoras import comparacion_pareada
+from .comun import comparacion_con_top5, entrenar_en_procesos, evaluar, guardar_clave, log_seguro, medias, preparar
 
 SELECCION = tuple(f"uaemex-0{i}" for i in range(1, 7))
 CONFIRMACION = ("uaemex-07", "uaemex-08", "uaemex-09")
@@ -51,9 +48,11 @@ RECORTES = Path("datos/secuencias_uaemex_recortes.npz")
 CACHE = Path("datos/p9_confirmacion_cache")
 CACHE_P8 = Path("datos/p8_cache")
 SALIDA = Path("resultados/p9_confirmacion.json")
-TINY = np.finfo(float).tiny
 MEJORA_MINIMA = 0.005
 MEJORA_MINIMA_RECORTES = 0.01
+# Cada proceso carga su propia copia de UAEMex con las 3 extracciones; en una
+# máquina de 16 GB, 3 a la vez dejan margen para lo demás.
+PROCESOS = 3
 
 
 @dataclass(frozen=True)
@@ -113,24 +112,18 @@ def _pliegue(tarea):
     inicio = time.time()
     envoltura = ModeloExtracciones(MIEMBROS[nombre].modelo).ajustar(X[~fuera], y[~fuera], int(y.max()) + 1,
                                                                     persona=quien[~fuera])
-    salida = {e: np.log(np.maximum(envoltura.modelo.probabilidades(X[fuera, k]), TINY)).astype(np.float32)
+    salida = {e: log_seguro(envoltura.modelo.probabilidades(X[fuera, k])).astype(np.float32)
               for k, e in enumerate(EXTRACCIONES)}
-    return nombre, persona, salida, time.time() - inicio
+    return archivo(nombre, persona), salida, time.time() - inicio
 
 
 def archivo(nombre, persona):
     return CACHE / nombre / f"{persona}.npz"
 
 
-def entrenar(nombres, pliegues, procesos):
+def entrenar(nombres, pliegues, procesos=PROCESOS):
     tareas = [(n, p) for n in nombres for p in pliegues if not archivo(n, p).exists()]
-    print(f"{len(tareas)} entrenamientos pendientes con {procesos} procesos", flush=True)
-    with ProcessPoolExecutor(procesos) as ejecutor:
-        for futuro in as_completed([ejecutor.submit(_pliegue, t) for t in tareas]):
-            nombre, persona, salida, segundos = futuro.result()
-            archivo(nombre, persona).parent.mkdir(parents=True, exist_ok=True)
-            np.savez_compressed(archivo(nombre, persona), **salida)
-            print(f"  {nombre} · {persona}: {segundos:.0f} s", flush=True)
+    entrenar_en_procesos(_pliegue, tareas, procesos)
 
 
 # ---------------------------------------------------------------- variantes
@@ -143,7 +136,7 @@ def log_p(clave, extraccion, persona):
     if clave.startswith("p8:"):
         assert extraccion == "normal"
         with np.load(CACHE_P8 / f"{clave[3:]}.npz") as z:
-            return np.log(np.maximum(z[persona], TINY))
+            return log_seguro(z[persona])
     with np.load(archivo(clave, persona)) as z:
         return z[extraccion].astype(float)
 
@@ -195,13 +188,8 @@ def evaluar_variante(pesos, pliegues, y_de, K):
     return por_persona
 
 
-def resumen(por_persona):
-    return {m: float(np.mean([r[m] for r in por_persona.values()])) for m in ("top1", "top5", "f1_macro")}
-
-
 def comparacion(antes, despues):
-    c = comparacion_pareada(antes, despues)
-    c["diferencia_top5_media"] = float(np.mean([despues[p]["top5"] - antes[p]["top5"] for p in antes]))
+    c = comparacion_con_top5(antes, despues)
     c["diferencias_top1"] = {p: round(despues[p]["top1"] - antes[p]["top1"], 4) for p in sorted(antes)}
     return c
 
@@ -213,7 +201,7 @@ def evaluar_todas(nombres_pesos, pliegues):
         if not disponible(pesos, pliegues):
             continue
         por_persona = evaluar_variante(pesos, pliegues, y_de, K)
-        resultados[nombre] = {"pesos": [list(t) for t in pesos], "resumen": resumen(por_persona),
+        resultados[nombre] = {"pesos": [list(t) for t in pesos], "resumen": medias(por_persona),
                               "por_persona": por_persona}
     ref = resultados[REFERENCIA]["por_persona"]
     for nombre, r in resultados.items():
@@ -252,14 +240,6 @@ def elegir(resultados):
                      "promedio_3_contra_prueba_normal": {"variante": mejor, **recortes}}
 
 
-def guardar(clave, valor):
-    datos = json.loads(SALIDA.read_text()) if SALIDA.exists() else {}
-    datos[clave] = valor
-    datos["entorno"] = entorno()
-    SALIDA.parent.mkdir(parents=True, exist_ok=True)
-    SALIDA.write_text(json.dumps(datos, indent=2, ensure_ascii=False))
-
-
 def seleccionar():
     if SALIDA.exists() and "confirmacion" in json.loads(SALIDA.read_text()):
         raise SystemExit("la confirmación ya se hizo: la selección no se vuelve a correr")
@@ -268,12 +248,12 @@ def seleccionar():
     candidato, porque = elegir(resultados)
     print(f"candidato: {candidato}")
     usados = sorted({m for m, _, _ in resultados[candidato]["pesos"]})
-    guardar("seleccion", {
+    guardar_clave(SALIDA, "seleccion", {
         "pliegues": list(SELECCION), "solo_entrenan": list(CONFIRMACION), "nunca_cargadas": ["uaemex-10", "uaemex-11"],
         "regla": __doc__.split("Regla para elegir el candidato")[1].split("Cada miembro")[0].strip(),
         "mejora_minima": MEJORA_MINIMA, "mejora_minima_recortes": MEJORA_MINIMA_RECORTES,
         "variantes": resultados, "aplicacion_de_la_regla": porque})
-    guardar("candidato_congelado", {
+    guardar_clave(SALIDA, "candidato_congelado", {
         "variante": candidato, "pesos": resultados[candidato]["pesos"],
         "miembros": {m: asdict(MIEMBROS[m]) | {"config": repr(MIEMBROS[m].modelo().config)} for m in usados},
         "congelado_antes_de_ver": list(CONFIRMACION)})
@@ -295,7 +275,7 @@ def confirmar():
         imprimir(r)
     c = resultado["07_09"][candidato["variante"]]["contra_p8"]
     confirmado = c["diferencia_top1_media"] > 0 and c["personas_que_mejoran"] >= 2
-    guardar("confirmacion", {
+    guardar_clave(SALIDA, "confirmacion", {
         "nota": "01_09 incluye los pliegues 01–06, que se usaron para seleccionar (optimista); "
                 "07_09 es la única estimación sin selección",
         "criterio": "se adopta si en 07–09 el top-1 medio sube contra P8 y mejoran al menos 2 de las 3 personas",
@@ -309,7 +289,8 @@ def main():
     e = sub.add_parser("entrenar")
     e.add_argument("miembros", nargs="+")
     e.add_argument("--pliegues", choices=("seleccion", "confirmacion"), default="seleccion")
-    e.add_argument("--procesos", type=int, default=8)
+    e.add_argument("--procesos", type=int, default=PROCESOS,
+                   help=f"procesos en paralelo (por omisión {PROCESOS}; cada uno ocupa varios GB)")
     sub.add_parser("seleccionar")
     sub.add_parser("confirmar")
     args = ap.parse_args()

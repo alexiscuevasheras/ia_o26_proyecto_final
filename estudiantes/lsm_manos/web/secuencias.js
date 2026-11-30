@@ -59,11 +59,15 @@ function centroSinCuerpo(cuadros, escala) {
 
 function marcoDelCuerpo(cuadros, centroRespaldo = null) {
   const escala = escalaDePalmas(cuadros) ?? 1;
-  const centro = centroDeHombros(cuadros, escala) ?? centroRespaldo ?? centroSinCuerpo(cuadros, escala);
-  return { centro, escala };
+  const hombros = centroDeHombros(cuadros, escala);
+  const centro = hombros ?? centroRespaldo ?? centroSinCuerpo(cuadros, escala);
+  return { centro, escala, hombros };
 }
 
-/** Marco de cuadros crudos (sin corregir la proporción): para el video en vivo. */
+/**
+ * Marco de cuadros crudos (sin corregir la proporción): para el video en vivo. `hombros` es el
+ * centro medido en hombros creíbles, o null si `centro` es el respaldo o una estimación.
+ */
 export function marcoEnVivo(cuadros, aspecto, centroRespaldo = null) {
   return marcoDelCuerpo(corregirAspecto(cuadros, aspecto), centroRespaldo);
 }

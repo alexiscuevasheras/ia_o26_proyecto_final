@@ -38,7 +38,6 @@ from functools import partial
 from pathlib import Path
 
 import numpy as np
-from scipy.stats import binomtest, wilcoxon
 
 from redneuronal import recurrente
 
@@ -48,7 +47,7 @@ from ..conjunto import cargar
 from ..modelos import ConfigLineal, Estandar, resumen_temporal, softmax_filas
 from ..secuencias import D_CON_GEOMETRIA, D, con_geometria
 from . import p9_redes
-from .comun import evaluar, preparar
+from .comun import evaluar, log_seguro, medias, preparar, pruebas_pareadas
 
 TRAMOS = ConfigLineal().tramos
 PLIEGUES_SELECCION = tuple(f"uaemex-{i:02d}" for i in range(1, 7))
@@ -246,22 +245,18 @@ def _archivo(nombre, persona):
 COPIAS_TTA = 8
 
 
-def _log(P):
-    return np.log(np.maximum(P, np.finfo(float).tiny))
-
-
 def log_con_aumento(modelo, X, copias=COPIAS_TTA, semilla=1234):
     """Aumento al evaluar (TTA): promedio del log de las probabilidades de la
     seña original y de `copias` versiones aumentadas (sin apagar cuadros)."""
     rng = np.random.default_rng(semilla)
-    return np.mean([_log(modelo.probabilidades(X))] +
-                   [_log(modelo.probabilidades(aumentar(X, rng))) for _ in range(copias)], axis=0)
+    return np.mean([log_seguro(modelo.probabilidades(X))] +
+                   [log_seguro(modelo.probabilidades(aumentar(X, rng))) for _ in range(copias)], axis=0)
 
 
 def _pliegue(tarea):
     nombre, X, y, es_val, K, persona = tarea
     modelo = MIEMBROS[nombre]().ajustar(X[~es_val], y[~es_val], K)
-    puntajes = {"log": _log(modelo.probabilidades(X[es_val])), "log_tta": log_con_aumento(modelo, X[es_val])}
+    puntajes = {"log": log_seguro(modelo.probabilidades(X[es_val])), "log_tta": log_con_aumento(modelo, X[es_val])}
     puntajes.update(cabezas_de_resumen(modelo, X[~es_val], y[~es_val], X[es_val], K))
     archivo = _archivo(nombre, persona)
     archivo.parent.mkdir(parents=True, exist_ok=True)
@@ -288,7 +283,7 @@ def puntajes(clave, persona):
     """«p8/miembro» (log P de datos/p8_cache), «miembro» (log P) o «miembro~cabeza»."""
     if clave.startswith("p8/"):
         with np.load(CACHE_P8 / f"{clave[3:]}.npz") as z:
-            return np.log(np.maximum(z[persona], np.finfo(float).tiny))
+            return log_seguro(z[persona])
     nombre, _, cabeza = clave.partition("~")
     with np.load(_archivo(nombre, persona)) as z:
         return z[cabeza or "log"]
@@ -323,19 +318,13 @@ def por_persona(pesos, personas, y_de, K, leer):
 def comparacion(antes, despues):
     personas = sorted(antes)
     d = np.array([despues[p]["top1"] - antes[p]["top1"] for p in personas])
-    distintas = int((d != 0).sum())
     return {
         "diferencia_top1_media": float(d.mean()),
         "diferencia_top5_media": float(np.mean([despues[p]["top5"] - antes[p]["top5"] for p in personas])),
         "mejoran": int((d > 0).sum()), "empeoran": int((d < 0).sum()), "personas": len(personas),
-        "p_wilcoxon": float(wilcoxon(d).pvalue) if distintas else 1.0,
-        "p_signos": float(binomtest(int((d > 0).sum()), distintas, 0.5).pvalue) if distintas else 1.0,
+        **pruebas_pareadas(d),
         "diferencias": [round(float(x), 4) for x in d],
     }
-
-
-def resumen_de(r):
-    return {m: float(np.mean([v[m] for v in r.values()])) for m in ("top1", "top5", "f1_macro")}
 
 
 def mezcla(base, extra, alfa):
@@ -396,7 +385,7 @@ def evaluar_variantes(variantes, personas, y_de, K, leer):
         if not all(disponible(c, p) for c in pesos for p in personas):
             continue
         r = por_persona(pesos, personas, y_de, K, leer)
-        salida[nombre] = {"pesos": pesos, "resumen": resumen_de(r),
+        salida[nombre] = {"pesos": pesos, "resumen": medias(r),
                           "top1_por_persona": {p: round(r[p]["top1"], 4) for p in personas},
                           "contra_p8": comparacion(referencia, r)}
         if len(pesos) == 1:
@@ -444,14 +433,14 @@ def reportar(ruta, pliegues, salida):
             continue
         r, elegidos, tabla = seleccion_anidada(candidatos, pliegues, y_de, K, leer)
         referencia = por_persona(REFERENCIA, pliegues, y_de, K, leer)
-        mejor = max(tabla, key=lambda n: resumen_de(tabla[n])["top1"])
+        mejor = max(tabla, key=lambda n: medias(tabla[n])["top1"])
         anidadas[nombre] = {
-            "candidatos": {n: {"pesos": pesos, "top1": resumen_de(tabla[n])["top1"]} for n, pesos in candidatos.items()},
-            "mejor_en_01_06": mejor, "mejor_top1_en_01_06": resumen_de(tabla[mejor])["top1"],
-            "anidada": {"elegido_por_persona": elegidos, "resumen": resumen_de(r), "contra_p8": comparacion(referencia, r)},
+            "candidatos": {n: {"pesos": pesos, "top1": medias(tabla[n])["top1"]} for n, pesos in candidatos.items()},
+            "mejor_en_01_06": mejor, "mejor_top1_en_01_06": medias(tabla[mejor])["top1"],
+            "anidada": {"elegido_por_persona": elegidos, "resumen": medias(r), "contra_p8": comparacion(referencia, r)},
         }
         print(f"[anidada] {nombre}: elegido en 01–06 {mejor} ({anidadas[nombre]['mejor_top1_en_01_06']:.3f}); "
-              f"estimación anidada {resumen_de(r)['top1']:.3f}")
+              f"estimación anidada {medias(r)['top1']:.3f}")
     resultado = {
         "experimento": "P9 arquitectura, transferencia y ensamble (selección solo en pliegues uaemex-01..06)",
         "protocolo": {"pliegues_de_seleccion": list(pliegues), "reservadas_para_confirmar": list(RESERVADAS),
@@ -459,7 +448,7 @@ def reportar(ruta, pliegues, salida):
                       "entrenamiento_de_cada_pliegue": "las otras 8 personas de uaemex-01..09",
                       "referencia": "P8 (modelo de la página) recalculado de datos/p8_cache en los mismos pliegues"},
         "datos": {"archivo": str(ruta), "glosas": K},
-        "referencia_p8": {"pesos": REFERENCIA, "resumen": resumen_de(por_persona(REFERENCIA, pliegues, y_de, K, leer)),
+        "referencia_p8": {"pesos": REFERENCIA, "resumen": medias(por_persona(REFERENCIA, pliegues, y_de, K, leer)),
                           "top1_por_persona": {p: r["top1"] for p, r in
                                                por_persona(REFERENCIA, pliegues, y_de, K, leer).items()}},
         "reproduccion_de_p8": reproduccion(pliegues, leer),

@@ -4,6 +4,7 @@ Uso:
     python -m lsm.palabras.exportar modelo modelos/palabras.json \
         --uaemex datos/secuencias_uaemex.npz --recortes datos/secuencias_uaemex_recortes.npz \
         [--iteso datos/secuencias_iteso.npz]
+    python -m lsm.palabras.exportar compactar modelos/palabras_listas.json modelos/palabras.json
     python -m lsm.palabras.exportar paridad web/fixtures/paridad_palabras.json
 
 El modelo final (`modelos.MODELO_PAGINA`) se entrena con todas las personas
@@ -15,6 +16,10 @@ capa de salida V, c sobre todos los resúmenes puestos uno tras otro (ver
 adaptación de la página (web/adaptar.js) sigue reentrenando solo V y c. El
 campo `extracciones` le dice a la página que corra el ensamble en cada
 extracción de la seña y promedie los resúmenes (= promediar los logits).
+El modelo se escribe con las matrices en float16 (`pagina.compactar`): pesa
+~4 veces menos y no cambia ninguna predicción top-1 en UAEMex 01–09
+(resultados/compresion_modelo.json). `compactar` convierte un palabras.json
+viejo, con los pesos en listas, sin reentrenar.
 """
 
 import argparse
@@ -27,6 +32,7 @@ import numpy as np
 from .conjunto import EXTRACCIONES, cargar, cortes, filtrada, personas_de_prueba
 from .modelos import (MODELO_PAGINA, ConfigGRU, ConfigLineal, ConfigTCN, ModeloEnsamble, ModeloExtracciones, ModeloGRU,
                       ModeloLineal, ModeloTCN)
+from .pagina import compactar, probabilidades
 from .secuencias import D, T, secuencia
 
 
@@ -88,7 +94,7 @@ def entrenar_final(rutas, recortes):
     indice = {g: k for k, g in enumerate(glosas)}
     modelo = MODELO_PAGINA().ajustar(datos.X, np.array([indice[g] for g in datos.glosa]), len(glosas),
                                      persona=datos.persona)
-    return modelo_a_json(modelo, glosas)
+    return compactar(modelo_a_json(modelo, glosas))
 
 
 def cuadros_de_prueba(rng, F):
@@ -142,8 +148,17 @@ def generar_paridad(semilla=0):
     # Tres extracciones de una seña (aquí, tres casos cualesquiera): la página promedia.
     tres = np.array([casos[k]["x"] for k in range(len(EXTRACCIONES))])[None]
     varias = {"casos": list(range(len(EXTRACCIONES))), "probabilidades": modelo.probabilidades(tres)[0].tolist()}
-    return {"modelo": modelo_a_json(modelo, [f"G{k}" for k in range(5)], redondear=False), "casos": casos,
-            "extracciones": varias, "filtrada": caso_de_filtrada(rng)}
+    como_json = modelo_a_json(modelo, [f"G{k}" for k in range(5)], redondear=False)
+    return {"modelo": como_json, "casos": casos, "extracciones": varias, "filtrada": caso_de_filtrada(rng),
+            "compacto": caso_compacto(como_json, casos)}
+
+
+def caso_compacto(como_json, casos):
+    """El modelo de la paridad en float16 y lo que da con las ecuaciones de la página
+    (lsm.palabras.pagina): web/gru.js debe decodificarlo y dar lo mismo."""
+    compacto = compactar(como_json)
+    X = np.array([caso["x"] for caso in casos])[:, None]
+    return {"modelo": compacto, "probabilidades": probabilidades(compacto, X).tolist()}
 
 
 def ensamble_de_prueba(rng, K=5):
@@ -195,6 +210,9 @@ def main():
     m.add_argument("--propios", type=Path)
     m.add_argument("--no-se", type=Path, default=Path("resultados/p5_no_se.json"),
                    help="resultados de P5: temperatura y umbral del «no sé»")
+    c = sub.add_parser("compactar")
+    c.add_argument("entrada", type=Path)
+    c.add_argument("salida", type=Path)
     p = sub.add_parser("paridad")
     p.add_argument("salida", type=Path)
     args = ap.parse_args()
@@ -202,6 +220,8 @@ def main():
     if args.que == "modelo":
         datos = entrenar_final([args.uaemex] + [r for r in (args.iteso, args.propios) if r], args.recortes)
         datos["temperatura"], datos["umbral"] = calibracion(args.no_se)
+    elif args.que == "compactar":
+        datos = compactar(json.loads(args.entrada.read_text()))
     else:
         datos = generar_paridad()
     args.salida.parent.mkdir(parents=True, exist_ok=True)

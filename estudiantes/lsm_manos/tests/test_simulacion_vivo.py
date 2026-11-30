@@ -1,0 +1,51 @@
+import numpy as np
+import pytest
+
+from lsm.palabras.simulacion_vivo import asignar_eventos, carpeta, cuadros_del_video, metricas_tuberia, sin_metadatos
+
+
+def segmento(marcador, datos):
+    return b"\xff" + bytes([marcador]) + (len(datos) + 2).to_bytes(2, "big") + datos
+
+
+def test_sin_metadatos_quita_exif_y_deja_la_imagen_igual():
+    jfif, exif = segmento(0xE0, b"JFIF\x00"), segmento(0xE1, b"Exif\x00\x00\xff\xd8miniatura\xff\xd9")
+    tabla, datos = segmento(0xDB, b"\x00" * 4), b"\xff\xda\x00\x02comprimido\xff\xd9"
+    jpeg = b"\xff\xd8" + jfif + exif + tabla + datos
+    assert sin_metadatos(jpeg) == b"\xff\xd8" + jfif + tabla + datos
+
+
+def test_cada_sena_va_entre_reposos():
+    assert cuadros_del_video(["a", "b", "c"], reposo=2) == ["a", "a", "a", "b", "c", "c", "c"]
+
+
+def test_las_personas_de_seleccion_y_de_prueba_final_no_se_simulan():
+    for persona in ("uaemex-01", "uaemex-10", "uaemex-11"):
+        with pytest.raises(SystemExit):
+            carpeta(persona)
+
+
+def vivo_con(eventos):
+    """Eventos de la página como tramos de fotos [a, b] (15 fotos por segundo)."""
+    return {"fotosPorSegundo": 15, "senas": [
+        {"tiempos": [a / 15, b / 15], "tipo": tipo, "probabilidades": p} for a, b, tipo, p in eventos]}
+
+
+INDICE = {"senas": [{"inicio": 10, "fin": 20}, {"inicio": 40, "fin": 50}, {"inicio": 70, "fin": 80}]}
+
+
+def test_cada_evento_va_a_la_sena_con_la_que_mas_se_traslapa():
+    vivo = vivo_con([(7, 18, "glosa", None), (45, 72, "glosa", None), (90, 95, "glosa", None)])
+    por_sena, sueltos = asignar_eventos(vivo, INDICE)
+    assert por_sena == [[0], [1], []]
+    assert sueltos == [2]
+
+
+def test_la_sena_sin_cortar_o_tomada_por_deletreo_cuenta_como_error():
+    acierta, falla = [0.0, 0.9, 0.1], [0.9, 0.0, 0.1]
+    vivo = vivo_con([(8, 21, "glosa", acierta), (38, 52, "glosa", falla), (68, 82, "deletreo", acierta)])
+    r, cortada = metricas_tuberia(vivo, INDICE, np.array([1, 1, 1]))
+    assert r["top1"] == pytest.approx(1 / 3)
+    assert r["top1_en_las_cortadas"] == pytest.approx(1 / 3)
+    assert r["eventos_como_deletreo"] == 1
+    assert cortada.tolist() == [True, True, True]
