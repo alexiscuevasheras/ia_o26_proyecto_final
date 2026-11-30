@@ -20,7 +20,8 @@ personas que el modelo no vio.**
 1. **Se adapta a quien lo usa.** Cuando la persona corrige una palabra, la página reentrena en
    el navegador la capa de salida de la GRU con descenso de gradiente (experimentos E8 y P4).
 2. **Dice «no sé».** En lugar de inventar una palabra, ofrece sus 3 mejores opciones. El umbral
-   operativo es 0.30, elegido de la curva de validación por persona de P5.
+   operativo es 0.30, elegido de la curva de validación por persona de P5 y guardado también en
+   `modelos/palabras.json` al recalibrar con `resultados/p5_no_se_pagina.json`.
 
 > Estado: en desarrollo. Los números de este README salen de `resultados/*.json`. P1–P3 y
 > P5–P9 están corridos; P4 tiene solo una prueba piloto con cuatro glosas propias. La prueba
@@ -160,6 +161,11 @@ elegir nada.
 
 - **Letras (D1):** E1–E3 y E8, en `resultados/e*.json`.
 - **Palabras** (`resultados/p*.json`; azar con 249 glosas: 0.004):
+
+  El README distingue la selección de modelos (P1–P10) de la tubería en vivo. P10 no encontró
+  una receta que superara la regla de selección; la simulación actualizada del segmentador en
+  personas 01–06 está en `resultados/segmentador_01_06.json` y evalúa cobertura de cortes, no
+  exactitud de reconocimiento.
 
   | Experimento | Qué mide | Resultado (top-1) |
   |---|---|---|
