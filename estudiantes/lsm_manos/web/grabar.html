@@ -27,20 +27,25 @@
         <video id="video" playsinline muted></video>
         <canvas id="puntos"></canvas>
         <p id="indicacion" class="indicacion"></p>
+        <p id="aviso" class="aviso" role="alert"></p>
       </div>
       <p id="estado" role="status">Cargando los detectores…</p>
     </section>
 
     <section class="resultado">
       <h2>1. Quién graba</h2>
-      <label for="alias">Alias (no tu nombre: p. ej. «p1»)</label>
-      <input id="alias" type="text" maxlength="12" pattern="[a-z0-9]+" value="p1">
+      <label for="alias">Alias (no tu nombre). Usa siempre el mismo y uno distinto al de los demás: ya existen p1 y p2.</label>
+      <input id="alias" type="text" maxlength="12" pattern="[a-z0-9]+" placeholder="p. ej. p3">
+      <p id="error-alias" class="error" role="alert"></p>
       <label for="repeticiones">Repeticiones por palabra</label>
       <input id="repeticiones" type="number" min="1" max="30" value="10">
 
       <h2>2. Qué palabras</h2>
-      <p class="nota">Por omisión, 50 palabras útiles para conversar. Puedes cambiar la lista.</p>
+      <p class="nota">Por omisión, 50 palabras útiles para conversar. Puedes cambiar la lista: separa
+        las palabras con espacios. Las que llevan guion son <strong>una sola seña</strong>
+        (BUENOS-DIAS, POR-FAVOR, LENGUA-DE-SEÑAS): escríbelas con el guion, sin espacios.</p>
       <textarea id="lista" rows="5" aria-label="Glosas a grabar, separadas por espacios"></textarea>
+      <p id="error-lista" class="error" role="alert"></p>
 
       <h2>3. Grabar</h2>
       <p class="nota">Manos abajo → haz la seña → manos abajo. La página corta sola cada repetición.</p>
