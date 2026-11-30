@@ -11,7 +11,8 @@ import { probabilidadesDeSena } from "./probabilidades_sena.js";
 
 const parametros = new URLSearchParams(location.search);
 // cuadros: [tiempo, ms] de cada cuadro procesado; puntos: lo que detectó MediaPipe en cada uno.
-const estado = { fase: "cargando", cuadros: [], puntos: [], senas: [], letras: [], recortesBuscados: 0, fotosSaltadas: [],
+const estado = { fase: "cargando", cuadros: [], puntos: [], senas: [], letras: [], recortesBuscados: 0,
+  decisionesRecortes: {}, fotosSaltadas: [],
   errores: [] };
 window.simulacion = estado;
 
@@ -169,7 +170,12 @@ async function main() {
     siguiente();
   };
   cicloDeVideo(video, medirDetectores(detectores), alCuadro, alError,
-    { enSena: () => traductor.segmentador.enSena });
+    { enSena: () => traductor.segmentador.enSena,
+      alDecidirRecortes: ({ buscar, motivo }) => {
+        const r = estado.decisionesRecortes[motivo] ??= { cuadros: 0, busquedas: 0 };
+        r.cuadros++;
+        r.busquedas += Number(buscar);
+      } });
 }
 
 function terminar(modelo, fuente) {

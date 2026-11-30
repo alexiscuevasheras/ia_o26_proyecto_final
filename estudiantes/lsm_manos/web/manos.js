@@ -66,18 +66,27 @@ export function faltaManoVisible(manos, cuerpo) {
 /** Evita los seis recortes de un cuadro en reposo solo si los cuatro puntos del
  * cuerpo necesarios son fiables. Sin cuerpo o durante una seña conserva la
  * búsqueda anterior para no perder una mano al empezar a señar. */
-export function buscarRecortes(cuadro, enSena, aspecto) {
-  if (!faltaManoVisible(cuadro.manos, cuadro.cuerpo)) return false;
+export function decisionRecortes(cuadro, enSena, aspecto) {
+  if (!faltaManoVisible(cuadro.manos, cuadro.cuerpo)) return { buscar: false, motivo: "manos-completas" };
   const c = cuadro.cuerpo;
-  if (!c || enSena) return true;
+  if (!c) return { buscar: true, motivo: "sin-cuerpo" };
+  if (enSena) return { buscar: true, motivo: "sena-activa" };
   const faltantes = [0, 1].filter((brazo) => !cuadro.manos[brazo]);
   const puntos = [11, 12, ...faltantes.map((brazo) => brazo === 0 ? MUNECA_IZQ : MUNECA_DER)].map((i) => c[i]);
-  if (puntos.some((p) => !p || p[3] < VISIBILIDAD_MINIMA || !p.slice(0, 2).every(Number.isFinite))) return true;
+  if (puntos.some((p) => !p || p[3] < VISIBILIDAD_MINIMA || !p.slice(0, 2).every(Number.isFinite))) {
+    return { buscar: true, motivo: "cuerpo-no-fiable" };
+  }
   const escala = Math.hypot((c[11][0] - c[12][0]) * aspecto, c[11][1] - c[12][1]);
-  if (escala < 0.08 || escala > 0.6) return true;
+  if (escala < 0.08 || escala > 0.6) return { buscar: true, motivo: "escala-no-fiable" };
   const hombrosY = (c[11][1] + c[12][1]) / 2;
-  return faltantes.some((brazo) => {
+  const levantada = faltantes.some((brazo) => {
     const muneca = c[brazo === 0 ? MUNECA_IZQ : MUNECA_DER];
     return (muneca[1] - hombrosY) / escala < BAJAR;
   });
+  return levantada ? { buscar: true, motivo: "mano-a-la-altura-de-la-sena" }
+    : { buscar: false, motivo: "mano-en-reposo" };
+}
+
+export function buscarRecortes(cuadro, enSena, aspecto) {
+  return decisionRecortes(cuadro, enSena, aspecto).buscar;
 }
