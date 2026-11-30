@@ -35,7 +35,31 @@ la evaluación final con personas reservadas.
 **Métrica principal:** top-1 antes y después de adaptar, por persona. Con 30 glosas se reporta
 el intervalo de confianza de Wilson al 95 %.
 
+Cuando haya exportaciones reales, colócalas en `datos/evaluaciones/` (fuera de Git) y resume sin
+confiar en los aciertos precalculados por la página:
+
+```bash
+PYTHONPATH=src .venv/bin/python -m lsm.palabras.analizar_vivo \
+  datos/evaluaciones/evaluacion_*.json --salida resultados/humana_senas.json
+```
+
+El script informa top-1, top-3 y «no sé» por alias y fase; en el total cada persona pesa igual.
+El intervalo Wilson por intentos es descriptivo porque las señas de una persona pueden estar
+correlacionadas. No generes un resultado con datos ficticios para presentarlo como prueba humana.
+
 ## Tarea B: voz → señas (inteligibilidad del avatar)
+
+El operador puede usar `web/evaluar_avatar.html` en otra pestaña mientras el participante mira
+solo el avatar en `voz.html`. El formulario descarga un JSON sin video, con alias, tipo de clip,
+glosa esperada, respuesta, naturalidad y comentario. Para resumir varias sesiones reales:
+
+```bash
+PYTHONPATH=src .venv/bin/python -m lsm.palabras.analizar_avatar \
+  datos/evaluaciones/avatar_*.json --salida resultados/humana_avatar.json
+```
+
+Se reporta comprensión y naturalidad por persona y por tipo de clip; cada persona pesa igual en
+la media. Revisa los comentarios para quitar datos personales antes de compartir resultados.
 
 1. Se eligen 20 glosas con animación y 5 palabras deletreadas, en orden aleatorio.
 2. El avatar seña cada una sin texto en pantalla. El señante escribe qué entendió y califica la

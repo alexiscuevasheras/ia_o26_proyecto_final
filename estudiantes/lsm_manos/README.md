@@ -75,12 +75,15 @@ formulario registra manualmente cada intento y descarga un JSON sin video. El pr
 [`docs/EVALUACION_HUMANA.md`](docs/EVALUACION_HUMANA.md). Antes de importar una sesión nueva de
 `web/grabar.html`, revisa sus repeticiones por glosa con
 `PYTHONPATH=src .venv/bin/python -m lsm.palabras.revisar_sesion datos/propios/*.json`.
+Para medir comprensión del avatar, usa `web/evaluar_avatar.html` con `web/voz.html`. Los comandos
+`lsm.palabras.analizar_vivo` y `lsm.palabras.analizar_avatar` resumen sus JSON cuando haya
+sesiones reales, separados por persona y fase o tipo de clip.
 
 Con Docker (probado con Docker 29.5; la imagen pesa ~200 MB y no lleva modelos, que se montan
 de `modelos/` en solo lectura):
 
 ```bash
-docker compose up --build   # abrir http://localhost:8000
+make docker   # verifica/descarga modelos públicos y abre http://localhost:8000
 ```
 
 ### Demo pública

@@ -57,7 +57,7 @@ Cada fila es independiente. «Sube» es lo que estimó la auditoría que gana el
 | B1 | Prueba final, personas 10 y 11 | Escribir `p9_prueba_final.py`: el ensamble de P8 (solo UAEMex) y el modelo de la página sobre las personas 10 y 11, y la red de letras sobre los participantes 18 y 20 de D1, con intervalo de confianza. **Se corre UNA sola vez y solo cuando el equipo decida que el modelo es el final**; ese número va a la cabecera del README | +0.7 |
 | B2 | Estadística de P8 honesta | Aplicar corrección de Holm a las pruebas de Wilcoxon de `p8_mejoras.json`, declarar P8 como exploratorio y corregir que «cada paso pasó p < 0.05»: apagar cuadros con 3 semillas dio p = 0.074 y leer al revés dio p = 0.74 | +0.3 |
 | B3 | «No sé» de verdad | El umbral operativo es 0.30; en P5 calibrado responde al 42 % y acierta el 55 % de lo respondido. Falta validarlo en vivo y regenerar el modelo exportado con ese umbral | +0.4 |
-| B4 | Docker reproducible | Un `make modelos` que baje los 5 modelos de la demo pública y verifique sha256; así `docker compose up --build` funciona en un clon limpio sin el Drive | +0.4 |
+| B4 | Docker reproducible | Hecho: `make modelos` baja y verifica los cinco modelos públicos sin entorno virtual; `make docker` levanta Compose. Probado el 2026-11-30 desde una copia limpia, con respuestas HTTP de páginas y modelos | +0.4 |
 | B5 | Documentación al día | README: 280 glosas (no 285), mencionar P7 y P8, comparar contra el estado del arte y contra 3 GRU base (0.175), no contra una sola. Borrar `animacion_sintetica.py`, que nadie usa | +0.5 |
 
 Avance local de Bernardo (sin commit): B1 tiene script y guardia de ejecución, pero no se ha

@@ -195,9 +195,12 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
     #                                               Chrome manda el audio a Google; escribir no)
     #         http://localhost:8000/web/grabar.html (grabar el dataset propio)
 
-  Docker: docker compose up --build  → http://localhost:8000. Imagen estática (~200 MB, sin
+  Docker: make docker (modelos verificados + docker compose up --build) → http://localhost:8000.
+  Imagen estática (~200 MB, sin
   modelos) que sirve la página; modelos/ se monta de solo lectura. Probado el 2026-11-25 con
-  Docker 29.5: sirve las tres páginas y los modelos, y el avatar seña desde el contenedor.
+  Docker 29.1.3: el 2026-11-30 se probó desde una copia sin datos ni modelos: make modelos bajó
+  los cinco archivos públicos, Compose construyó y sirvió la demo, el grabador, los dos
+  formularios y los modelos por HTTP. El contenedor temporal se retiró al terminar.
 
   Demo pública: https://alexiscuevasheras.github.io/lsm-manos-demo/ (GitHub Pages del repo
   público alexiscuevasheras/lsm-manos-demo; solo hospeda la demo, el código vive aquí).
