@@ -60,8 +60,8 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
 
     make entorno        # .venv con numpy, pytest, torch (solo para comprobar gradientes),
                         # mediapipe 1.2.3 y scikit-learn (baselines). Pesa bastante.
-    make pruebas        # 81 pruebas de Python deben pasar
-    node --test tests/web/*.test.mjs   # 47 pruebas de JS deben pasar
+    make pruebas        # 98 pruebas de Python deben pasar
+    node --test tests/web/*.test.mjs   # 53 pruebas de JS deben pasar
 
   Todos los comandos de Python se corren desde estudiantes/lsm_manos con:
     export PYTHONPATH=src
@@ -71,9 +71,12 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
   CAMINO CORTO (recomendado para ponerse al día): pedirle a Alexis por Drive los archivos ya
   generados y ponerlos tal cual:
     datos/secuencias_uaemex.npz      26 MB   puntos de UAEMex (umbral de manos 0.1)
+    datos/secuencias_uaemex_recortes.npz 32 MB  la misma, buscando también en recortes (P8/P9;
+                                             el modelo de la página la usa para entrenar)
     datos/secuencias_iteso.npz      242 MB   puntos de ITESO (los 2,159 videos, umbral 0.1)
     datos/landmarks_d1.csv          350 MB   puntos del alfabeto D1 (solo si vas a tocar letras)
-    modelos/palabras.json          17 MB     ensamble de palabras de P8 (UAEMex + ITESO, 280 glosas)
+    modelos/palabras.json          25 MB     ensamble de palabras de P9 (UAEMex con 3 extracciones +
+                                             ITESO, 280 glosas)
     modelos/animaciones.json        8.8 MB   clips del avatar (263 glosas + 21 letras)
     modelos/pesos.json              1.0 MB   red de letras
     modelos/hand_landmarker.task    7.5 MB   detector de MediaPipe (también se baja, ver abajo)
@@ -84,14 +87,17 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
       shasum -a 256 datos/*.npz modelos/*.json modelos/*.task | cut -c1-16
     e949f728b2862a7e  datos/secuencias_uaemex.npz     27,266,092 bytes
     834c8fbe137e8883  datos/secuencias_iteso.npz     241,971,066 bytes
-    458bd5ca1ddcfd2a  modelos/palabras.json           16,941,190 bytes (ensamble P8, 2026-11-28)
+    bc670ba68a7fea79  datos/secuencias_uaemex_recortes.npz 33,186,674 bytes
+    14c39d20441e0ba9  modelos/palabras.json           24,611,714 bytes (ensamble P9, 2026-11-29)
+    08413a9dc836f1be  modelos/palabras_solo_uaemex.json 23,318,145 bytes (P9 sin ITESO, 2026-11-29)
     57f7a5d79c761933  modelos/animaciones.json         8,765,359 bytes (manos derechas, 2026-11-28)
     b04b3006304726b0  modelos/pesos.json               1,045,360 bytes
     e4c1cc90f57c77c2  datos/landmarks_d1.csv         367,010,582 bytes
     fbc2a30080c3c557  modelos/hand_landmarker.task     7,819,105 bytes
     4eaa5eb7a9836522  modelos/pose_landmarker_full.task 9,398,198 bytes
   El palabras.json viejo (1.7 MB, una sola GRU) ya no lo lee web/gru.js: el formato cambió con
-  P8 (docs/FORMATOS.md). Si lo tienes, regenéralo con el comando de exportar de abajo.
+  P8 (docs/FORMATOS.md). El de P8 (17 MB) sí lo lee, pero sin TCN ni extracciones. Si lo tienes,
+  regenéralo con el comando de exportar de abajo.
   Los .task se bajan de una URL «latest»: si la huella no coincide, Google publicó otra versión
   y los números pueden cambiar un poco; pide a Alexis la copia de Drive.
   Si un .npz mide 23,341,480 (UAEMex) o 232,812,857 (ITESO) bytes es de la extracción vieja
@@ -115,14 +121,21 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
     # omisión (P7); --confianza-manos 0.3 reproduce la extracción vieja.
     .venv/bin/python -m lsm.palabras.extraer uaemex datos/crudos/uaemex datos/secuencias_uaemex.npz
     .venv/bin/python -m lsm.palabras.extraer iteso datos/crudos/iteso datos/secuencias_iteso.npz
+    .venv/bin/python -m lsm.palabras.extraer uaemex datos/crudos/uaemex datos/secuencias_uaemex_recortes.npz \
+        --recortes
 
-    # Calibración del ensamble de la página (P5 con ITESO, ~1.5 h) → modelo de la página
-    # (~25 min: entrena 6 GRU) → animaciones del avatar
+    # Calibración del ensamble de la página (P5 con ITESO, unas 2–3 h con 5 procesos) → modelo
+    # de la página (entrena 6 GRU, 3 TCN y la cabeza lineal con las 3 extracciones de UAEMex
+    # más ITESO) → animaciones del avatar
     .venv/bin/python -m lsm.palabras.experimentos.p5_no_se datos/secuencias_uaemex.npz \
-        --iteso datos/secuencias_iteso.npz --modelo pagina --salida resultados/p5_no_se_pagina.json
+        --recortes datos/secuencias_uaemex_recortes.npz --iteso datos/secuencias_iteso.npz \
+        --modelo pagina --salida resultados/p5_no_se_pagina.json --procesos 5
     .venv/bin/python -m lsm.palabras.exportar modelo modelos/palabras.json \
-        --uaemex datos/secuencias_uaemex.npz --iteso datos/secuencias_iteso.npz \
-        --no-se resultados/p5_no_se_pagina.json
+        --uaemex datos/secuencias_uaemex.npz --recortes datos/secuencias_uaemex_recortes.npz \
+        --iteso datos/secuencias_iteso.npz --no-se resultados/p5_no_se_pagina.json
+    #   (sin ITESO: el mismo comando sin --iteso ni --no-se, a modelos/palabras_solo_uaemex.json;
+    #   su temperatura sale entonces de resultados/p5_no_se.json, la de la GRU sola: la página
+    #   no usa ese archivo)
     .venv/bin/python -m lsm.palabras.animaciones modelos/animaciones.json \
         --secuencias datos/secuencias_uaemex.npz datos/secuencias_iteso.npz \
         --letras datos/landmarks_d1.csv
@@ -151,6 +164,18 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
     $PY -m lsm.palabras.extraer uaemex datos/crudos/uaemex datos/secuencias_uaemex_recortes.npz --recortes
     $PY -m lsm.palabras.experimentos.p8_mejoras $U --otra-extraccion datos/secuencias_uaemex_recortes.npz \
         --cache datos/p8_cache      # ~1.5 h: 30 validaciones de la GRU; con --cache se pueden retomar
+    # P9: tres familias de ideas elegidas con los pliegues 01–06 (cada una escribe su json;
+    # ver el docstring de cada script) y la integración con confirmación en 07–09:
+    #   lsm.palabras.experimentos.p9_datos · p9_aumento · p9_arquitectura (+ p9_redes)
+    $PY -m lsm.palabras.experimentos.p9_confirmacion entrenar tres_lineal tres_aumgru_s0 tres_aumgru_s1 \
+        tres_aumgru_s2 tres_aumgru_inv_s0 tres_aumgru_inv_s1 tres_aumgru_inv_s2 tres_tcn_s0 tres_tcn_s1 \
+        tres_tcn_s2 tres_p8gru_s0 tres_p8gru_s1 tres_p8gru_s2 tres_p8gru_inv_s0 tres_p8gru_inv_s1 \
+        tres_p8gru_inv_s2 --pliegues seleccion      # ~25 min con 8 procesos
+    $PY -m lsm.palabras.experimentos.p9_confirmacion seleccionar   # aplica la regla y congela
+    $PY -m lsm.palabras.experimentos.p9_confirmacion entrenar <los miembros del candidato> \
+        --pliegues confirmacion
+    $PY -m lsm.palabras.experimentos.p9_confirmacion confirmar     # una sola vez; se niega a repetir
+        #   (lee las GRU de P8 de datos/p8_cache: correr antes P8 con --cache)
     $PY -m lsm.palabras.profundidad_manos $I --salida resultados/profundidad_manos.json
         #   (la tabla PROFUNDIDAD_POR_ALTURA de animaciones.py se copió de aquí)
     # y luego el modelo de la página y las animaciones (comandos de 2.2, camino largo), y:
@@ -223,18 +248,25 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
 
   src/redneuronal/red.py           red densa de la unidad 10 (letras)
   src/redneuronal/recurrente.py    GRU desde cero: adelante, BPTT (probada contra diferencias
-                                   finitas), Adam con recorte; salida softmax(V[h_T; h̄] + c)
+                                   finitas), Adam con recorte; salida softmax(V[h_T; h̄] + c);
+                                   abandono (dropout) del resumen al entrenar
+  src/redneuronal/convolucional.py TCN desde cero (P9): convoluciones temporales dilatadas 1, 2, 4
+                                   con residuales; resumen [media; máximo]; gradiente probado
   src/lsm/palabras/secuencias.py   features de una seña: T=16 momentos × 126 números (por mano,
                                    dominante y luego no dominante: muñeca en el marco de los
                                    hombros (2), forma de la mano como en letras (60), presencia (1)).
                                    Marco robusto: escala = mediana de la palma / 0.24; centro =
                                    hombros solo si su ancho es plausible; seguimiento de cada mano
                                    a su brazo; los zurdos se espejan.
-  src/lsm/palabras/conjunto.py     carga, personas, glosas, dominancia, personas de prueba
+  src/lsm/palabras/conjunto.py     carga, personas, glosas, dominancia, personas de prueba; con
+                                   --recortes, las 3 extracciones de cada seña (normal, recortes,
+                                   filtrada) en X de forma (n, 3, T, D)
   src/lsm/palabras/modelos.py      GRU (oculta 128, 60 épocas, aumento de datos; opciones de P8:
-                                   geometría de la mano, apagar cuadros, leer al revés), cabeza
-                                   lineal ridge sobre resúmenes en el tiempo, ensamble (P8) y
-                                   MODELO_PAGINA, el que exporta exportar.py; MLP, sklearn
+                                   geometría de la mano, apagar cuadros, leer al revés; de P9:
+                                   paso coseno, reemplazo, abandono), TCN con SWA, cabeza lineal
+                                   ridge sobre resúmenes en el tiempo, ensamble, el modelo de
+                                   varias extracciones y MODELO_PAGINA (P9), el que exporta
+                                   exportar.py; MLP, sklearn
   src/lsm/palabras/adaptar.py      adaptación: solo V y c (convexo), η=0.05, 100 pasos
   src/lsm/palabras/exportar.py     modelo para la web y casos de paridad Python↔JS
   src/lsm/palabras/animaciones.py  clips del avatar: esqueleto fijo, muñecas desde la mano 2D,
@@ -245,16 +277,19 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
                                    (debe coincidir con web/camara.js)
   src/lsm/palabras/revisar_animaciones.py  cuenta poses imposibles en animaciones.json
   src/lsm/palabras/importar_propios.py  JSON de grabar.html → npz del dataset propio
-  src/lsm/palabras/experimentos/   P1–P8 (ver sección 5); comun.py tiene la validación
+  src/lsm/palabras/experimentos/   P1–P9 (ver sección 5); comun.py tiene la validación
   web/secuencias.js, gru.js        espejo exacto de Python (pruebas de paridad); gru.js corre el
-                                   ensamble completo (formato en docs/FORMATOS.md)
+                                   ensamble completo, GRU y TCN, sobre las 3 extracciones
+                                   (formato en docs/FORMATOS.md)
+  web/camara.js                    MediaPipe por cuadro; si falta una mano cuya muñeca se ve, la
+                                   busca en 6 recortes (como extraer.py --recortes)
   web/segmentador.js, en_vivo.js   corta de reposo a reposo; letra vs palabra; «no sé»
   web/avatar.js, cinematica.js     avatar three.js 0.170.0; cinematica.js reconstruye cada mano con
                                    falanges y límites anatómicos y elige el codo (puro, con pruebas)
   web/practicar.js, practica.js    pestaña «Practicar con guía» de index.html; descripcion_sena.js
                                    describe la seña a partir de su clip
   docs/FORMATOS.md                 formato de los JSON (modelos, animaciones, sesiones)
-  docs/NOTAS_ESTUDIO.md            derivaciones y preguntas de examen (hitos 1–6): ¡léanlas!
+  docs/NOTAS_ESTUDIO.md            derivaciones y preguntas de examen (hitos 1–8): ¡léanlas!
 
 --------------------------------------------------------------------------
 5. RESULTADOS HASTA HOY (todos en resultados/*.json; tabla en README.md)
@@ -278,13 +313,16 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
      exactitud → umbral 0 (sin esa cobertura mínima el criterio elegía uno que respondía al 0.7 %).
      La confianza sí ordena: con umbral 0.15 responde al 24 % y acierta el 30 %.
      Distinguir señas conocidas de desconocidas: AUROC 0.566 (cerca del azar).
-     Ensamble de P8 con ITESO (el de la página; resultados/p5_no_se_pagina.json): acierta 0.229 de
-     las señas de UAEMex de personas nuevas (contra 0.110 de la GRU sola con ITESO); mucho mejor
-     calibrado de origen: ECE 0.110 → 0.063 con τ 1.29. Umbral 0 otra vez; con umbral 0.3
-     responde al 23 % y acierta el 44 %. AUROC conocidas/desconocidas 0.498: sigue sin
-     distinguirlas. Entrenar con ITESO sigue costando acierto en UAEMex (sin ITESO, P8: 0.276;
-     ojo, 0.229 es sobre todas las señas juntas y 0.276 es la media por persona), a cambio de 31
-     glosas más: decisión del equipo.
+     Ensamble de la página con ITESO (resultados/p5_no_se_pagina.json, rehecho con el modelo de
+     P9): acierta 0.350 de las señas de UAEMex de personas nuevas (el de P8 acertaba 0.229; esa
+     versión del json está en el historial de git; la GRU sola con ITESO, 0.110). Sale bien
+     calibrado de origen: ECE 0.052 sin calibrar y 0.063 calibrado sin trampa (τ 1.22; la
+     temperatura ya casi no aporta). Umbral 0 otra vez: ningún umbral llega a 90 % respondiendo
+     al menos al 20 %; con umbral 0.3 responde al 42 % y acierta el 55 %. AUROC
+     conocidas/desconocidas 0.519: sigue sin distinguirlas. Entrenar con ITESO sigue costando
+     acierto en UAEMex (sin ITESO, P9 en las 9 personas: 0.373; ojo, 0.350 es sobre todas las
+     señas juntas y 0.373 es la media por persona), a cambio de 31 glosas más: decisión del
+     equipo.
   P6 diagnóstico con personas conocidas (división al azar; NO mide generalización):
      UAEMex 0.121 · ITESO 0.974 · ITESO con solo 7 ejemplos por glosa 0.876.
   P7 umbral de manos de MediaPipe en UAEMex, 0.3 → 0.1: cuadros sin mano de 26.9 % a 15.1 %;
@@ -309,6 +347,28 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
      Leer las fotos como video (seguimiento de MediaPipe) no recupera manos (16.1 % → 16.5 % sin
      mano en el tamiz). Las manos que encuentran los recortes salen más chicas y más lejos de la
      muñeca del cuerpo que las de la imagen completa: puede haber detecciones falsas.
+
+  P9 mejoras con protocolo de selección y confirmación (resultados/p9_confirmacion.json y los de
+     cada familia: p9_datos.json, p9_aumento.json, p9_arquitectura.json):
+     - Selección: todo se eligió SOLO con los pliegues uaemex-01..06 (07–09 entrenan pero no se
+       evalúan; 10 y 11 ni se cargan). Referencia P8 en esos pliegues: 0.309 (top-5 0.534).
+       Lo mejor de cada familia: 3 extracciones de las mismas fotos (normal, recortes y
+       «filtrada»: la normal más las manos de recortes con palma de tamaño plausible) para
+       entrenar y promediadas al probar 0.377; GRU con paso coseno, aumento por reemplazo y
+       abandono del resumen 0.333; 3 TCN con abandono y SWA agregadas a P8 0.328.
+     - Combinación elegida con una regla escrita antes (docstring de p9_confirmacion.py): 3
+       extracciones + 6 GRU de la familia aumento + 3 TCN + la cabeza lineal, un tercio cada
+       bloque: 0.405 (top-5 0.653) en 01–06. La receta completa quedó congelada en el json
+       antes de confirmar.
+     - Confirmación, una sola vez, en uaemex-07..09: P8 0.211 → 0.309 (top-5 0.412 → 0.554);
+       mejoran las 3 personas (con 3 personas Wilcoxon no baja de p = 0.25). En las 9 personas
+       0.276 → 0.373, mejoran las 9 (optimista: incluye los pliegues de selección).
+     - Es el nuevo modelo de la página. En vivo, camara.js busca en recortes las manos que
+       faltan para armar las 3 extracciones. Diferencia con el entrenamiento: en UAEMex se
+       buscaba en toda foto con menos de dos manos; en vivo solo cuando a un brazo le falta la
+       mano y el detector de cuerpo ve esa muñeca dentro de la imagen (en reposo las manos
+       quedan fuera de cuadro y buscar costaría 6 detecciones más por cuadro sin nada que
+       hallar). Ni los cuadros por segundo ni el acierto en vivo se han medido.
 
   Lectura (la importante para la tesis): la red y las features SÍ funcionan (98 % en ITESO). En
   UAEMex falla igual con personas conocidas que con nuevas, así que su límite son sus datos, no
@@ -352,12 +412,12 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
   8. Decidir si se borra la carpeta vieja Redes/lsm_manos/ (fuera del repo, en la compu de Alexis).
 
   Ideas técnicas que siguen, por si sobra tiempo:
-  0. (P8) Decidir con el equipo si se adopta la extracción con recortes: mejora la media pero no
-     pasa la regla. Si se adopta, hay que regenerar también animaciones.json y P1–P7. Otras ideas
-     del tamiz de P8 sin probar: combinar la mano dominante de una persona con la no dominante de
-     otra en la misma glosa (aumento por intercambio) y pesos mayores a pares casi iguales
-     (PRIMA/PRIMO, HERMANA/HERMANO). lsm.palabras.adaptar (P4, Python) sigue adaptando una sola
-     GRU; la página ya adapta el ensamble completo (su V y c).
+  0. (P9) La extracción con recortes ya se usa en el modelo de la página (P9), junto con la
+     normal y la filtrada. P1–P7 y animaciones.json siguen con la normal: no hace falta
+     regenerarlos. Falta medir en vivo cuánto cuesta buscar en recortes (cuadros por segundo) y
+     si ayuda con la cámara. Pesos mayores a pares casi iguales (PRIMA/PRIMO) siguen sin probar.
+     lsm.palabras.adaptar (P4, Python) sigue
+     adaptando una sola GRU; la página ya adapta el ensamble completo (su V y c).
   9. Probar la página señas → texto EN VIVO con cámara y anotar qué tan bien reconoce: nunca se
      ha medido en vivo; todos los números son de los datasets. Con el dataset propio eso queda
      medido de verdad (P1 con --propios).

@@ -49,15 +49,21 @@ Python (`lsm.palabras.animaciones`) elige, para cada glosa, la repetición más 
 
 ## `modelos/palabras.json`: la red que reconoce palabras
 
-Es un ensamble (experimento P8): varias GRU y una cabeza lineal, con una sola capa de salida.
+Es un ensamble (experimentos P8 y P9): varias GRU, varias TCN y una cabeza lineal, con una sola capa de salida.
 
 ```json
 {
   "tipo": "ensamble",
   "T": 16, "D": 126,
   "glosas": ["ABRAZAR", ...],
+  "extracciones": ["normal", "recortes", "filtrada"],
   "grus": [
     {"params": {"W_z": [[...]], "U_z": [[...]], "b_z": [...], ...},
+     "estandar": {"media": [...], "desv": [...]},
+     "geometria": true, "invertir": false}
+  ],
+  "tcns": [
+    {"params": {"c0.W0": [[...]], "c0.W1": [[...]], "c0.W2": [[...]], "c0.b": [...], "c1.W0": ..., "c2.b": [...]},
      "estandar": {"media": [...], "desv": [...]},
      "geometria": true, "invertir": false}
   ],
@@ -65,14 +71,16 @@ Es un ensamble (experimento P8): varias GRU y una cabeza lineal, con una sola ca
   "params": {"V": [[...]], "c": [...]},
   "temperatura": 1.7,
   "umbral": 0.35,
-  "features": {"version": 2}
+  "features": {"version": 3}
 }
 ```
 
 - La entrada x (T × D) es la de `lsm/palabras/secuencias.py`. `web/secuencias.js` la reproduce y una prueba de paridad compara las dos.
 - Cada GRU lee x (o x con la geometría de las manos, `secuencias.con_geometria`, si `geometria`; al revés en el tiempo si `invertir`), estandarizada con su `estandar`, y da su resumen [h_T; h̄]. Sus `params` no traen V ni c.
+- Cada TCN (`redneuronal/convolucional.py`) lee x igual y da su resumen [media; máximo] en el tiempo de la última capa. Las capas `c0`, `c1`, `c2` tienen dilatación 1, 2 y 4; `Wj` multiplica el momento t + (j − 1)·dilatación.
 - La cabeza lineal (`lineal`, puede ser `null`) resume x en el tiempo (`modelos.resumen_temporal` con esos `tramos`) y lo estandariza.
-- La salida es ŷ = softmax((V r + c)/τ), donde r son los resúmenes de las GRU, en orden, y al final el de la cabeza lineal. Es exactamente el ensamble de Python (ver `modelos.combinar`): los pesos de cada miembro ya vienen multiplicados en V y c. La adaptación de la página reentrena solo V y c.
+- La salida es ŷ = softmax((V r + c)/τ), donde r son los resúmenes de las GRU, en orden, luego los de las TCN y al final el de la cabeza lineal. Es exactamente el ensamble de Python (ver `modelos.combinar`): los pesos de cada miembro ya vienen multiplicados en V y c. La adaptación de la página reentrena solo V y c.
+- `extracciones`: el modelo se entrenó con esas extracciones de cada seña (`conjunto.EXTRACCIONES`). La página extrae la seña de cada manera (las manos de la cámara, las mismas más las que halla en recortes cuando falta una mano cuya muñeca se ve, y la filtrada), calcula r en cada una y usa su promedio: como la salida es lineal en r, es lo mismo que promediar los logits, que es lo que hace Python. Si falta o trae una sola, se usa la extracción normal.
 - `temperatura` (τ) y `umbral` salen de `resultados/p5_no_se*.json`, y la página dice «no sé» si max ŷ < umbral. Los números del ejemplo son ilustrativos.
 
 ## `web/vocabulario.json`: del texto a las glosas

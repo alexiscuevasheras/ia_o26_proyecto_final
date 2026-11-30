@@ -369,3 +369,111 @@ Nota: la página entrena el ensamble también con ITESO (31 glosas más). Calibr
 (`resultados/p5_no_se_pagina.json`), acierta 0.229 de las señas de UAEMex de personas nuevas,
 contra 0.110 de la GRU sola con ITESO, y sale mucho mejor calibrado de origen (ECE 0.110 contra
 0.433): promediar modelos también suaviza la confianza exagerada de cada uno.
+
+## Hito 8 · Elegir sin hacer trampa: tres familias de mejoras y una confirmación (2026-11-29)
+
+### El protocolo: elegir en unas personas, confirmar en otras
+
+Con 9 personas de validación, probar decenas de ideas y quedarse con la mejor infla el número:
+parte de la ventaja de la ganadora es suerte en esas mismas personas. Por eso P9 separó:
+- **Selección**: toda decisión (qué idea sirve, hiperparámetros, pesos del ensamble) se tomó
+  solo con los pliegues de uaemex-01 a 06. En cada pliegue se entrena con las otras personas
+  de 01–09 (07, 08 y 09 sí entrenan).
+- **Confirmación**: el candidato se congeló (la receta completa, con pesos, quedó escrita en
+  `resultados/p9_confirmacion.json` antes de evaluar) y se evaluó **una sola vez** en los
+  pliegues uaemex-07, 08 y 09. La regla, escrita antes: se adopta si el top-1 medio sube contra
+  P8 y mejoran al menos 2 de las 3 personas.
+- uaemex-10 y 11 siguen sin tocarse: son la prueba final.
+
+En 01–06 la referencia P8 da 0.309 (top-5 0.534). Tres familias se probaron por separado
+(`resultados/p9_datos.json`, `p9_aumento.json`, `p9_arquitectura.json`):
+
+| Familia | Lo que ganó (en 01–06) | top-1 | contra P8 |
+|---|---|---|---|
+| datos | entrenar con 3 extracciones de las mismas fotos y promediar las 3 al probar | 0.377 | 6 de 6 mejoran, p = 0.031 |
+| aumento | paso coseno + reemplazo + abandono del resumen en las GRU (peso 0.7) | 0.333 | 5 de 6, p = 0.062 |
+| arquitectura | 3 TCN con abandono y SWA agregadas a P8 (tercios) | 0.328 | 6 de 6, p = 0.031 |
+
+Con n = 6, p = 0.031 es lo mínimo que puede dar Wilcoxon (las 6 a favor): muchas variantes lo
+alcanzan, así que esa p sola no separa a las buenas de las afortunadas.
+
+### La combinación (`resultados/p9_confirmacion.json`)
+
+Regla escrita antes de ver las combinaciones: la base es la familia datos; una variante que le
+agrega otra familia la reemplaza solo si sube al menos 0.005 de top-1 medio y mejoran al menos
+4 de 6 personas; y probar con las 3 extracciones (que obliga a buscar manos en recortes en la
+cámara) se queda solo si gana por al menos 0.01 a probar con la normal.
+
+| Variante (pliegues 01–06) | top-1 | top-5 |
+|---|---|---|
+| P8 | 0.309 | 0.534 |
+| datos (P8 con 3 extracciones) | 0.377 | 0.625 |
+| datos + GRU de la familia aumento, 0.5/0.5 | 0.376 | 0.639 |
+| datos + 12 GRU (las de P8 y las de aumento) | 0.389 | 0.637 |
+| datos + TCN, tercios | 0.392 | 0.660 |
+| datos + GRU de aumento, 0.7/0.3 | 0.399 | 0.645 |
+| **datos + GRU de aumento + TCN, tercios** | **0.405** | **0.653** |
+| la misma, probada solo con la extracción normal | 0.361 | 0.610 |
+
+La elegida supera a la base datos por +0.029 (mejoran 5 de 6) y a su versión probada solo con
+la normal por +0.044, así que pasó las dos reglas.
+
+**Confirmación (07–09, una sola vez):** P8 0.211 → candidato **0.309** (+0.098; top-5 0.412 →
+0.554); mejoran las 3 personas (07: 0.083 → 0.150; 08: 0.303 → 0.426; 09: 0.247 → 0.352). Con 3
+personas Wilcoxon no puede bajar de p = 0.25: la confirmación dice «mejora en las tres», no
+«significativo». En las 9 personas, P8 0.276 → 0.373 y mejoran las 9 (p = 0.004), pero ese
+número incluye los pliegues con que se eligió y es optimista. La mejora en 07–09 (+0.098) es del
+mismo tamaño que en 01–06 (+0.097): con solo 3 personas no prueba que no haya inflación por la
+selección, pero tampoco la sugiere.
+
+### Por qué funciona cada pieza
+
+- **Varias extracciones de las mismas fotos.** La extracción normal, la que además busca en
+  recortes las manos que faltan (cuadros sin mano: 15.1 % → 3.9 %) y una «filtrada» (la normal
+  más solo las manos de recortes con palma de tamaño plausible) son tres mediciones ruidosas de
+  la misma seña. Entrenar con las tres es aumento de datos con ruido real de medición (no
+  inventado); promediar las tres al probar baja la varianza del error de MediaPipe, igual que
+  promediar modelos baja la del error del modelo. Para no entrenar más, las GRU van 20 épocas:
+  con 3 copias de cada seña son los mismos pasos que 60.
+- **Aumento por reemplazo.** Con ~8 ejemplos por glosa la red ve pocas combinaciones de «mano
+  dominante de una persona» con «mano no dominante de otra». Reemplazar la mano no dominante,
+  o el final de la seña, por el de otra persona en la misma glosa crea combinaciones nuevas
+  que siguen siendo esa glosa.
+- **Abandono (dropout) invertido del resumen.** Al entrenar, cada número de r = [h_T; h̄] se
+  apaga con probabilidad p y los que quedan se multiplican por 1/(1 − p). Así E[r̃] = r: al
+  predecir no se apaga nada y no hay que reescalar. La capa de salida no puede depender de unas
+  pocas neuronas, que es otra forma de regularizar. En la BPTT solo cambia el inicio: si
+  r̃ = m ⊙ r, entonces ∂L/∂r = m ⊙ (Vᵀδ) y ∇V = δ r̃ᵀ (recurrente.gradiente, con prueba de
+  diferencias finitas).
+- **Paso coseno.** η baja de 2e-3 a 2e-3 · 0.02 con medio coseno: pasos grandes al principio,
+  finos al final.
+- **TCN.** Cada capa mira tres momentos (t − dil, t, t + dil) con dilataciones 1, 2 y 4, así
+  que la última ve 15 de los 16 momentos sin recurrencia. El resumen [media; máximo] es
+  insensible a cuándo pasa algo; el máximo pasa el gradiente solo por el momento que lo
+  alcanzó (es la regla de la cadena de max: derivada 1 en el argmax, 0 en los demás). Se
+  equivoca distinto que la GRU, y por eso suma al ensamble.
+- **SWA.** Los pesos finales de cada TCN son el promedio de los del final de sus últimas
+  épocas (las 14–19 de 20): un punto más «plano» del error, que cambia menos con la persona.
+
+### Promediar extracciones también es una sola capa
+
+Con zₑ = V rₑ + c los logits en la extracción e, Python promedia log softmax(zₑ), que es
+zₑ − (una constante por seña); así softmax(media de log Pₑ) = softmax(media de zₑ) =
+softmax(V · (media de rₑ) + c). La página calcula r en cada extracción, promedia y aplica la
+misma capa de salida; la adaptación a la persona reentrena V y c sobre ese r promedio.
+
+### Tres preguntas (contestar sin ver el código)
+
+1. ¿Por qué la p de Wilcoxon de la confirmación (0.25) no puede ser menor con 3 personas, y
+   qué agrega entonces la confirmación si no da significancia?
+2. Con dropout invertido, ¿por qué no hay que multiplicar por (1 − p) al predecir? Escribe
+   E[r̃] para un número del resumen.
+3. Si en vivo la cámara ve casi siempre las dos manos, ¿qué pasa con el promedio de las 3
+   extracciones? ¿Se pierde la mejora del entrenamiento con 3 extracciones?
+
+Nota: con ITESO en el entrenamiento (el modelo de la página; `resultados/p5_no_se_pagina.json`,
+rehecho con P9) acierta 0.350 de las señas de UAEMex de personas nuevas, contra 0.229 del de P8.
+Su ECE sin calibrar ya es 0.052; con la temperatura elegida sin trampa queda en 0.063, así que
+calibrar casi no aporta. En vivo la página solo busca en recortes cuando falta una mano cuya
+muñeca se ve (en UAEMex se buscaba en toda foto con menos de dos manos): en reposo las manos
+quedan fuera de cuadro y buscar ahí costaría 6 detecciones por cuadro sin nada que hallar.
