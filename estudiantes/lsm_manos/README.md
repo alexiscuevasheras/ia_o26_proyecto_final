@@ -58,6 +58,9 @@ export PYTHONPATH=src
 .venv/bin/python -m lsm.palabras.exportar modelo modelos/palabras.json \
     --uaemex datos/secuencias_uaemex.npz --recortes datos/secuencias_uaemex_recortes.npz \
     --iteso datos/secuencias_iteso.npz --no-se resultados/p5_no_se_pagina.json
+# Si ya tienes el modelo compacto, actualiza temperatura y umbral sin reentrenarlo:
+.venv/bin/python -m lsm.palabras.exportar recalibrar modelos/palabras.json modelos/palabras.json \
+    --no-se resultados/p5_no_se_pagina.json
 .venv/bin/python -m lsm.palabras.animaciones modelos/animaciones.json \
     --secuencias datos/secuencias_uaemex.npz datos/secuencias_iteso.npz --letras datos/landmarks_d1.csv
 .venv/bin/python -m lsm.exportar pesos modelos/pesos.json   # letras (ver docs/DATOS.md para D1)
@@ -164,8 +167,10 @@ elegir nada.
 
   El README distingue la selección de modelos (P1–P10) de la tubería en vivo. P10 no encontró
   una receta que superara la regla de selección; la simulación actualizada del segmentador en
-  personas 01–06 está en `resultados/segmentador_01_06.json` y evalúa cobertura de cortes, no
-  exactitud de reconocimiento.
+  personas 01–04 elige entre reglas de inicio y 05–06 valida sin reajuste; el detalle está en
+  `resultados/segmentador_seleccion_validacion.json`. Evalúa cobertura de cortes, no exactitud
+  de reconocimiento. La comparación de velocidad de Chrome necesita las fotos crudas, que no
+  están incluidas en Git; el simulador registra decisiones y búsquedas cuando se ejecuta.
 
   | Experimento | Qué mide | Resultado (top-1) |
   |---|---|---|
