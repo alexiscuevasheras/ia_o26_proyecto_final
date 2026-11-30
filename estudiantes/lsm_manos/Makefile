@@ -12,4 +12,7 @@ demo:
 	@echo "Abre http://localhost:8000/web/ (necesita modelos/pesos.json y modelos/hand_landmarker.task)"
 	python3 -m http.server 8000 --bind 127.0.0.1
 
-.PHONY: entorno pruebas demo
+publicar-demo:
+	PYTHONPATH=src $(PY) -m lsm.publicar_demo
+
+.PHONY: entorno pruebas demo publicar-demo

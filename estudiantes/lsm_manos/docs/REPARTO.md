@@ -1,102 +1,64 @@
-# Reparto del trabajo (propuesta, a ajustar entre los tres)
+# Reparto del trabajo (propuesta del 2026-11-29; ajústenla entre los tres)
 
-Actualizado el 2026-11-27. El alcance actual es el traductor bidireccional de palabras y
-letras, con GRU, adaptación y avatar. Para el contexto técnico consultar `../LEEME.txt` y el
-README. Los responsables generales de las áreas siguen por acordar entre los tres; los
-avances registrados abajo no asignan unilateralmente tareas nuevas.
+## Por qué urge
 
-## Cómo empezar
+El profesor califica a cada quien por su evidencia: sus commits, con su propia cuenta de GitHub,
+y sus filas de `BITACORA.md`. Hoy los 64 commits de la carpeta son de Alexis, y Nadia y Bernardo
+no tienen ninguno ni filas en la bitácora. Una auditoría simulada de «profe estricto» estimó ≈0–3
+para quien no tenga evidencia. Por eso todo lo de abajo es de Nadia y Bernardo, y Alexis revisa.
+No se vale nada retroactivo: las fechas de git se ven. Lo que cuenta es el trabajo de aquí en
+adelante.
 
-1. Mándale a Alexis tu usuario de GitHub para que te agregue como colaborador del fork.
-2. Clona el repo y entra a la carpeta del proyecto:
+## Cómo empezar (una sola vez)
 
-   ```bash
-   git clone https://github.com/alexiscuevasheras/ia_o26_proyecto_final.git
-   cd ia_o26_proyecto_final/estudiantes/lsm_manos
-   ```
+1. Acepta la invitación de colaborador del fork (llegó a tu correo de GitHub).
+2. Clona el repo, entra a `estudiantes/lsm_manos/` y lee `LEEME.txt`, que tiene todo el contexto.
+3. Revisa que git use el correo de tu cuenta: `git config user.email`. Si no, tus commits no
+   cuentan como tuyos.
+4. `make entorno && make pruebas` y `node --test tests/web/*.test.mjs`: todo debe pasar.
+5. Datos y modelos: pide acceso a la carpeta de Drive y verifica las huellas sha256 de LEEME 2.2.
+   `palabras.json` cambió de formato en el PR #1; si tu copia es vieja, reexpórtala.
 
-3. Crea el entorno y corre las pruebas (necesitas Python 3.12 o más nuevo y Node para la prueba
-   de paridad con JavaScript). `make entorno` instala PyTorch y MediaPipe, que pesan bastante;
-   solo se usan para comprobar gradientes y extraer puntos, la red no los usa.
+Forma de trabajar: una rama por tarea (`git switch -c nadia/dataset-propio`), commits pequeños en
+español que digan qué y por qué, PR al `main` del fork, y lo revisa alguien distinto de quien lo
+hizo. Cada sesión que no deje commit (grabar, probar en vivo, ensayar) es una fila de bitácora con
+evidencia: una foto sin caras, una captura, un json o un link.
 
-   ```bash
-   make entorno
-   make pruebas   # deben pasar todas
-   ```
+## Tareas
 
-4. Los datos no van en git. Pídele a Alexis por Drive el paquete completo descrito en
-   `../LEEME.txt`: los puntos D1, UAEMex e ITESO van en `datos/`; los modelos de letras,
-   palabras, animaciones y los dos detectores de MediaPipe van en `modelos/`.
-5. Lee, en este orden: `README.md`, `docs/DATOS.md`, `docs/NOTAS_ESTUDIO.md` y este archivo.
-6. Tu primer commit: agrega tu login a `equipo` en `proyecto.toml` y escribe tus respuestas a
-   las preguntas de `NOTAS_ESTUDIO.md` (hitos 1 a 3). Son lo que nos pueden preguntar en el examen.
+Cada fila es independiente. «Sube» es lo que estimó la auditoría que gana el proyecto.
 
-Forma de trabajar: una rama por tarea (`git checkout -b nadia/demo-camara`), commits pequeños en
-español, pull request a `main` del fork, y lo revisa alguien distinto de quien lo hizo. Solo se
-toca `estudiantes/lsm_manos/`. Nunca se suben `datos/`, `modelos/`, fotos ni caras.
+### Nadia (propuesta)
 
-## Áreas
-
-| área | responsable | suplente | piezas |
+| # | tarea | cómo | sube |
 |---|---|---|---|
-| A · Red y experimentos | por definir | por definir | `src/redneuronal/`, `src/lsm/entrenar.py`, experimentos de letras y palabras (E1–E3, E8, P1–P6) |
-| B · Datos y evaluación | por definir | por definir | `src/lsm/landmarks.py`, `features.py`, `datos.py`, `evaluar.py`, `palabras/`, sesiones propias |
-| C · Demo y entrega | por definir | por definir | `web/` (cámara, pantallas, activaciones), Docker, hosting, guion de la presentación |
+| N1 | Revisar y aprobar el PR #1 | Leer el diff, correr las pruebas, probar la demo y dejar comentarios en GitHub | evidencia |
+| N2 | Dataset propio | Grabar con `web/grabar.html` las glosas de `vocabulario.csv` (sin caras: solo se guardan puntos), los tres y algún conocido; importarlas con `importar_propios.py` | +0.4 |
+| N3 | P4 sobre el ensamble | Correr `p4_adaptacion.py` con lo grabado. Ojo: hoy `src/lsm/palabras/adaptar.py` adapta una sola GRU y la página adapta el ensamble; hay que alinearlos para medir lo que de verdad hace el producto | +0.4 |
+| N4 | Medición en vivo | Seguir `docs/EVALUACION_HUMANA.md`: 20 señas por persona frente a la cámara en la demo pública, anotar aciertos y guardar el json en `resultados/` | +0.3 |
+| N5 | Evaluar el avatar | 5–10 personas ven clips en `voz.html` y dicen qué seña creen ver; reportar el % de acierto | +0.2 |
 
-Rotación obligatoria: cada quien toca al menos una pieza fuera de su área.
+### Bernardo (propuesta)
 
-## Interfaces entre piezas
+| # | tarea | cómo | sube |
+|---|---|---|---|
+| B1 | Prueba final, personas 10 y 11 | Escribir `p9_prueba_final.py`: el ensamble de P8 (solo UAEMex) y el modelo de la página sobre las personas 10 y 11, y la red de letras sobre los participantes 18 y 20 de D1, con intervalo de confianza. **Se corre UNA sola vez y solo cuando el equipo decida que el modelo es el final**; ese número va a la cabecera del README | +0.7 |
+| B2 | Estadística de P8 honesta | Aplicar corrección de Holm a las pruebas de Wilcoxon de `p8_mejoras.json`, declarar P8 como exploratorio y corregir que «cada paso pasó p < 0.05»: apagar cuadros con 3 semillas dio p = 0.074 y leer al revés dio p = 0.74 | +0.3 |
+| B3 | «No sé» de verdad | Hoy el umbral exportado es 0 y nunca dice «no sé». Elegir un umbral de operación con la curva de `p5_no_se_pagina.json` (0.2 responde al ~37 % y acierta el ~38 %), exportarlo y documentarlo; o quitar la promesa del README y del toml | +0.4 |
+| B4 | Docker reproducible | Un `make modelos` que baje los 5 modelos de la demo pública y verifique sha256; así `docker compose up --build` funciona en un clon limpio sin el Drive | +0.4 |
+| B5 | Documentación al día | README: 280 glosas (no 285), mencionar P7 y P8, comparar contra el estado del arte y contra 3 GRU base (0.175), no contra una sola. Borrar `animacion_sintetica.py`, que nadie usa | +0.5 |
 
-- **B → A:** `datos/landmarks_d1.csv`, una fila por foto: `ruta, grupo, particion, letra,
-  participante, codigo, n, detectada, lateralidad, confianza, ancho, alto` y los 63 números
-  `x0, y0, z0, …, x20, y20, z20`. `entrenar.cargar_landmarks` lo lee y
-  `features.vector_entrada` lo convierte en `X` (60 columnas).
-- **A → C:** `modelos/pesos.json` con `anchos`, `activaciones`, `letras`, `W`, `b` (float32) y
-  `features` (las opciones con que se entrenó). Se genera con
-  `PYTHONPATH=src .venv/bin/python -m lsm.exportar pesos modelos/pesos.json`.
-- **A y B → C:** `web/fixtures/paridad.json`: entradas y salidas de Python para que `features.js`
-  y `red.js` den lo mismo (lo comprueba `make pruebas`).
+### Los tres
 
-## Avances comprobados
+| # | tarea | sube |
+|---|---|---|
+| T1 | Diapositivas (8–10, sin código), guion con tiempos para 8 y 12 min, y cada quien presenta una parte | +0.6 |
+| T2 | Video de respaldo de la demo, por si fallan la cámara o el wifi | incluido en T1 |
+| T3 | Cada quien contesta por escrito las preguntas de `NOTAS_ESTUDIO.md`. El profe va a preguntar sin código, p. ej. «deriva ∂L/∂h_{t−1} en la GRU» o «¿por qué el modelo de la página da 0.229 y no 0.276?» | defensa |
+| T4 | PR de entrega al repo del curso: `estado = "entrega"`, `demo = "https://alexiscuevasheras.github.io/lsm-manos-demo/"`, `revisar.py` en ✅ y Docker construyendo | requisito |
 
-La base previa incluye la red densa y la GRU en NumPy, las features y sus versiones JavaScript,
-la demo bidireccional, el grabador y los resultados E1–E3, E8, P1–P3, P5 y P6.
+Alexis: revisa los PRs, publica la demo (`make publicar-demo`) cuando se mergee algo y actualiza
+Drive.
 
-Avance de Bernardo (`Berny-mk`), con apoyo del asistente en código y revisión:
-
-- Entorno preparado, datos/modelos locales organizados y verificados; 65 pruebas Python y
-  24 JavaScript aprobadas en la última ejecución.
-- Corrección del descarte y reanudación en `web/grabar.js`, dos pruebas nuevas y ejecución
-  de toda la suite JavaScript desde `make pruebas`.
-- Login incorporado a `proyecto.toml` y respuestas de repaso de los hitos 1–3 preparadas en
-  `NOTAS_ESTUDIO.md`. Falta explicarlas sin apoyo como pide el ejercicio.
-- Prueba con cámara y sesión piloto de `YO`, `ADIOS`, `COMER` y `DORMIR`. Formato y conversión
-  revisados. Una muestra de `COMER` tiene detección insuficiente y debe excluirse antes de
-  entrenar; el original no se modificó. No hay evaluación lingüística ni nuevos resultados
-  de entrenamiento con esta sesión.
-
-## Próximos pasos
-
-| trabajo | participación prevista / estado |
-|---|---|
-| Depurar la sesión piloto, conservando el original | Bernardo; pendiente excluir la muestra corta y verificar las señas |
-| Grabar las mismas glosas con otro alias estable | Nadia; pendiente según el plan del equipo, sin sesión disponible en esta copia |
-| Reunir sesiones en Drive y descargar a `datos/propios/` | Equipo; acordar carpeta compartida, conservar originales y separar copias revisadas |
-| Importar las sesiones revisadas y ejecutar P1/P4; recalibrar y exportar | Responsable por acordar; todavía no ejecutado con los datos propios |
-| Elegir y congelar el modelo; evaluar la prueba reservada una vez | Equipo; UAEMex 10/11 y D1 18/20 siguen reservados |
-| Evaluar la inteligibilidad del avatar con señantes | Responsable por acordar; protocolo en `EVALUACION_HUMANA.md`, sin resultados registrados |
-| Matrices de confusión y análisis de errores | Responsable por acordar; usar validación para el diagnóstico |
-| Revisar el criterio de «no sé» | Responsable por acordar; P5 actualmente elige umbral cero |
-| Probar Docker y preparar demo/hosting y presentación | Responsable por acordar; Docker y publicación sin verificar |
-| Completar logins, bitácora con evidencia y PR de propuesta | Cada integrante agrega su login; el equipo abre el PR y confirma autorización para tres personas |
-
-El aporte actual de Bernardo cubre demo y datos. La distribución completa se acuerda entre
-los tres; se mantiene la rotación entre áreas. Antes de abrir un PR, correr `make pruebas`
-y `python3 ../../herramientas/revisar.py .` desde la carpeta del proyecto. El revisor aún
-rechaza el marcador `usuario-a` en `proyecto.toml`.
-
-Las grabaciones se comparten por Drive, no por GitHub. Solo se versionan código, documentación
-y resultados permitidos. No forzar la inclusión de `datos/` o `modelos/` con `git add -f`.
-
-Revisar cada viernes la distribución de commits y evidencia. La bitácora registra trabajo
-que no queda documentado por los commits, sin inventar resultados ni atribuir trabajo ajeno.
+Cada viernes contamos commits y filas de bitácora por persona; si el trabajo se vuelve a
+concentrar, se reparte de nuevo.

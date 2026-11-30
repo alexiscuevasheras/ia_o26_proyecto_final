@@ -9,12 +9,13 @@
 
 import { vectorEntrada } from "./features.js";
 import { adelante } from "./red.js";
-import { adelanteGRU, mejoresGlosas } from "./gru.js";
-import { cuadrosAEntrada, marcoEnVivo, secuencia } from "./secuencias.js";
+import { adelanteExtracciones, mejoresGlosas } from "./gru.js";
+import { cuadrosAEntrada, extraccionesDeSena, marcoEnVivo, secuencia } from "./secuencias.js";
 import { Segmentador } from "./segmentador.js";
 
 const MUNECA_IZQ = 15;
 const MUNECA_DER = 16;
+const SEPARACION_MINIMA = 0.08; // entre muñecas, en fracción de la imagen: igual que extraer.py
 export const UMBRAL_NO_SE = 0.5; // si palabras.json no trae el umbral elegido en el experimento P5
 const LETRA_QUIETA = 0.03; // anchos de hombro por cuadro
 const LETRA_CUADROS = 8;
@@ -40,16 +41,61 @@ export function asignarManos(manosDetectadas, cuerpo) {
   return manos;
 }
 
+/**
+ * Manos nuevas (hasta completar dos) en 6 recortes cuadrados de 2/3 del alto, igual que
+ * manos_en_recortes en extraer.py. detectar(x0, y0, lado) corre el detector en el recorte
+ * y devuelve sus manos en coordenadas del recorte; aquí se pasan a la imagen completa y se
+ * ignora la que cae a menos de SEPARACION_MINIMA de una ya hallada (`ya`).
+ */
+export function manosEnRecortes(detectar, ancho, alto, ya) {
+  const lado = Math.floor((2 * alto) / 3);
+  const nuevas = [];
+  for (const x0 of [0, Math.floor((ancho - lado) / 2), ancho - lado]) {
+    for (const y0 of [0, alto - lado]) {
+      for (const mano of detectar(x0, y0, lado)) {
+        const m = mano.map(([x, y, z]) => [(x * lado + x0) / ancho, (y * lado + y0) / alto, (z * lado) / ancho]);
+        const vistas = [...ya, ...nuevas];
+        const lejos = vistas.every((v) => Math.hypot(m[0][0] - v[0][0], m[0][1] - v[0][1]) > SEPARACION_MINIMA);
+        if (vistas.length < 2 && lejos) nuevas.push(m);
+      }
+    }
+  }
+  return nuevas;
+}
+
+const VISIBILIDAD_MINIMA = 0.5;
+
+/**
+ * ¿Vale la pena buscar en recortes? Solo si a un brazo le falta su mano y el detector de
+ * cuerpo ve esa muñeca dentro de la imagen (sin cuerpo, siempre). En UAEMex se buscaba en
+ * toda foto con menos de dos manos; en vivo eso costaría 6 detecciones más en casi todos los
+ * cuadros de reposo (manos abajo, fuera de cuadro), donde los recortes no tienen qué hallar.
+ */
+export function faltaManoVisible(manos, cuerpo) {
+  if (!cuerpo) return manos.some((m) => !m);
+  return [MUNECA_IZQ, MUNECA_DER].some((k, brazo) => {
+    const [x, y, , visibilidad] = cuerpo[k];
+    return !manos[brazo] && visibilidad >= VISIBILIDAD_MINIMA && x >= 0 && x <= 1 && y >= 0 && y <= 1;
+  });
+}
+
 export class TraductorEnVivo {
   /** modeloPalabras: palabras.json; redLetras: pesos.json (o null para solo palabras). */
   constructor(modeloPalabras, redLetras, { umbral = modeloPalabras.umbral ?? UMBRAL_NO_SE } = {}) {
     this.modelo = modeloPalabras;
     this.letras = redLetras;
     this.umbral = umbral;
+    this.deletrear = true; // al practicar una palabra se apaga: toda seña va a la GRU
     this.segmentador = new Segmentador();
     this.recientes = [];
     this.centro = null;
     this.votosDominancia = [0, 0];
+    this.reiniciarLetra();
+  }
+
+  /** Olvida la seña a medias (p. ej. al empezar un intento); el marco y la dominancia se quedan. */
+  reiniciarSena() {
+    this.segmentador = new Segmentador();
     this.reiniciarLetra();
   }
 
@@ -92,7 +138,7 @@ export class TraductorEnVivo {
 
   revisarLetra(cuadro, aspecto, marco) {
     const mano = cuadro.manos[this.dominante];
-    if (!this.letras || !mano) return null;
+    if (!this.letras || !this.deletrear || !mano) return null;
     const muneca = [(mano[0][0] * aspecto) / marco.escala, mano[0][1] / marco.escala];
     const velocidad = this.ultimaMuneca ? Math.hypot(muneca[0] - this.ultimaMuneca[0], muneca[1] - this.ultimaMuneca[1]) : Infinity;
     this.ultimaMuneca = muneca;
@@ -120,8 +166,11 @@ export class TraductorEnVivo {
   cerrarSena(sena, aspecto) {
     this.votosDominancia[cuadrosAEntrada(sena, aspecto, null, this.centro).dominante] += 1;
     if (this.letrasDeLaSena.length) return null; // fue deletreo: las letras ya salieron
-    const x = secuencia(sena, aspecto, this.dominante, undefined, this.centro);
-    const { probabilidades, resumen, estados } = adelanteGRU(this.modelo, x);
+    // El modelo se entrenó con varias extracciones de cada seña y promedia sus logits.
+    const vistas = (this.modelo.extracciones?.length ?? 1) > 1 ? extraccionesDeSena(sena) : [sena];
+    const xs = vistas.map((cuadros) => secuencia(cuadros, aspecto, this.dominante, undefined, this.centro));
+    const x = xs[0];
+    const { probabilidades, resumen, estados } = adelanteExtracciones(this.modelo, xs);
     const opciones = mejoresGlosas(this.modelo, probabilidades, 3);
     const comun = { opciones, resumen, x, estados };
     if (opciones[0].probabilidad < this.umbral) return { tipo: "no_se", ...comun };

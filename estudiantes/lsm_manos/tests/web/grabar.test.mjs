@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
 import { Segmentador } from "../../web/segmentador.js";
+import { leerGlosas } from "../../web/lista_glosas.js";
 
 // Ejecuta la página con DOM y cámara simulados; conserva el segmentador real.
 // Los imports se sustituyen por las dependencias del contexto para no cargar el CDN.
@@ -37,7 +38,7 @@ async function pagina(repeticiones = 1) {
     dibujarEscena() {},
     HandLandmarker: { HAND_CONNECTIONS: [] },
     marcoEnVivo: () => ({ centro: [0.5, 0.3], escala: 0.2 }),
-    Segmentador, Blob,
+    Segmentador, leerGlosas, Blob,
     URL: { createObjectURL: (blob) => { archivo = blob; return "blob:sesion"; }, revokeObjectURL() {} },
   });
   $("lista").value = "HOLA";

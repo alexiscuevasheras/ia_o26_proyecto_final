@@ -3,6 +3,13 @@
 Prueba final (fijada antes de ver ningún resultado, como en las letras):
 las dos personas de UAEMex con número más alto. No se usan para elegir nada.
 
+Extracciones (P9): de las fotos de UAEMex hay dos extracciones, la normal y
+la que además busca en recortes las manos que faltan (extraer.py --recortes),
+y de ellas sale una tercera, la «filtrada» (ver `filtrada`). Con `recortes`,
+`cargar` da X de forma (n, 3, T, D) con las tres; los datasets con una sola
+extracción (ITESO, el propio) la repiten tres veces, así cada seña pesa lo
+mismo que antes en el entrenamiento.
+
 ITESO no dice quién es quién. Los nombres de archivo «12», «12_1», «12_2»
 sugieren que el sufijo es la persona (la página dice que son 3); es una
 hipótesis que se revisa con las proporciones del cuerpo (ver DATOS.md).
@@ -106,17 +113,67 @@ def centros_por_persona(z, personas):
     return centros
 
 
-def cargar(rutas, t=T):
-    """Une uno o más .npz de extraer.py en un solo conjunto."""
+EXTRACCIONES = ("normal", "recortes", "filtrada")
+PALMA_PLAUSIBLE = (0.5, 1.6)
+
+
+def filtrada(normal, recortes):
+    """La extracción normal más las manos que solo hallaron los recortes cuyo largo
+    de palma (|p9 − p0| en coordenadas de imagen) está entre 0.5 y 1.6 veces la
+    mediana de las palmas de la normal en esa seña: descarta detecciones de
+    tamaño imposible. Los límites salen de la distribución de las palmas de la
+    imagen completa, no del acierto. Una
+    seña sin ninguna mano en la normal se queda igual (no hay con qué comparar).
+    web/secuencias.js (manosFiltradas) hace lo mismo con la cámara."""
+    z = dict(normal)
+    manos = normal["manos"].copy()
+    extra = recortes["manos"]
+    nuevas = np.isfinite(extra[:, :, 0, 0]) & ~np.isfinite(manos[:, :, 0, 0])
+    palma = np.linalg.norm(extra[:, :, 9, :2] - extra[:, :, 0, :2], axis=-1)
+    bajo, alto = PALMA_PLAUSIBLE
+    for a, b in cortes(normal):
+        propia = np.linalg.norm(manos[a:b, :, 9, :2] - manos[a:b, :, 0, :2], axis=-1)
+        if not np.isfinite(propia).any():
+            continue
+        razon = palma[a:b] / np.nanmedian(propia)
+        aceptar = nuevas[a:b] & (razon >= bajo) & (razon <= alto)
+        manos[a:b][aceptar] = extra[a:b][aceptar]
+    z["manos"] = manos
+    return z
+
+
+def _secuencias_de(z, t):
+    """(X, personas) de un .npz ya leído: dominancia y centro de respaldo por persona."""
+    personas = personas_de(z)
+    respaldo = centros_por_persona(z, personas)
+    dominante = dominancia_por_persona(z, personas, respaldo)
+    X = np.stack([secuencia(z["cuerpo"][a:b], z["manos"][a:b], float(z["aspecto"][i]), dominante[personas[i]], t,
+                            respaldo.get(personas[i])) for i, (a, b) in enumerate(cortes(z))])
+    return X, personas
+
+
+def extracciones_de(z, z_recortes):
+    """Las tres extracciones (EXTRACCIONES) de las mismas fotos, en el mismo orden."""
+    if not np.array_equal(z["ident"], z_recortes["ident"]):
+        raise ValueError("la extracción con recortes no es de las mismas señas, en el mismo orden")
+    return [z, z_recortes, filtrada(z, z_recortes)]
+
+
+def cargar(rutas, t=T, recortes=None):
+    """Une uno o más .npz de extraer.py en un solo conjunto. Con `recortes` (la
+    extracción con recortes del primer archivo), X es (n, 3, T, D)."""
     vocabulario = leer_vocabulario()
     partes = []
-    for ruta in rutas:
+    for k, ruta in enumerate(rutas):
         z = leer_secuencias(ruta)
-        personas = personas_de(z)
-        respaldo = centros_por_persona(z, personas)
-        dominante = dominancia_por_persona(z, personas, respaldo)
-        X = np.stack([secuencia(z["cuerpo"][a:b], z["manos"][a:b], float(z["aspecto"][i]), dominante[personas[i]], t,
-                                respaldo.get(personas[i])) for i, (a, b) in enumerate(cortes(z))])
+        if recortes is None:
+            X, personas = _secuencias_de(z, t)
+        elif k == 0:
+            X = np.stack([_secuencias_de(v, t)[0] for v in extracciones_de(z, leer_secuencias(recortes))], axis=1)
+            personas = personas_de(z)
+        else:
+            X, personas = _secuencias_de(z, t)
+            X = np.repeat(X[:, None], len(EXTRACCIONES), axis=1)
         glosas = np.array([glosa_de(vocabulario, d, c) for d, c in zip(z["dataset"], z["clase"])])
         partes.append(Secuencias(X, glosas, personas, z["dataset"], z["ident"]))
     return Secuencias(*(np.concatenate([getattr(p, c) for p in partes])

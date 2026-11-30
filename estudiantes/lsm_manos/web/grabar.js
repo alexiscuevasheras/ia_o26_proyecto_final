@@ -4,6 +4,7 @@
 
 import { cargarDetectores, cicloDeVideo, encenderCamara, HandLandmarker } from "./camara.js";
 import { dibujarEscena } from "./dibujo.js";
+import { leerGlosas } from "./lista_glosas.js";
 import { marcoEnVivo } from "./secuencias.js";
 import { Segmentador } from "./segmentador.js";
 
@@ -14,6 +15,7 @@ ESCRIBIR LEER ESTAR DAR AMAR
 FAMILIA MAMA PAPA HERMANO HERMANA ESCUELA CASA BAÑO COMIDA AGUA DOCTOR MAESTRO HOSPITAL
 DIA SEMANA AYER BIEN SORDO LENGUA-DE-SEÑAS`;
 const MARCO_VENTANA = 90;
+const AVISO_MS = 4000;
 
 const $ = (id) => document.getElementById(id);
 const video = $("video");
@@ -27,14 +29,34 @@ let recientes = [];
 let centro = null;
 let grabando = false;
 let guardada = true; // ¿ya se descargó todo lo grabado?
+let temporizadorAviso = null;
 
 const redondear = (filas) => filas && filas.map((p) => p.map((v) => Math.round(v * 1e5) / 1e5));
 
+/** Las glosas de la lista, o null (y el porqué en pantalla) si hay que corregirla. */
 function leerLista(glosasValidas) {
-  const pedidas = $("lista").value.toUpperCase().split(/\s+/).filter(Boolean);
-  const desconocidas = pedidas.filter((g) => !glosasValidas.has(g));
-  if (desconocidas.length) estado.textContent = `No están en el vocabulario (se ignoran): ${desconocidas.join(", ")}`;
-  return pedidas.filter((g) => glosasValidas.has(g));
+  const { validas, desconocidas } = leerGlosas($("lista").value, glosasValidas);
+  const error = $("error-lista");
+  if (desconocidas.length) {
+    error.textContent = `No están en el vocabulario: ${desconocidas.join(", ")}. Corrígelas o bórralas. `
+      + "Si es una seña de varias palabras, van unidas con guion (BUENOS-DIAS); la lista que trae "
+      + "la página ya está bien escrita.";
+  } else if (!validas.length) {
+    error.textContent = "La lista está vacía.";
+  } else {
+    error.textContent = "";
+    return validas;
+  }
+  return null;
+}
+
+const leerAlias = () => $("alias").value.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+function avisar(texto) {
+  const aviso = $("aviso");
+  aviso.textContent = texto;
+  clearTimeout(temporizadorAviso);
+  temporizadorAviso = setTimeout(() => { aviso.textContent = ""; }, AVISO_MS);
 }
 
 function mostrarProgreso() {
@@ -63,6 +85,12 @@ function alCuadro(cuadro) {
   const sena = segmentador.agregar(cuadro, marco);
   $("indicacion").dataset.fase = segmentador.enSena ? "activa" : "reposo";
   if (!sena) return;
+  if (segmentador.cortadaPorTiempo) {
+    // Sin reposo no se sabe dónde empieza ni dónde acaba la seña: la etiqueta no sería confiable.
+    avisar("No vi que bajaras las dos manos: esta repetición no cuenta. Baja las manos (o sácalas "
+      + "de la cámara) entre seña y seña.");
+    return;
+  }
   sesion.muestras.push({
     glosa: cola.shift(),
     cuadros: sena.map((c) => ({
@@ -96,7 +124,7 @@ function saltar() {
 }
 
 function descargar() {
-  sesion.alias = $("alias").value.toLowerCase().replace(/[^a-z0-9]/g, "") || "anonimo";
+  sesion.alias = leerAlias();
   const archivo = new Blob([JSON.stringify(sesion)], { type: "application/json" });
   const enlace = document.createElement("a");
   enlace.href = URL.createObjectURL(archivo);
@@ -116,7 +144,10 @@ async function main() {
   $("empezar").disabled = false;
 
   $("empezar").addEventListener("click", async () => {
+    $("error-alias").textContent = leerAlias() ? "" : "Escribe tu alias antes de empezar.";
     const glosas = leerLista(glosasValidas);
+    if (!glosas || !leerAlias()) return;
+    $("alias").disabled = true; // el alias es de toda la sesión
     const meta = Number($("repeticiones").value);
     // Intercaladas (todas las palabras una vez, luego otra vuelta…) para que el cansancio
     // y la luz no se concentren en una sola palabra.
@@ -127,6 +158,7 @@ async function main() {
     } catch (error) {
       estado.textContent = `No pude abrir la cámara: ${error.message}`;
       $("empezar").disabled = false;
+      $("alias").disabled = false;
       return;
     }
     grabando = true;
