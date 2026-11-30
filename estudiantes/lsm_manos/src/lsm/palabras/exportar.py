@@ -87,6 +87,14 @@ def calibracion(ruta_p5):
     return p5["temperatura_final"], operativo["umbral"]
 
 
+def recalibrar_modelo(modelo, ruta_p5):
+    """Cambia solo los metadatos de P5; no reentrena ni modifica los pesos compactos."""
+    if not Path(ruta_p5).is_file():
+        raise FileNotFoundError(f"no existe el resultado P5: {ruta_p5}")
+    temperatura, umbral = calibracion(ruta_p5)
+    return {**modelo, "temperatura": temperatura, "umbral": umbral}
+
+
 def entrenar_final(rutas, recortes):
     datos = cargar(rutas, recortes=recortes)
     datos = datos.filtrar(~np.isin(datos.persona, list(personas_de_prueba(datos.persona))))
@@ -213,6 +221,10 @@ def main():
     c = sub.add_parser("compactar")
     c.add_argument("entrada", type=Path)
     c.add_argument("salida", type=Path)
+    r = sub.add_parser("recalibrar", help="actualiza temperatura y umbral de un modelo ya entrenado")
+    r.add_argument("entrada", type=Path)
+    r.add_argument("salida", type=Path)
+    r.add_argument("--no-se", type=Path, required=True, help="resultado P5 del mismo modelo")
     p = sub.add_parser("paridad")
     p.add_argument("salida", type=Path)
     args = ap.parse_args()
@@ -222,10 +234,14 @@ def main():
         datos["temperatura"], datos["umbral"] = calibracion(args.no_se)
     elif args.que == "compactar":
         datos = compactar(json.loads(args.entrada.read_text()))
+    elif args.que == "recalibrar":
+        datos = recalibrar_modelo(json.loads(args.entrada.read_text()), args.no_se)
     else:
         datos = generar_paridad()
     args.salida.parent.mkdir(parents=True, exist_ok=True)
-    args.salida.write_text(json.dumps(datos, ensure_ascii=False))
+    temporal = args.salida.with_name(args.salida.name + ".tmp")
+    temporal.write_text(json.dumps(datos, ensure_ascii=False))
+    temporal.replace(args.salida)
     print(f"escrito {args.salida} ({args.salida.stat().st_size / 1e6:.2f} MB)")
 
 

@@ -6,7 +6,7 @@ import pytest
 from lsm.descargar_modelos import verificar
 from lsm.palabras.experimentos.p8_holm import holm
 from lsm.palabras.experimentos.p9_prueba_final import main, separar, wilson
-from lsm.palabras.exportar import calibracion
+from lsm.palabras.exportar import calibracion, recalibrar_modelo
 
 
 def test_modelo_incorrecto_no_pasa_verificacion(tmp_path):
@@ -20,6 +20,16 @@ def test_umbral_operativo_del_resultado_p5():
     temperatura, umbral = calibracion("resultados/p5_no_se_pagina.json")
     assert temperatura > 0
     assert umbral == 0.3
+
+
+def test_recalibrar_conserva_pesos_y_exige_resultado(tmp_path):
+    original = {"pesos": "float16", "params": {"V": {"float16": "AA=="}}, "umbral": 0}
+    nuevo = recalibrar_modelo(original, "resultados/p5_no_se_pagina.json")
+    assert nuevo["umbral"] == 0.3
+    assert nuevo["params"] is original["params"]
+    assert original["umbral"] == 0
+    with pytest.raises(FileNotFoundError):
+        recalibrar_modelo(original, tmp_path / "ausente.json")
 
 
 def test_holm_es_monotono_y_controla_familia():
