@@ -5,7 +5,7 @@ completo en el navegador:
 
 - **Señas → texto (y voz):** la cámara ve a la persona señar. MediaPipe saca los puntos del
   cuerpo y de las dos manos, y un **ensamble de redes recurrentes (GRU) y convolucionales
-  temporales escritas desde cero en NumPy** reconoce palabras de un vocabulario de 285 glosas. Si la persona deletrea, la red densa de la unidad 10
+  temporales escritas desde cero en NumPy** reconoce palabras de un vocabulario de 280 glosas. Si la persona deletrea, la red densa de la unidad 10
   reconoce las letras. La frase sale como subtítulo y se puede leer en voz alta.
 - **Voz → señas:** la persona habla (o escribe) en español, el texto se convierte en glosas y
   un **avatar 3D** las seña con movimientos tomados de grabaciones reales. Las palabras que no
@@ -20,10 +20,10 @@ personas que el modelo no vio.**
 1. **Se adapta a quien lo usa.** Cuando la persona corrige una palabra, la página reentrena en
    el navegador la capa de salida de la GRU con descenso de gradiente (experimentos E8 y P4).
 2. **Dice «no sé».** En lugar de inventar una palabra, ofrece sus 3 mejores opciones. El umbral
-   se elige con validación por persona (P5).
+   operativo es 0.30, elegido de la curva de validación por persona de P5.
 
 > Estado: en desarrollo. Los números de este README salen de `resultados/*.json`. P1–P3 y
-> P5–P9 están corridos; P4 espera el dataset propio.
+> P4 ya tiene una prueba piloto con cuatro glosas propias; P5–P9 están corridos.
 
 ## Cómo correrlo
 
@@ -32,6 +32,7 @@ Pruebas (Python 3.12+ y Node 20+):
 ```bash
 make entorno     # crea .venv con numpy, pytest y las herramientas de comprobación
 make pruebas     # gradientes contra diferencias finitas, paridad Python–JavaScript, etc.
+make modelos     # descarga los cinco archivos de la demo y verifica tamaño y prefijo SHA-256
 ```
 
 Datos y modelos (no se suben al repo; `datos/` y `modelos/` están ignorados). Detalle en
@@ -126,13 +127,13 @@ elegir nada.
   | P1, + ITESO al entrenar | persona nueva de UAEMex, 280 glosas | GRU 0.110; no ayuda |
   | P2 | qué parte importa (GRU) | sin la forma de la mano 0.052; solo la mano dominante 0.108; sin la posición 0.126; sin aumento 0.130; T=8 0.133; T=32 0.135 |
   | P3 | de un dataset al otro, 11 glosas compartidas (azar 0.091) | UAEMex → ITESO 0.344; ITESO → UAEMex 0.232 |
-  | P4 | adaptación con k ejemplos | pendiente: necesita el dataset propio (ver abajo) |
+  | P4 | adaptación piloto con cuatro glosas de p1 y p2 | top-1 medio 0.833 sin adaptación y 0.967 con 5 ejemplos; resultado limitado a cuatro glosas, no extrapolable al vocabulario completo |
   | P5 | calibración y «no sé» | ECE de 0.367 a 0.029 con temperatura 2.47; ningún umbral llega a 90 % respondiendo al menos al 20 %; AUROC conocidas/desconocidas 0.566 |
   | P5, + ITESO al entrenar | calibración del modelo de la página | ECE de 0.433 a 0.017 con temperatura 2.78; AUROC 0.491 |
-  | P5, ensamble de P9 + ITESO | el modelo de la página | acierta **0.350** (señas de UAEMex, personas nuevas; el de P8, 0.229; la GRU sola con ITESO, 0.110); ECE 0.052 sin calibrar, 0.063 calibrado (temperatura 1.22); con umbral 0.3 responde al 42 % y acierta el 55 %; AUROC 0.519 |
+  | P5, ensamble de P9 + ITESO | el modelo de la página | acierta **0.350** (señas de UAEMex, personas nuevas; el de P8, 0.229; la GRU sola con ITESO, 0.110); ECE 0.052 sin calibrar, 0.063 calibrado (temperatura 1.22); con umbral operativo 0.3 responde al 42 % y acierta el 55 % de las respondidas; AUROC 0.519. Es una elección exploratoria, no una garantía en vivo |
   | P6 | diagnóstico con personas conocidas (división al azar) | UAEMex 0.121; ITESO 0.974; ITESO con 7 ejemplos por glosa 0.876 |
   | P7 | umbral de manos de MediaPipe 0.3 → 0.1 en UAEMex | cuadros sin mano de 26.9 % a 15.1 %; GRU de 0.107 a 0.146 (8 de 9 personas mejoran, Wilcoxon p = 0.008) |
-  | P8 | mejoras a la GRU, UAEMex, mismas particiones que P1 | ensamble de la página **0.276 ± 0.090 (top-5 0.493)** contra 0.146 de P1: mejoran las 9 personas (Wilcoxon p = 0.004). Por partes: geometría de la mano + 3 semillas 0.210; + apagar cuadros 0.230; + cabeza lineal 0.253; con 6 GRU y la cabeza lineal con aumento 0.276. No ayudaron: 100 épocas, aumento más fuerte, apagar 0.3 (sin diferencia significativa) |
+  | P8 | mejoras a la GRU, UAEMex, mismas particiones que P1 | ensamble **0.276 ± 0.090 (top-5 0.493)** frente a 0.175 del ensamble base de 3 GRU; frente a la GRU individual de P1 (0.146) mejoran las 9 personas (Wilcoxon p cruda = 0.004). Por partes: geometría de la mano + 3 semillas 0.210; + apagar cuadros 0.230; + cabeza lineal 0.253; con 6 GRU y la cabeza lineal con aumento 0.276. Estas comparaciones son exploratorias: ninguna de las 23 comparaciones contra la referencia inmediata conserva p < 0.05 tras Holm (`resultados/p8_holm.json`) |
   | P8, extracción | buscar manos en recortes ampliados | cuadros sin mano de 15.1 % a 3.9 %; el ensamble sube a 0.296, pero solo mejoran 5 de 9 personas (p = 0.16): no se adoptó así (P9 sí lo aprovecha) |
   | P9, selección (personas 01–06) | tres familias de ideas y su combinación, contra P8 en los mismos pliegues (0.309) | 3 extracciones de cada seña 0.377; + GRU con coseno, reemplazo y abandono + 3 TCN, en tercios: **0.405 (top-5 0.653)**, mejoran 6 de 6 |
   | P9, confirmación (personas 07–09, una vez) | el candidato congelado contra P8 | **0.211 → 0.309** (top-5 0.412 → 0.554); mejoran las 3 personas. En las 9 personas 0.276 → 0.373 (optimista: incluye las de selección) |
@@ -153,9 +154,12 @@ elegir nada.
   midió una sola vez con las 07–09, donde sube de 0.211 a 0.309. Lo que más aportó fue usar
   varias extracciones de las mismas fotos: entrenar con las tres y promediarlas al probar.
 
-  **Siguiente paso:** el dataset propio, grabado con `web/grabar.html` en las mismas
-  condiciones que la demo (video continuo de cámara web, ~10 repeticiones por persona y
-  palabra). Con él se corren P1 con `--propios` y P4.
+  **Siguiente paso:** ampliar el dataset propio, grabado con `web/grabar.html` en las mismas
+  condiciones que la demo. El piloto de cuatro glosas ya permitió correr P1 y P4; falta
+  repetirlos con un vocabulario más amplio. La prueba final está preparada en
+  `src/lsm/palabras/experimentos/p9_prueba_final.py`, pero las personas reservadas 10/11 de
+  UAEMex y 18/20 de D1 se evalúan una sola vez, tras congelar la receta. El script exige
+  `--ejecutar-final` y se niega a sobrescribir el resultado.
 
 ## Créditos
 

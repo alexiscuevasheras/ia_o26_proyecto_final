@@ -3,9 +3,9 @@
 ## Por qué urge
 
 El profesor califica a cada quien por su evidencia: sus commits, con su propia cuenta de GitHub,
-y sus filas de `BITACORA.md`. Hoy los 64 commits de la carpeta son de Alexis, y Nadia y Bernardo
-no tienen ninguno ni filas en la bitácora. Una auditoría simulada de «profe estricto» estimó ≈0–3
-para quien no tenga evidencia. Por eso todo lo de abajo es de Nadia y Bernardo, y Alexis revisa.
+y sus filas de `BITACORA.md`. Nadia ya tiene commits y filas integrados; Bernardo tiene trabajo
+en su rama local, pendiente de integrar mediante PR. Por eso todo lo de abajo requiere evidencia
+propia y revisión de Alexis.
 No se vale nada retroactivo: las fechas de git se ven. Lo que cuenta es el trabajo de aquí en
 adelante.
 
@@ -23,6 +23,17 @@ Forma de trabajar: una rama por tarea (`git switch -c nadia/dataset-propio`), co
 español que digan qué y por qué, PR al `main` del fork, y lo revisa alguien distinto de quien lo
 hizo. Cada sesión que no deje commit (grabar, probar en vivo, ensayar) es una fila de bitácora con
 evidencia: una foto sin caras, una captura, un json o un link.
+
+## Trabajo de datos que no aparece en Git
+
+El viernes 2026-11-27 Bernardo grabó la sesión propia p1 con YO, ADIOS, COMER y DORMIR y añadió
+el JSON a los datos compartidos en Drive. Es una aportación al conjunto usado en el piloto de P1
+y P4 junto con la sesión p2 de Nadia. El JSON y los archivos derivados de `datos/` no se suben al
+repo: esa carpeta está ignorada y el equipo comparte los datos por Drive. Por ello los commits de
+Bernardo documentan código y avances, pero no contienen el archivo de su grabación. Los resultados
+del piloto sí están versionados; Nadia registró la ejecución de P1 y P4 en `BITACORA.md`. Para
+dejar evidencia individual de la grabación sin publicar los datos, falta una fila de Bernardo en
+la bitácora con un enlace verificable al archivo privado o a su registro de entrega.
 
 ## Tareas
 
@@ -44,9 +55,15 @@ Cada fila es independiente. «Sube» es lo que estimó la auditoría que gana el
 |---|---|---|---|
 | B1 | Prueba final, personas 10 y 11 | Escribir `p9_prueba_final.py`: el ensamble de P8 (solo UAEMex) y el modelo de la página sobre las personas 10 y 11, y la red de letras sobre los participantes 18 y 20 de D1, con intervalo de confianza. **Se corre UNA sola vez y solo cuando el equipo decida que el modelo es el final**; ese número va a la cabecera del README | +0.7 |
 | B2 | Estadística de P8 honesta | Aplicar corrección de Holm a las pruebas de Wilcoxon de `p8_mejoras.json`, declarar P8 como exploratorio y corregir que «cada paso pasó p < 0.05»: apagar cuadros con 3 semillas dio p = 0.074 y leer al revés dio p = 0.74 | +0.3 |
-| B3 | «No sé» de verdad | Hoy el umbral exportado es 0 y nunca dice «no sé». Elegir un umbral de operación con la curva de `p5_no_se_pagina.json` (0.2 responde al ~37 % y acierta el ~38 %), exportarlo y documentarlo; o quitar la promesa del README y del toml | +0.4 |
+| B3 | «No sé» de verdad | El umbral operativo es 0.30; en P5 calibrado responde al 42 % y acierta el 55 % de lo respondido. Falta validarlo en vivo y regenerar el modelo exportado con ese umbral | +0.4 |
 | B4 | Docker reproducible | Un `make modelos` que baje los 5 modelos de la demo pública y verifique sha256; así `docker compose up --build` funciona en un clon limpio sin el Drive | +0.4 |
 | B5 | Documentación al día | README: 280 glosas (no 285), mencionar P7 y P8, comparar contra el estado del arte y contra 3 GRU base (0.175), no contra una sola. Borrar `animacion_sintetica.py`, que nadie usa | +0.5 |
+
+Avance local de Bernardo (sin commit): B1 tiene script y guardia de ejecución, pero no se ha
+corrido la prueba reservada; B2 tiene el análisis Holm (23 comparaciones, ninguna significativa
+tras el ajuste); B3 tiene un umbral operativo exploratorio de 0.30; B4 descargó y verificó los
+cinco archivos públicos en esta computadora; B5 tiene correcciones parciales del README. Faltan
+las mediciones finales, validar en vivo y completar el resto de B5.
 
 ### Los tres
 
