@@ -18,4 +18,7 @@ publicar-demo:
 modelos:
 	PYTHONPATH=src $(PY) -m lsm.descargar_modelos
 
-.PHONY: entorno pruebas demo publicar-demo modelos
+resumen:
+	PYTHONPATH=src $(PY) -m lsm.palabras.resumir_resultados
+
+.PHONY: entorno pruebas demo publicar-demo modelos resumen
