@@ -75,7 +75,10 @@ def calibracion(ruta_p5):
     if ruta_p5 is None or not Path(ruta_p5).exists():
         return 1.0, None
     p5 = json.loads(Path(ruta_p5).read_text())
-    return p5["temperatura_final"], p5["umbral_elegido"]["umbral"]
+    # La regla experimental de P5 eligió 0 por cobertura × exactitud; para la
+    # página se documenta por separado el punto operativo de la misma curva.
+    operativo = p5.get("umbral_operacion", p5["umbral_elegido"])
+    return p5["temperatura_final"], operativo["umbral"]
 
 
 def entrenar_final(rutas, recortes):

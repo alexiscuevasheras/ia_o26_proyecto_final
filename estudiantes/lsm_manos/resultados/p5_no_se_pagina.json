@@ -313,5 +313,12 @@
   "entorno": {
     "python": "3.14.5",
     "numpy": "2.5.5"
+  },
+  "umbral_operacion": {
+    "umbral": 0.3,
+    "cobertura": 0.41856232939035487,
+    "exactitud": 0.5543478260869565,
+    "origen": "curva calibrada de P5; punto operativo exploratorio (no es la regla original de P5)",
+    "criterio": "primer umbral de la rejilla con exactitud >= 0.55 y cobertura >= 0.40"
   }
 }
