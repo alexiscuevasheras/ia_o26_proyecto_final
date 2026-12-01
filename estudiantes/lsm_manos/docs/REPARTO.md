@@ -1,4 +1,4 @@
-# Reparto del trabajo (actualizado el 2026-11-30; ajústenlo entre los tres)
+# Reparto del trabajo (actualizado el 2026-12-01; ajústenlo entre los tres)
 
 ## Cómo se evalúa
 
@@ -59,10 +59,10 @@ con YO, ADIOS, COMER y DORMIR; cada quien registró la suya en la bitácora.
 | # | tarea | cómo | sube |
 |---|---|---|---|
 | B1 | Prueba final, personas 10 y 11 | El script `p9_prueba_final.py` y su guardia están listos. **Se corre UNA sola vez, cuando el equipo congele el modelo** (después de B6 y N7); el número, con intervalo de confianza, va a la cabecera del README | +0.7 |
-| B2 | Estadística de P8 honesta | ✅ Hecho (`resultados/p8_holm.json`). Falta que el README cite el ajuste de Holm donde menciona P8 | +0.3 |
-| B3 | «No sé» de verdad | La página usa 0.30 como respaldo, pero `palabras.json` sigue exportando `umbral: 0`. Exportar el umbral dentro del modelo y validarlo con los datos de N4 | +0.4 |
+| B2 | Estadística de P8 honesta | ✅ Hecho (`resultados/p8_holm.json`). El README ya cita el ajuste de Holm donde menciona P8 | +0.3 |
+| B3 | «No sé» de verdad | Código y copia local recalibrados a 0.30. Falta publicar el modelo actualizado con Alexis y validar el umbral con datos reales de N4 | +0.4 |
 | B4 | Docker reproducible | ✅ Hecho: `make modelos` y `make docker` funcionan desde un clon limpio | +0.4 |
-| B5 | Documentación al día | README: cabecera con P9 (0.309), el resultado negativo de P10, la simulación en vivo y el modelo compacto de 6.4 MB; comparar contra el estado del arte. Revisar que LEEME y FORMATOS coincidan con el código | +0.5 |
+| B5 | Documentación al día | Documentación sincronizada en la rama de cierre B5: P9, P10, simulación histórica, modelo compacto, referencias externas y límites del diagnóstico. Pendiente revisión del PR | +0.5 |
 | B6 | Mejorar el segmentador | Con `simulacion_vivo` sobre las personas 01–06 (nunca 07–11), ajustar `web/segmentador.js` (reposo, cuadros para terminar, margen) para que corte más señas y con menos corrimiento. Fijar la regla de aceptación antes de medir y reportar el json | +0.5 |
 | B7 | Más cuadros por segundo | Hoy la página corre a 9–17 cuadros/s y los cuadros con búsqueda en recortes son los caros. Probar buscar en recortes solo durante la seña y medir en la simulación (modo «camara») cuadros/s y exactitud | +0.2 |
 
@@ -78,3 +78,13 @@ con YO, ADIOS, COMER y DORMIR; cada quien registró la suya en la bitácora.
 Alexis revisa los PRs y publica la demo (`make publicar-demo`) cuando se mergea algo.
 
 Cada viernes revisamos la bitácora y los PRs abiertos y reajustamos el reparto si hace falta.
+
+## Seguimiento técnico del 1 de diciembre
+
+B6 sigue parcial: la comparación con puntos 01–04/05–06 es exploratoria; 05–06 ya
+se usaron en el análisis anterior. La regla original se fija explícitamente para
+que cambiar el valor por defecto no altere la referencia al repetir el diagnóstico.
+B7 tiene optimización e instrumentación, pero no una medición nueva de FPS ni de
+exactitud. En esta computadora faltan fotos crudas UAEMex y el NPZ con recortes.
+B3 necesita sesiones humanas N4. B1 espera a la decisión del equipo de congelar
+el modelo; tener el script listo no autoriza usar las personas reservadas.
