@@ -45,8 +45,8 @@ function medir(regla, clipsEvaluados = clips) {
 const seleccion = clips.filter(({ persona }) => ["01", "02", "03", "04"].includes(persona));
 const validacion = clips.filter(({ persona }) => ["05", "06"].includes(persona));
 const reglas = [
-  { nombre: "actual", regla: {} },
-  { nombre: "dos_fuertes", regla: { cuadrosFuertes: 2 } },
+  { nombre: "actual", regla: { subirEnUnCuadro: 0.3 } },
+  { nombre: "dos_fuertes", regla: { subirEnUnCuadro: 0.3, cuadrosFuertes: 2 } },
   { nombre: "subida_menos_alta", regla: { subirEnUnCuadro: 0.5 } },
   { nombre: "dos_fuertes_y_menos_alta", regla: { subirEnUnCuadro: 0.5, cuadrosFuertes: 2 } },
 ];
@@ -58,7 +58,7 @@ const elegida = [...candidatas].sort((a, b) =>
 const anterior = medir({ subirEnUnCuadro: -Infinity });
 const nuevo = medir(elegida.regla);
 console.log(JSON.stringify({
-  protocolo: "Puntos UAEMex; 01–04 para elegir, 05–06 para validación retenida; 15 copias de reposo; marco de hombros fijo. No incluye MediaPipe en Chrome ni la red.",
+  protocolo: "Puntos UAEMex; 01–04 para elegir, 05–06 para comprobación exploratoria (05–06 ya se usaron antes); 15 copias de reposo; marco de hombros fijo. No incluye MediaPipe en Chrome ni la red.",
   criterio: "maximizar cobertura - 0.15 × eventos extra / señas en 01–04; las mismas reglas se comparan sin reajuste en 05–06.",
   regla_seleccionada: elegida.nombre, candidatas, regla: elegida.regla, anterior, nuevo,
 }));
