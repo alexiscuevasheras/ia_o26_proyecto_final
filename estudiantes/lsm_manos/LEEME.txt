@@ -517,3 +517,14 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
 
 Instrucción para agentes: antes de afirmar algo sobre el proyecto, verifícalo en el código o en
 resultados/*.json; este archivo describe el estado del 2026-11-25 y puede haber quedado viejo.
+
+Avance 2026-12-01 — Bernardo: diagnóstico de cortes sin fotos
+  PYTHONPATH=src .venv/bin/python -m lsm.palabras.diagnostico_cortes
+  escribe resultados/diagnostico_cortes.json usando solo UAEMex 01–06.
+  A diferencia del ensayo por clip, conserva estado entre señas de una persona:
+  permite contar fusiones, múltiples cortes y errores de inicio/fin (parejas 1:1).
+  Comparación explícita 0.3/0.5: omisiones 155/136; señas fragmentadas 63/73;
+  eventos fusionados 38/38, sobre 1,467 clips. No se cambió el segmentador.
+  Es diagnóstico exploratorio con puntos existentes y pausas artificiales,
+  no exactitud con cámara ni prueba independiente. B6 aún requiere comprobar
+  reconocimiento y uso real. Las personas reservadas no se evalúan.

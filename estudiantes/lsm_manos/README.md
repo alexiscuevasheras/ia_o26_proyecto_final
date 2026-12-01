@@ -236,3 +236,27 @@ para nuestras mejoras es P8 frente a P9 sobre las mismas personas 07–09.
 ## Créditos
 
 Ver `docs/DATOS.md` para las citas de los datasets (D1, UAEMex, MX-ITESO-100) y de MediaPipe.
+
+### Diagnóstico continuo del segmentador (B6)
+
+Sin fotos originales se puede reproducir el corte sobre los puntos ya extraídos:
+
+```sh
+PYTHONPATH=src .venv/bin/python -m lsm.palabras.diagnostico_cortes
+```
+
+Genera `resultados/diagnostico_cortes.json` con métricas por persona, usando solo
+01–06. Conserva el estado entre clips de una misma persona y compara explícitamente
+el umbral fuerte anterior (0.3) con el actual (0.5).
+
+Sobre 1,467 clips, el anterior/actual da 155/136 omisiones, 63/73 señas con varios
+cortes, 38/38 eventos que fusionan señas y 1,177/1,187 parejas uno a uno. Por tanto,
+el umbral actual recupera más clips pero también fragmenta más: este diagnóstico
+no basta para afirmar una mejora global ni cambia la regla de la demo.
+
+Los errores de inicio y fin se calculan únicamente para parejas uno a uno, en
+cuadros, respecto a los límites del clip original, no a anotaciones humanas del
+movimiento. El flujo concatena los clips en el orden del NPZ y repite 15 veces sus
+extremos: esa pausa artificial no garantiza manos abajo. Usa un marco corporal
+fijo por persona. Es exploratorio porque 01–06 ya se usaron para ajustar; no mide
+exactitud de reconocimiento, FPS ni desempeño real con cámara.

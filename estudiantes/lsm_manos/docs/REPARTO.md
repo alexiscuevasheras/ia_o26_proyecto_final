@@ -78,3 +78,11 @@ con YO, ADIOS, COMER y DORMIR; cada quien registró la suya en la bitácora.
 Alexis revisa los PRs y publica la demo (`make publicar-demo`) cuando se mergea algo.
 
 Cada viernes revisamos la bitácora y los PRs abiertos y reajustamos el reparto si hace falta.
+
+Avance B6 de Bernardo (2026-12-01): diagnóstico continuo reproducible en
+`lsm.palabras.diagnostico_cortes`, con resultados en `resultados/diagnostico_cortes.json`.
+Cuenta omisiones, fragmentaciones y fusiones entre clips, y errores de bordes para
+parejas uno a uno. No requiere fotos: usa los puntos NPZ de 01–06. La comparación
+0.3/0.5 reduce omisiones pero aumenta fragmentaciones; no se adopta otra regla.
+Sigue pendiente comprobar el efecto sobre reconocimiento y cámara; este ensayo
+con pausas artificiales y personas reutilizadas no cierra B6 por sí solo.
