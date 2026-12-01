@@ -1,0 +1,307 @@
+{
+  "protocolo": "Flujo continuo por persona, sin reiniciar entre señas; 15 copias del primer y último cuadro como pausa artificial (no garantiza manos abajo). Puntos extraídos y marco fijo, sin reconocimiento ni medición de FPS. Todas las personas ya fueron utilizadas: diagnóstico exploratorio.",
+  "bordes": "Bordes de referencia: límites del clip original, no anotaciones del movimiento. Solo parejas 1:1. Sesgo positivo significa corte tardío; error absoluto en cuadros. Un evento fusionado puede cubrir varias señas y no cuenta como corte correcto.",
+  "orden": "El orden de clips en el NPZ; los resultados dependen del orden y del reposo artificial.",
+  "por_persona": {
+    "01": {
+      "anterior": {
+        "senas": 244,
+        "eventos": 238,
+        "senas_con_solape": 237,
+        "parejas_uno_a_uno": 223,
+        "senas_omitidas": 7,
+        "senas_con_varios_cortes": 6,
+        "eventos_que_fusionan_senas": 3,
+        "eventos_sin_sena": 0,
+        "error_inicio": {
+          "n": 223,
+          "sesgo": -1.1704035874439462,
+          "error_absoluto_medio": 2.201793721973094,
+          "mediana_absoluta": 1
+        },
+        "error_fin": {
+          "n": 223,
+          "sesgo": 0.757847533632287,
+          "error_absoluto_medio": 1.9147982062780269,
+          "mediana_absoluta": 1
+        },
+        "cortes_por_limite": 1,
+        "sena_abierta_al_final": false
+      },
+      "actual": {
+        "senas": 244,
+        "eventos": 239,
+        "senas_con_solape": 237,
+        "parejas_uno_a_uno": 222,
+        "senas_omitidas": 7,
+        "senas_con_varios_cortes": 7,
+        "eventos_que_fusionan_senas": 3,
+        "eventos_sin_sena": 0,
+        "error_inicio": {
+          "n": 222,
+          "sesgo": -1.364864864864865,
+          "error_absoluto_medio": 2.220720720720721,
+          "mediana_absoluta": 1
+        },
+        "error_fin": {
+          "n": 222,
+          "sesgo": 0.7567567567567568,
+          "error_absoluto_medio": 1.9189189189189189,
+          "mediana_absoluta": 1
+        },
+        "cortes_por_limite": 1,
+        "sena_abierta_al_final": false
+      }
+    },
+    "02": {
+      "anterior": {
+        "senas": 248,
+        "eventos": 235,
+        "senas_con_solape": 236,
+        "parejas_uno_a_uno": 213,
+        "senas_omitidas": 12,
+        "senas_con_varios_cortes": 8,
+        "eventos_que_fusionan_senas": 8,
+        "eventos_sin_sena": 0,
+        "error_inicio": {
+          "n": 213,
+          "sesgo": -2.0469483568075115,
+          "error_absoluto_medio": 3.211267605633803,
+          "mediana_absoluta": 1
+        },
+        "error_fin": {
+          "n": 213,
+          "sesgo": 2.8497652582159625,
+          "error_absoluto_medio": 3.8826291079812205,
+          "mediana_absoluta": 2
+        },
+        "cortes_por_limite": 0,
+        "sena_abierta_al_final": false
+      },
+      "actual": {
+        "senas": 248,
+        "eventos": 238,
+        "senas_con_solape": 236,
+        "parejas_uno_a_uno": 210,
+        "senas_omitidas": 12,
+        "senas_con_varios_cortes": 11,
+        "eventos_que_fusionan_senas": 8,
+        "eventos_sin_sena": 0,
+        "error_inicio": {
+          "n": 210,
+          "sesgo": -2.1857142857142855,
+          "error_absoluto_medio": 3.2333333333333334,
+          "mediana_absoluta": 1
+        },
+        "error_fin": {
+          "n": 210,
+          "sesgo": 2.9380952380952383,
+          "error_absoluto_medio": 3.8714285714285714,
+          "mediana_absoluta": 2
+        },
+        "cortes_por_limite": 0,
+        "sena_abierta_al_final": false
+      }
+    },
+    "03": {
+      "anterior": {
+        "senas": 244,
+        "eventos": 212,
+        "senas_con_solape": 216,
+        "parejas_uno_a_uno": 161,
+        "senas_omitidas": 28,
+        "senas_con_varios_cortes": 21,
+        "eventos_que_fusionan_senas": 19,
+        "eventos_sin_sena": 0,
+        "error_inicio": {
+          "n": 161,
+          "sesgo": -2.2049689440993787,
+          "error_absoluto_medio": 4.24223602484472,
+          "mediana_absoluta": 2
+        },
+        "error_fin": {
+          "n": 161,
+          "sesgo": 2.770186335403727,
+          "error_absoluto_medio": 3.888198757763975,
+          "mediana_absoluta": 2
+        },
+        "cortes_por_limite": 0,
+        "sena_abierta_al_final": false
+      },
+      "actual": {
+        "senas": 244,
+        "eventos": 215,
+        "senas_con_solape": 219,
+        "parejas_uno_a_uno": 164,
+        "senas_omitidas": 25,
+        "senas_con_varios_cortes": 21,
+        "eventos_que_fusionan_senas": 19,
+        "eventos_sin_sena": 0,
+        "error_inicio": {
+          "n": 164,
+          "sesgo": -2.3353658536585367,
+          "error_absoluto_medio": 4.213414634146342,
+          "mediana_absoluta": 2
+        },
+        "error_fin": {
+          "n": 164,
+          "sesgo": 2.6707317073170733,
+          "error_absoluto_medio": 3.8658536585365852,
+          "mediana_absoluta": 2
+        },
+        "cortes_por_limite": 0,
+        "sena_abierta_al_final": false
+      }
+    },
+    "04": {
+      "anterior": {
+        "senas": 245,
+        "eventos": 204,
+        "senas_con_solape": 202,
+        "parejas_uno_a_uno": 200,
+        "senas_omitidas": 43,
+        "senas_con_varios_cortes": 2,
+        "eventos_que_fusionan_senas": 0,
+        "eventos_sin_sena": 0,
+        "error_inicio": {
+          "n": 200,
+          "sesgo": -0.185,
+          "error_absoluto_medio": 1.735,
+          "mediana_absoluta": 1
+        },
+        "error_fin": {
+          "n": 200,
+          "sesgo": 0.57,
+          "error_absoluto_medio": 2.02,
+          "mediana_absoluta": 1
+        },
+        "cortes_por_limite": 0,
+        "sena_abierta_al_final": false
+      },
+      "actual": {
+        "senas": 245,
+        "eventos": 216,
+        "senas_con_solape": 212,
+        "parejas_uno_a_uno": 208,
+        "senas_omitidas": 33,
+        "senas_con_varios_cortes": 4,
+        "eventos_que_fusionan_senas": 0,
+        "eventos_sin_sena": 0,
+        "error_inicio": {
+          "n": 208,
+          "sesgo": -0.34134615384615385,
+          "error_absoluto_medio": 1.7548076923076923,
+          "mediana_absoluta": 1
+        },
+        "error_fin": {
+          "n": 208,
+          "sesgo": 0.5192307692307693,
+          "error_absoluto_medio": 1.9903846153846154,
+          "mediana_absoluta": 1
+        },
+        "cortes_por_limite": 0,
+        "sena_abierta_al_final": false
+      }
+    },
+    "05": {
+      "anterior": {
+        "senas": 243,
+        "eventos": 217,
+        "senas_con_solape": 205,
+        "parejas_uno_a_uno": 181,
+        "senas_omitidas": 38,
+        "senas_con_varios_cortes": 17,
+        "eventos_que_fusionan_senas": 4,
+        "eventos_sin_sena": 0,
+        "error_inicio": {
+          "n": 181,
+          "sesgo": -0.17679558011049723,
+          "error_absoluto_medio": 2.453038674033149,
+          "mediana_absoluta": 1
+        },
+        "error_fin": {
+          "n": 181,
+          "sesgo": 2.270718232044199,
+          "error_absoluto_medio": 3.287292817679558,
+          "mediana_absoluta": 2
+        },
+        "cortes_por_limite": 0,
+        "sena_abierta_al_final": false
+      },
+      "actual": {
+        "senas": 243,
+        "eventos": 226,
+        "senas_con_solape": 211,
+        "parejas_uno_a_uno": 184,
+        "senas_omitidas": 32,
+        "senas_con_varios_cortes": 20,
+        "eventos_que_fusionan_senas": 4,
+        "eventos_sin_sena": 0,
+        "error_inicio": {
+          "n": 184,
+          "sesgo": -0.21195652173913043,
+          "error_absoluto_medio": 2.5380434782608696,
+          "mediana_absoluta": 2
+        },
+        "error_fin": {
+          "n": 184,
+          "sesgo": 2.2934782608695654,
+          "error_absoluto_medio": 3.217391304347826,
+          "mediana_absoluta": 2
+        },
+        "cortes_por_limite": 0,
+        "sena_abierta_al_final": false
+      }
+    },
+    "06": {
+      "anterior": {
+        "senas": 243,
+        "eventos": 221,
+        "senas_con_solape": 216,
+        "parejas_uno_a_uno": 199,
+        "senas_omitidas": 27,
+        "senas_con_varios_cortes": 9,
+        "eventos_que_fusionan_senas": 4,
+        "eventos_sin_sena": 0,
+        "error_inicio": {
+          "n": 199,
+          "sesgo": -1.2010050251256281,
+          "error_absoluto_medio": 2.1758793969849246,
+          "mediana_absoluta": 1
+        },
+        "error_fin": {
+          "n": 199,
+          "sesgo": 2.14070351758794,
+          "error_absoluto_medio": 2.9045226130653266,
+          "mediana_absoluta": 1
+        },
+        "cortes_por_limite": 0,
+        "sena_abierta_al_final": false
+      },
+      "actual": {
+        "senas": 243,
+        "eventos": 222,
+        "senas_con_solape": 216,
+        "parejas_uno_a_uno": 199,
+        "senas_omitidas": 27,
+        "senas_con_varios_cortes": 10,
+        "eventos_que_fusionan_senas": 4,
+        "eventos_sin_sena": 0,
+        "error_inicio": {
+          "n": 199,
+          "sesgo": -1.3517587939698492,
+          "error_absoluto_medio": 2.2462311557788945,
+          "mediana_absoluta": 1
+        },
+        "error_fin": {
+          "n": 199,
+          "sesgo": 2.14070351758794,
+          "error_absoluto_medio": 2.9045226130653266,
+          "mediana_absoluta": 1
+        },
+        "cortes_por_limite": 0,
+        "sena_abierta_al_final": false
+      }
+    }
+  }
+}
