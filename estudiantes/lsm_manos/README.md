@@ -23,7 +23,7 @@ personas que el modelo no vio.**
    operativo es 0.30, elegido de la curva de validación por persona de P5 y guardado también en
    `modelos/palabras.json` al recalibrar con `resultados/p5_no_se_pagina.json`.
 
-> Estado: en desarrollo. Los números de este README salen de `resultados/*.json`. P1–P3 y
+> Estado: en desarrollo. P9 alcanza 30.9 % en la confirmación UAEMex 07–09; la prueba final sigue pendiente. Los números de este README salen de `resultados/*.json`. P1–P3 y
 > P5–P9 están corridos; P4 tiene solo una prueba piloto con cuatro glosas propias. La prueba
 > final con las personas reservadas y las evaluaciones humanas siguen pendientes.
 
@@ -134,6 +134,11 @@ pero conserva `estado = "propuesta"` y `demo = ""`. Antes del PR de entrega hay 
 esos campos, comprobar la URL pública y ejecutar `python3 ../../herramientas/revisar.py .`
 desde `estudiantes/lsm_manos/`. El enlace de esta sección no sustituye el campo `demo`.
 
+El modelo compacto ocupa 6.4 MB frente a 24.6 MB en listas; la fidelidad está medida en
+`resultados/compresion_modelo.json`. La simulación histórica con fotos dio 19.3 % de acierto
+en la tubería completa frente a 30.9 % fuera de la página (`resultados/simulacion_vivo.json`).
+Son resultados anteriores a los últimos cambios del segmentador y los recortes.
+
 ## Cómo funciona
 
 | Pieza | Dónde | Qué hace |
@@ -167,7 +172,7 @@ elegir nada.
 
   El README distingue la selección de modelos (P1–P10) de la tubería en vivo. P10 no encontró
   una receta que superara la regla de selección; la simulación actualizada del segmentador en
-  personas 01–04 elige entre reglas de inicio y 05–06 valida sin reajuste; el detalle está en
+  personas 01–04 elige entre reglas de inicio y 05–06 comprueba sin reajuste (ambas ya se usaron antes; es exploratorio); el detalle está en
   `resultados/segmentador_seleccion_validacion.json`. Evalúa cobertura de cortes, no exactitud
   de reconocimiento. La comparación de velocidad de Chrome necesita las fotos crudas, que no
   están incluidas en Git; el simulador registra decisiones y búsquedas cuando se ejecuta.

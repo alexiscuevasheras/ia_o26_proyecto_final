@@ -386,7 +386,7 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
        buscaba en toda foto con menos de dos manos; en vivo solo cuando a un brazo le falta la
        mano y el detector de cuerpo ve esa muñeca dentro de la imagen (en reposo las manos
        quedan fuera de cuadro y buscar costaría 6 detecciones más por cuadro sin nada que
-       hallar). Ni los cuadros por segundo ni el acierto en vivo se han medido.
+       hallar). La simulación histórica ya midió rendimiento y acierto (resultados/simulacion_vivo.json); falta repetirla tras los cambios recientes.
 
   Lectura (la importante para la tesis): la red y las features SÍ funcionan (98 % en ITESO). En
   UAEMex falla igual con personas conocidas que con nuevas, así que su límite son sus datos, no
@@ -517,3 +517,14 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
 
 Instrucción para agentes: antes de afirmar algo sobre el proyecto, verifícalo en el código o en
 resultados/*.json; este archivo describe el estado del 2026-11-25 y puede haber quedado viejo.
+
+ACTUALIZACIÓN 2026-12-01 — B5 y pendientes de medición
+El README incluye P9 (30.9 %), el resultado negativo P10, la simulación histórica
+(19.3 %) y el formato compacto (6.4 MB). FORMATOS describe la recalibración y los
+contadores de recortes. El modelo local tiene umbral 0.30; falta publicar esa copia
+y validar el umbral con sesiones reales N4.
+B6: diagnóstico de puntos 01–04/05–06, exploratorio porque 05–06 ya se había usado.
+Faltan la simulación completa y una comparación de exactitud después de los cambios.
+B7: instrumentación lista; faltan fotos crudas UAEMex, extracción con recortes y
+modelos por pliegue para medir Chrome en esta computadora. No confundir cobertura
+de cortes con exactitud ni con cuadros por segundo. B1 espera al modelo congelado.
