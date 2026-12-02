@@ -50,14 +50,74 @@ export function simular(clips, regla) {
   return { ...medirIntervalos(reales, eventos), cortes_por_limite: forzados,
     sena_abierta_al_final: segmentador.enSena };
 }
+
+const REGLA_ANTERIOR = { subir: 1.1, subirEnUnCuadro: 0.5, cuadrosFuertes: 1,
+  cuadrosParaTerminar: 4 };
+
+// Cuadrícula pequeña alrededor de la regla anterior. Se elige solamente con 01–04.
+const CANDIDATAS = [1.1, 1.2].flatMap(subir => [0.5, 0.6].flatMap(subirEnUnCuadro =>
+  [4, 5].map(cuadrosParaTerminar => ({ subir, subirEnUnCuadro, cuadrosFuertes: 1,
+    cuadrosParaTerminar }))));
+
+const costoEstructural = m => m.senas_omitidas + m.senas_con_varios_cortes
+  + 2 * m.eventos_que_fusionan_senas;
+
+function simularPersonas(clips, regla) {
+  const porPersona = Object.fromEntries([...new Set(clips.map(c => c.persona))].sort()
+    .map(persona => [persona, simular(clips.filter(c => c.persona === persona), regla)]));
+  const suma = campo => Object.values(porPersona).reduce((total, m) => total + m[campo], 0);
+  const maxMediana = borde => Math.max(...Object.values(porPersona)
+    .map(m => m[borde].mediana_absoluta ?? 0));
+  return { senas: suma('senas'), eventos: suma('eventos'),
+    parejas_uno_a_uno: suma('parejas_uno_a_uno'), senas_omitidas: suma('senas_omitidas'),
+    senas_con_varios_cortes: suma('senas_con_varios_cortes'),
+    eventos_que_fusionan_senas: suma('eventos_que_fusionan_senas'),
+    eventos_sin_sena: suma('eventos_sin_sena'), cortes_por_limite: suma('cortes_por_limite'),
+    mediana_inicio_maxima_por_persona: maxMediana('error_inicio'),
+    mediana_fin_maxima_por_persona: maxMediana('error_fin'), por_persona: porPersona };
+}
+
+export function seleccionarRegla(clips) {
+  const seleccion = clips.filter(c => ['01', '02', '03', '04'].includes(c.persona));
+  const comprobacion = clips.filter(c => ['05', '06'].includes(c.persona));
+  const candidatas = CANDIDATAS.map(regla => {
+    const metricas = simularPersonas(seleccion, regla);
+    return { regla, costo_estructural: costoEstructural(metricas), metricas };
+  }).sort((a, b) => a.costo_estructural - b.costo_estructural
+    || (a.metricas.mediana_inicio_maxima_por_persona + a.metricas.mediana_fin_maxima_por_persona)
+      - (b.metricas.mediana_inicio_maxima_por_persona + b.metricas.mediana_fin_maxima_por_persona));
+  const elegida = candidatas[0];
+  const anterior = {
+    seleccion: simularPersonas(seleccion, REGLA_ANTERIOR),
+    comprobacion: simularPersonas(comprobacion, REGLA_ANTERIOR),
+  };
+  const nueva = {
+    seleccion: elegida.metricas,
+    comprobacion: simularPersonas(comprobacion, elegida.regla),
+  };
+  const aceptada = costoEstructural(nueva.seleccion) < costoEstructural(anterior.seleccion)
+    && costoEstructural(nueva.comprobacion) < costoEstructural(anterior.comprobacion)
+    && nueva.seleccion.eventos_que_fusionan_senas <= anterior.seleccion.eventos_que_fusionan_senas
+    && nueva.comprobacion.eventos_que_fusionan_senas <= anterior.comprobacion.eventos_que_fusionan_senas
+    && nueva.seleccion.mediana_inicio_maxima_por_persona <= anterior.seleccion.mediana_inicio_maxima_por_persona
+    && nueva.seleccion.mediana_fin_maxima_por_persona <= anterior.seleccion.mediana_fin_maxima_por_persona
+    && nueva.comprobacion.mediana_inicio_maxima_por_persona <= anterior.comprobacion.mediana_inicio_maxima_por_persona
+    && nueva.comprobacion.mediana_fin_maxima_por_persona <= anterior.comprobacion.mediana_fin_maxima_por_persona;
+  return { criterio: 'Minimizar omisiones + fragmentaciones + 2 × fusiones en 01–04. Aceptar solo si el costo también baja en 05–06, no aumentan las fusiones y no empeora la mediana absoluta de los bordes.',
+    regla_anterior: REGLA_ANTERIOR, regla_elegida: elegida.regla, aceptada,
+    candidatas, anterior, nueva };
+}
+
 export function diagnosticar(clips) {
   if (!clips.length || clips.some(c => !['01','02','03','04','05','06'].includes(c.persona) || !c.alturas.length)) {
     throw new Error('se requieren clips no vacíos de personas 01–06');
   }
-  const reglas = { anterior: { subirEnUnCuadro: 0.3, cuadrosFuertes: 1 }, actual: { subirEnUnCuadro: 0.5, cuadrosFuertes: 1 } };
+  const seleccion = seleccionarRegla(clips);
+  const reglas = { anterior: REGLA_ANTERIOR, nueva: seleccion.regla_elegida };
   return { protocolo: 'Flujo continuo por persona, sin reiniciar entre señas; 15 copias del primer y último cuadro como pausa artificial (no garantiza manos abajo). Puntos extraídos y marco fijo, sin reconocimiento ni medición de FPS. Todas las personas ya fueron utilizadas: diagnóstico exploratorio.',
     bordes: 'Bordes de referencia: límites del clip original, no anotaciones del movimiento. Solo parejas 1:1. Sesgo positivo significa corte tardío; error absoluto en cuadros. Un evento fusionado puede cubrir varias señas y no cuenta como corte correcto.',
     orden: 'El orden de clips en el NPZ; los resultados dependen del orden y del reposo artificial.',
+    seleccion,
     por_persona: Object.fromEntries([...new Set(clips.map(c => c.persona))].sort().map(p => [p,
       Object.fromEntries(Object.entries(reglas).map(([nombre, regla]) => [nombre, simular(clips.filter(c => c.persona === p), regla)]))])) };
 }

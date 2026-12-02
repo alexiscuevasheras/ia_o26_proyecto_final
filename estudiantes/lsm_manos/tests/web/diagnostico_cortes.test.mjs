@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { medirIntervalos, simular, diagnosticar } from '../../herramientas/diagnostico_cortes.mjs';
+import { medirIntervalos, simular, diagnosticar, seleccionarRegla } from '../../herramientas/diagnostico_cortes.mjs';
 
 test('bordes firmados y error absoluto de parejas únicas', () => {
   const m = medirIntervalos([{inicio:10,fin:20},{inicio:30,fin:40}],
@@ -34,4 +34,16 @@ test('rechaza datos vacíos y personas reservadas', () => {
   for (const persona of ['07','08','09','10','11']) {
     assert.throws(() => diagnosticar([{persona,alturas:[[0,null]]}]));
   }
+});
+
+test('selecciona solo con 01–04 y reserva 05–06 para comprobar', () => {
+  const clips = [];
+  for (const persona of ['01','02','03','04','05','06']) {
+    clips.push({persona, alturas: [[2,null],[0,null],[0,null],[2,null],[2,null],[2,null],[2,null],[2,null]]});
+  }
+  const r = seleccionarRegla(clips);
+  assert.deepEqual(r.regla_elegida, {subir:1.1, subirEnUnCuadro:0.5,
+    cuadrosFuertes:1, cuadrosParaTerminar:4});
+  assert.equal(r.anterior.seleccion.senas, 4);
+  assert.equal(r.anterior.comprobacion.senas, 2);
 });
