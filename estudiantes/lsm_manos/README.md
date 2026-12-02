@@ -26,7 +26,7 @@ personas que el modelo no vio.**
    `modelos/palabras.json` al recalibrar con `resultados/p5_no_se_pagina.json`.
 
 > Estado: en desarrollo. Los números de este README salen de `resultados/*.json`. P1–P3 y
-> P5–P9 están corridos; P4 tiene solo una prueba piloto con cuatro glosas propias. La prueba
+> P5–P10 están corridos; P4 tiene solo una prueba piloto con cuatro glosas propias. La prueba
 > final con las personas reservadas y las evaluaciones humanas siguen pendientes.
 
 ## Cómo correrlo
@@ -145,7 +145,7 @@ desde `estudiantes/lsm_manos/`. El enlace de esta sección no sustituye el campo
 | TCN desde cero | `src/redneuronal/convolucional.py` | convoluciones temporales dilatadas (1, 2, 4) con residuales; resumen [media; máximo]; gradiente comprobado con diferencias finitas |
 | Features de letras | `src/lsm/features.py` | mano centrada en la muñeca, escalada por la palma, espejo canónico |
 | Features de señas | `src/lsm/palabras/secuencias.py` | 16 momentos × 126 números: muñecas en el marco de los hombros + forma de cada mano; la red les agrega ángulos de los dedos y distancias entre puntas |
-| Modelo de palabras | `src/lsm/palabras/modelos.py` | ensamble (P9): 6 GRU (3 semillas, hacia adelante y al revés) + 3 TCN + regresión ridge sobre resúmenes en el tiempo, una sola capa softmax; entrenado con 3 extracciones de cada seña y probado promediándolas |
+| Modelo de palabras | `src/lsm/palabras/modelos.py` | ensamble (P9): 6 GRU (3 semillas, hacia adelante y al revés) + 3 TCN + regresión ridge sobre resúmenes en el tiempo, una sola capa softmax; entrenado con 3 extracciones de cada seña y probado promediándolas; exportación compacta float16 de 6.37 MB sin cambios top-1 al compararla con el original (`resultados/compresion_modelo.json`; mide fidelidad en datos vistos, no generalización) |
 | En el navegador | `web/secuencias.js`, `web/gru.js`, `web/red.js` | lo mismo que Python; pruebas de paridad a 1e-5 |
 | Cámara | `web/camara.js` | MediaPipe en cada cuadro; si falta una mano cuya muñeca se ve, la busca en 6 recortes (como `extraer.py --recortes`) |
 | En vivo | `web/segmentador.js`, `web/en_vivo.js` | corta de reposo a reposo, distingue deletreo de palabras, «no sé» |
@@ -168,11 +168,14 @@ elegir nada.
 - **Palabras** (`resultados/p*.json`; azar con 249 glosas: 0.004):
 
   El README distingue la selección de modelos (P1–P10) de la tubería en vivo. P10 no encontró
-  una receta que superara la regla de selección; la simulación actualizada del segmentador en
-  personas 01–04 elige entre reglas de inicio y 05–06 valida sin reajuste; el detalle está en
-  `resultados/segmentador_seleccion_validacion.json`. Evalúa cobertura de cortes, no exactitud
-  de reconocimiento. La comparación de velocidad de Chrome necesita las fotos crudas, que no
-  están incluidas en Git; el simulador registra decisiones y búsquedas cuando se ejecuta.
+  una receta que superara la regla de selección. En la simulación de la tubería completa con
+  fotos de UAEMex 07–09 y Chrome falso, el modo «cuadros» obtuvo top-1 0.193 a 8.25 cuadros/s;
+  al simular cámara en tiempo real (15 fotos/s), top-1 fue 0.120 a 13.86 cuadros/s y Chrome vio
+  el 62 % de las fotos. `resultados/simulacion_vivo.json` separa esos modos y las etapas: con
+  cortes exactos, el modelo JS llega a 0.309. Las personas 07–09 ya se usaron en P9; esto no es
+  una evaluación independiente ni una prueba con webcam física o usuarios. La simulación
+  actualizada del segmentador elige reglas con 01–04 y valida sin reajuste con 05–06; mide
+  cobertura de cortes, no exactitud de reconocimiento (`resultados/segmentador_seleccion_validacion.json`).
 
   | Experimento | Qué mide | Resultado (top-1) |
   |---|---|---|
