@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 import { TraductorEnVivo } from "../../web/en_vivo.js";
 import { asignarManos, buscarRecortes, decisionRecortes, decisionRecortesAnterior,
-  faltaManoVisible, manosEnRecortes, sinManosFantasma } from "../../web/manos.js";
+  enAlgunBrazo, faltaManoVisible, manosEnRecortes, sinManosFantasma } from "../../web/manos.js";
 
 const paridad = JSON.parse(readFileSync(new URL("../../web/fixtures/paridad_palabras.json", import.meta.url)));
 const mano = (x, y) => Array.from({ length: 21 }, (_, i) => [x + 0.001 * i, y - 0.004 * i, 0]);
@@ -136,4 +136,19 @@ test("una «mano» lejos de las dos muñecas del cuerpo (la cara) se descarta", 
   assert.equal(sinManosFantasma([real, cara], null).length, 2);
   const borroso = c.map((p, i) => (i === 11 ? [...p.slice(0, 3), 0.2] : p));
   assert.equal(sinManosFantasma([real, cara], borroso).length, 2);
+});
+
+test("una cara en el recorte de arriba no le quita el lugar a la mano real de otro recorte", () => {
+  const c = cuerpo([0.62, 0.75], [0.3, 0.75]); // las dos muñecas abajo
+  const ya = [mano(0.62, 0.75)];
+  // Recortes de 320 px en una imagen de 640×480: el de arriba (y0 = 0) «ve» la cara primero.
+  const detectar = (x0, y0) => (x0 === 0 && y0 === 0 ? [mano(0.78, 0.25)] : x0 === 0 ? [mano(0.47, 0.6)] : []);
+  const nuevas = manosEnRecortes(detectar, 640, 480, ya, (m) => enAlgunBrazo(m, c, 640 / 480));
+  assert.equal(nuevas.length, 1);
+  assert.ok(nuevas[0][0][1] > 0.6); // la del recorte de abajo, junto a la muñeca derecha
+});
+
+test("sin muñecas del cuerpo visibles no se descarta ninguna mano", () => {
+  const c = cuerpo([0.62, 0.75], [0.4, 0.75]).map((p, i) => (i === 15 || i === 16 ? [...p.slice(0, 3), 0.1] : p));
+  assert.equal(sinManosFantasma([mano(0.5, 0.15)], c).length, 1);
 });

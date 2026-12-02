@@ -2,7 +2,7 @@
 // para que las dos produzcan exactamente los mismos cuadros.
 
 import { FilesetResolver, HandLandmarker, PoseLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/vision_bundle.mjs";
-import { asignarManos, decisionRecortes, manosEnRecortes, sinManosFantasma } from "./manos.js";
+import { asignarManos, decisionRecortes, enAlgunBrazo, manosEnRecortes, sinManosFantasma } from "./manos.js";
 
 export { HandLandmarker };
 
@@ -41,10 +41,10 @@ const aArreglos = (lm) => lm.map(({ x, y, z }) => [x, y, z]);
  * Resultados de MediaPipe → cuadro { cuerpo, manos, cuerpo3d, manos3d }, con cada mano
  * en su brazo como en extraer.py (las «3d» son las coordenadas world, en metros).
  */
-export function cuadroDe(rManos, rCuerpo) {
+export function cuadroDe(rManos, rCuerpo, aspecto = 1) {
   const cuerpo = rCuerpo.landmarks[0]?.map(({ x, y, z, visibility }) => [x, y, z, visibility ?? 1]) ?? null;
   const cuerpo3d = rCuerpo.worldLandmarks?.[0] ? aArreglos(rCuerpo.worldLandmarks[0]) : null;
-  const manos = sinManosFantasma(rManos.landmarks.map(aArreglos), cuerpo);
+  const manos = sinManosFantasma(rManos.landmarks.map(aArreglos), cuerpo, aspecto);
   const asignadas = asignarManos(manos, cuerpo);
   const manos3d = asignadas.map((m) => {
     const i = m ? rManos.landmarks.findIndex((l) => l[0].x === m[0][0] && l[0].y === m[0][1]) : -1;
@@ -61,8 +61,9 @@ export function cuadroDe(rManos, rCuerpo) {
  */
 function manosConRecortes(detector, video, rManos, cuadro, lienzo, enSena, alDecidirRecortes,
   decidirRecortes) {
-  const completas = sinManosFantasma(rManos.landmarks.map(aArreglos), cuadro.cuerpo);
-  const decision = decidirRecortes(cuadro, enSena, video.videoWidth / video.videoHeight);
+  const aspecto = video.videoWidth / video.videoHeight;
+  const completas = sinManosFantasma(rManos.landmarks.map(aArreglos), cuadro.cuerpo, aspecto);
+  const decision = decidirRecortes(cuadro, enSena, aspecto);
   alDecidirRecortes?.(decision);
   if (!decision.buscar) return cuadro.manos;
   const [ancho, alto] = [video.videoWidth, video.videoHeight];
@@ -71,7 +72,7 @@ function manosConRecortes(detector, video, rManos, cuadro, lienzo, enSena, alDec
     lienzo.getContext("2d").drawImage(video, x0, y0, lado, lado, 0, 0, lado, lado);
     return detector.detect(lienzo).landmarks.map(aArreglos);
   };
-  const nuevas = sinManosFantasma(manosEnRecortes(detectar, ancho, alto, completas), cuadro.cuerpo);
+  const nuevas = manosEnRecortes(detectar, ancho, alto, completas, (m) => enAlgunBrazo(m, cuadro.cuerpo, aspecto));
   return asignarManos([...completas, ...nuevas], cuadro.cuerpo);
 }
 
@@ -96,7 +97,7 @@ export function cicloDeVideo(video, [detectorManos, detectorCuerpo, detectorReco
       try {
         const t = performance.now();
         const rManos = detectorManos.detectForVideo(video, t);
-        const cuadro = cuadroDe(rManos, detectorCuerpo.detectForVideo(video, t));
+        const cuadro = cuadroDe(rManos, detectorCuerpo.detectForVideo(video, t), video.videoWidth / video.videoHeight);
         if (detectorRecortes) {
           cuadro.manosRecortes = manosConRecortes(detectorRecortes, video, rManos, cuadro, lienzoRecorte,
             enSena(), alDecidirRecortes, decidirRecortes);
