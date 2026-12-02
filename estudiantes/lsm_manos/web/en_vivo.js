@@ -30,6 +30,7 @@ export class TraductorEnVivo {
     this.segmentador = new Segmentador();
     this.recientes = [];
     this.centro = null;
+    this.faltanHombros = false; // ¿la ventana reciente no tiene hombros creíbles? (AVISO_SIN_HOMBROS)
     this.votosDominancia = [0, 0];
     this.reiniciarLetra();
   }
@@ -69,6 +70,7 @@ export class TraductorEnVivo {
     // cuerpo casi no se detecta). El respaldo de Python también sale solo de hombros.
     const marco = marcoEnVivo(this.recientes, aspecto, this.centro);
     this.centro = marco.hombros ?? this.centro;
+    this.faltanHombros = !marco.hombros;
     const enSenaAntes = this.segmentador.enSena;
     const sena = this.segmentador.agregar(cuadro, marco);
     let evento = null;

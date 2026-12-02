@@ -106,3 +106,12 @@ test("el centro de respaldo solo se toma de hombros creíbles, no de una ventana
   traductor.agregar({ cuerpo: cuerpo([0.6, 0.6], [0.4, 0.8]), manos: [null, mano(0.4, 0.8)] }, 1);
   assert.deepEqual(traductor.centro, [0.5, 0.3]);
 });
+
+test("avisa cuando no hay hombros creíbles, como al sentarse con la mano junto a la cámara", () => {
+  const traductor = new TraductorEnVivo(paridad.modelo, null);
+  // Solo la mano levantada: sin hombros, la página la tomaría por la mano en reposo.
+  traductor.agregar({ cuerpo: null, manos: [null, mano(0.4, 0.5)] }, 1);
+  assert.equal(traductor.faltanHombros, true);
+  traductor.agregar({ cuerpo: cuerpo([0.6, 0.6], [0.4, 0.8]), manos: [null, mano(0.4, 0.8)] }, 1);
+  assert.equal(traductor.faltanHombros, false);
+});

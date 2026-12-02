@@ -40,7 +40,8 @@ async function pagina(repeticiones = 1) {
     cicloDeVideo: (_video, _detectores, fn) => { cuadro = fn; },
     dibujarEscena() {},
     HandLandmarker: { HAND_CONNECTIONS: [] },
-    marcoEnVivo: () => ({ centro: [0.5, 0.3], escala: 0.2 }),
+    marcoEnVivo: () => ({ centro: [0.5, 0.3], escala: 0.2, hombros: [0.5, 0.3] }),
+    AVISO_SIN_HOMBROS: "aléjate",
     Segmentador, leerGlosas, Blob,
     URL: { createObjectURL: (blob) => { archivo = blob; return "blob:sesion"; }, revokeObjectURL() {} },
   });
