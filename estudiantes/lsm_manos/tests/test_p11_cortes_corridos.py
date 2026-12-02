@@ -86,3 +86,32 @@ def test_la_confirmacion_se_hace_una_sola_vez(entorno_falso):
 def test_avisa_si_faltan_miembros(entorno_falso):
     with pytest.raises(SystemExit, match="faltan miembros"):
         p11.seleccionar()
+
+
+def escribir_robustez(nombre, persona, aciertos_por_corte, y):
+    datos = {}
+    for corte in ((0.0, 0.0),) + p11.CORTES_DE_PRUEBA:
+        a = aciertos_por_corte(p11.clave(corte))
+        L = np.full((len(y), K), -5.0)
+        for i, clase in enumerate(y):
+            L[i, clase if i < a else (clase + 1) % K] = 0.0
+        datos[f"normal|{p11.clave(corte)}"] = L
+    ruta = p11.archivo_robustez(nombre, persona)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    np.savez(ruta, **datos)
+
+
+def test_robustez_compara_la_media_de_los_ocho_cortes(entorno_falso, monkeypatch, tmp_path):
+    monkeypatch.setattr(p11, "CACHE_ROBUSTEZ", tmp_path / "robustez")
+    y = entorno_falso
+    for i, p in enumerate(p11.SELECCION):
+        for m in ("gru_a", "tcn_b"):
+            # Con el corte exacto los dos aciertan 3; con cortes corridos P9 baja a 1 y el
+            # aumento aguanta 2, salvo en las dos últimas personas.
+            escribir_robustez(m, p, lambda c: 3 if c == "exacto" else 1, y)
+            escribir_robustez(m + p11.SUFIJO, p, lambda c, i=i: 3 if c == "exacto" else (2 if i < 4 else 1), y)
+    p11.robustez()
+    r = json.loads(p11.SALIDA.read_text())["robustez"]
+    assert r["mas_robusto"]
+    assert r["cortes_corridos_media_de_cortes"]["contra_p9"]["personas_que_mejoran"] == 4
+    assert r["top1_por_corte"]["p9"]["exacto"] == r["top1_por_corte"]["cortes_corridos"]["exacto"] == 0.75

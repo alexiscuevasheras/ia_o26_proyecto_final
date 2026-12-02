@@ -48,3 +48,16 @@ def test_sin_corrimiento_el_aumento_es_el_de_antes():
     np.testing.assert_array_equal(a, b)
     c = aumentar(X, np.random.default_rng(7), apagar=0.15, corrimiento=0.17)
     assert not np.allclose(a, c)
+
+
+def test_al_calificar_la_presencia_queda_en_0_o_1():
+    """Al correr el corte, una mano que aparece a mitad de la seña queda con presencia entre
+    0 y 1 por la interpolación; recortar_sena la redondea y apaga lo ausente."""
+    from lsm.palabras.aumento import recortar_sena
+    x = np.zeros((T, D))
+    x[T // 2:, :POR_MANO - 1] = 1.0  # la mano dominante aparece a la mitad
+    x[T // 2:, POR_MANO - 1] = 1.0
+    y = recortar_sena(x, 0.1, 0.0)
+    presencia = y[:, POR_MANO - 1]
+    assert set(np.unique(presencia)) <= {0.0, 1.0}
+    assert (y[presencia == 0, :POR_MANO] == 0).all()
