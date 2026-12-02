@@ -434,6 +434,68 @@ def escribir_b7(salida):
     print(json.dumps(resultado["b7"], indent=2, ensure_ascii=False))
 
 
+def top1_en_vocabulario(probabilidades, y, indices):
+    """Top-1 al elegir solo entre `indices`, en las señas cuya glosa está en ellos. Una fila
+    None (seña sin cortar o tomada por deletreo) cuenta como error, como en metricas_tuberia."""
+    indices = np.asarray(indices)
+    dentro = [(p, y_i) for p, y_i in zip(probabilidades, y) if y_i in indices]
+    aciertos_ = [p is not None and indices[int(np.argmax(np.asarray(p)[indices]))] == y_i for p, y_i in dentro]
+    return float(np.mean(aciertos_)) if aciertos_ else None
+
+
+def primera_respuesta(vivo, indice):
+    """Las probabilidades del primer evento de cada seña, o None si no se cortó o fue deletreo."""
+    por_sena, _ = asignar_eventos(vivo, indice)
+    return [vivo["senas"][e[0]]["probabilidades"] if e and vivo["senas"][e[0]]["tipo"] != "deletreo" else None
+            for e in por_sena]
+
+
+def lista_de_grabar():
+    """Las 50 glosas que propone web/grabar.js: elegidas por utilidad, antes de ver resultados."""
+    codigo = Path("web/grabar.js").read_text()
+    return codigo.split("PREDETERMINADAS = `")[1].split("`")[0].split()
+
+
+def vocabulario_reducido(corridas, salida):
+    """Misma simulación, pero la página elige solo entre las glosas de grabar.js que el modelo
+    conoce (enmascarar las demás). No reentrena ni vuelve a correr el navegador."""
+    lista = lista_de_grabar()
+    por_persona = {}
+    for persona in PERSONAS:
+        base = carpeta(persona)
+        if not (base / "python.npz").exists():
+            continue
+        python = np.load(base / "python.npz")
+        y, glosas = python["y"], python["glosas"].tolist()
+        indices = [glosas.index(g) for g in lista if g in glosas]
+        indice = json.loads((base / "indice.json").read_text())
+        r = {"senas_en_el_vocabulario": int(np.isin(y, indices).sum()),
+             "python": {"todas": float(np.mean(python["P"].argmax(1) == y)),
+                        "vocabulario": top1_en_vocabulario(python["P"], y, indices)}}
+        for nombre in corridas:
+            ruta = base / f"vivo_{nombre}.json"
+            if ruta.exists():
+                respuestas = primera_respuesta(json.loads(ruta.read_text()), indice)
+                r[nombre] = {"todas": top1_en_vocabulario(respuestas, y, range(len(glosas))),
+                             "vocabulario": top1_en_vocabulario(respuestas, y, indices)}
+        por_persona[persona] = r
+    resultado = {
+        "que_es": "Top-1 de la simulación en vivo si la página eligiera solo entre las glosas de la lista "
+                  "de web/grabar.js, frente a elegir entre todas.",
+        "vocabulario": [g for g in lista if g in glosas],
+        "fuera_del_modelo": [g for g in lista if g not in glosas],
+        "protocolo": "Mismos pliegues y corridas de resultados/simulacion_vivo.json (uaemex-07 a 09, que ya se "
+                     "usaron para confirmar P9 y para la simulación: número exploratorio). La lista se fijó por "
+                     "utilidad antes de medir y no se eligió nada con estos datos. Cada persona aporta ~42 señas "
+                     "del vocabulario: el intervalo es ancho.",
+        "por_persona": por_persona,
+        "media": _medias(por_persona),
+        "entorno": entorno(),
+    }
+    Path(salida).write_text(json.dumps(resultado, indent=2, ensure_ascii=False))
+    print(json.dumps(resultado["media"], indent=1, ensure_ascii=False))
+
+
 def _medias(por_persona):
     """Promedio entre personas de cada número (las personas pesan igual, como en P9)."""
     def recorrer(valores):
@@ -462,6 +524,9 @@ def main():
     pb7.add_argument("persona")
     pb7.add_argument("--senas", type=int, default=60,
                      help="primeras glosas de la persona; 60 equilibran duración y variedad")
+    vr = sub.add_parser("vocabulario-reducido")
+    vr.add_argument("--corridas", nargs="+", default=["cuadros", "camara_x2"])
+    vr.add_argument("--salida", default="resultados/simulacion_vivo_vocabulario.json")
     b7 = sub.add_parser("comparar-b7")
     b7.add_argument("--salida", default="resultados/b7_recortes.json")
     args = ap.parse_args()
@@ -473,6 +538,8 @@ def main():
         armar_video(args.persona, args.repetir)
     elif args.orden == "preparar-b7":
         preparar_b7(args.persona, args.senas)
+    elif args.orden == "vocabulario-reducido":
+        vocabulario_reducido(args.corridas, args.salida)
     elif args.orden == "comparar-b7":
         escribir_b7(args.salida)
     else:
