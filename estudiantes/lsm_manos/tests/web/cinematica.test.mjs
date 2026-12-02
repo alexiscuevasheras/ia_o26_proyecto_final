@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  FALANGES, anatomizar, codoNatural, cruz, espejo, manoRelajada, norma, punto, repartirFlexion, restar, unitario,
+  FALANGES, MUNECA_MAXIMA, anatomizar, codoNatural, cruz, espejo, limitarMuneca, manoRelajada, norma, punto,
+  repartirFlexion, restar, unitario,
 } from "../../web/cinematica.js";
 
 const cerca = (a, b, tolerancia = 1e-6) => Math.abs(a - b) < tolerancia;
@@ -75,4 +76,27 @@ test("lo que una articulación no puede doblar pasa a las otras", () => {
   assert.deepEqual(repartirFlexion([35, 145, 10], rangos), [75, 105, 10]);
   assert.deepEqual(repartirFlexion([85, 150, 75], rangos), [90, 105, 80]); // un puño imposible se queda en el máximo
   assert.deepEqual(repartirFlexion([-40, 20, 0], rangos), [-20, 20, 0]); // la hiperextensión solo se recorta
+});
+
+test("la muñeca no se dobla más del límite y la forma de la mano no cambia", () => {
+  const mano = anatomizar(punoDerecho(), { derecha: true, palma: 0.1 });
+  const muneca = mano.puntos[0];
+  const eje = unitario(restar(mano.puntos[9], muneca));
+  const doblez = (m, codo) => Math.acos(punto(unitario(restar(muneca, codo)), unitario(restar(m.puntos[9], m.puntos[0]))));
+  // Muñeca doblada 90° (antebrazo perpendicular a la mano) y casi 180° (mano hacia el codo).
+  const lado = unitario(cruz(eje, [1, 0, 0]));
+  const codoDeLado = restar(muneca, lado.map((v) => 0.25 * v));
+  const codoAtras = [muneca[0] + 0.25 * eje[0], muneca[1] + 0.25 * eje[1] + 0.01, muneca[2] + 0.25 * eje[2]];
+  for (const c of [codoDeLado, codoAtras]) {
+    const limitada = limitarMuneca(mano, c, muneca);
+    assert.ok(doblez(limitada, c) <= MUNECA_MAXIMA + 1e-6);
+    assert.ok(cerca(norma(restar(limitada.puntos[0], muneca)), 0));
+    for (const [a, b] of [[0, 9], [5, 8], [1, 4], [9, 17]]) {
+      assert.ok(cerca(norma(restar(limitada.puntos[a], limitada.puntos[b])), norma(restar(mano.puntos[a], mano.puntos[b]))));
+    }
+    assert.ok(cerca(norma(limitada.palmares[2]), norma(mano.palmares[2])));
+  }
+  // Dentro del límite no se toca.
+  const codoAlineado = restar(muneca, eje.map((v) => 0.25 * v));
+  assert.equal(limitarMuneca(mano, codoAlineado, muneca), mano);
 });

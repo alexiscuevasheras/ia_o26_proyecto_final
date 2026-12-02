@@ -8,8 +8,8 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 import {
-  DEDOS, anatomizar, codoNatural, cruz, escalar, espejo, manoRelajada, marcoMano, medio, mezclar, norma,
-  perpendicular, punto, restar, sumar, unitario,
+  DEDOS, anatomizar, codoNatural, cruz, escalar, espejo, limitarMuneca, manoRelajada, marcoMano, medio, mezclar,
+  norma, perpendicular, punto, restar, sumar, unitario,
 } from "./cinematica.js";
 
 // Largo de la palma (muñeca → nudillo del medio) con que se dibuja toda mano. Las
@@ -27,6 +27,8 @@ const CAMBIO_LETRA = 0.12;
 const LETRA = 0.35;
 const LETRA_CON_TRAZO = 0.8;
 const A_REPOSO = 0.5;
+// m sobre el punto de mano más alto de los datos: la mano dibujada es más grande que la medida.
+const MARGEN_MANO_ALTA = 0.04;
 
 // Las letras con movimiento no están en D1: se hacen con una forma estática parecida más un trazo.
 // K y P comparten configuración en la LSM; Q y X son aproximaciones nuestras, sin validar con intérpretes.
@@ -173,6 +175,15 @@ function suavizar(cuadros) {
       manos: [0, 1].map((m) => c.manos[m] && promedio((v) => v.manos[m])),
     };
   });
+}
+
+/** La mayor altura que alcanza un punto de mano en todos los clips. */
+function manoMasAlta(clips) {
+  let alto = -Infinity;
+  for (const cuadros of clips.values()) {
+    for (const { manos } of cuadros) for (const m of manos) if (m) for (const p of m) alto = Math.max(alto, p[1]);
+  }
+  return alto;
 }
 
 function prepararClip(glosa, esqueleto, relajada) {
@@ -399,7 +410,7 @@ function actualizarCuerpo(partes, pose, esqueleto) {
   Object.entries(esqueleto.brazos).forEach(([lado, br], i) => {
     const piezas = partes.brazos[i];
     const [hombro, codoDatos, muneca] = [br.hombro, br.codo, br.muneca].map((j) => pose.cuerpo[j]);
-    const mano = pose.manos[br.mano] && anatomizar(pose.manos[br.mano], { derecha: lado === "der", palma: PALMA_AVATAR });
+    let mano = pose.manos[br.mano] && anatomizar(pose.manos[br.mano], { derecha: lado === "der", palma: PALMA_AVATAR });
     let codo = codoDatos;
     if (mano) {
       const elegido = codoNatural({
@@ -409,6 +420,7 @@ function actualizarCuerpo(partes, pose, esqueleto) {
       });
       codo = elegido.codo;
       partes.alfasCodo[i] = elegido.alfa;
+      mano = limitarMuneca(mano, codo, muneca);
     }
     actualizarMano(partes.manos[br.mano], mano, lado === "izq");
     const hacia = unitario(restar(hombro, hombros));
@@ -456,10 +468,11 @@ export function crearAvatar(canvas, datos, eventos) {
   const clips = new Map(Object.entries(datos.glosas).map(([g, glosa]) => [g, prepararClip(glosa, esqueleto, relajada)]));
   const fps = datos.fps;
 
-  // Encuadre: de las manos en reposo a la coronilla; el torso sigue bajo el borde.
+  // Encuadre: de las manos en reposo a la coronilla, o más arriba si alguna seña sube la mano
+  // sobre la cabeza (EL, ALTO, APRENDER); el torso sigue bajo el borde.
   const abajo = Math.min(...reposo.pose.manos.flatMap((m) => (m ? m.map((q) => q[1]) : [])),
     esqueleto.p(reposo.pose, 16)[1] - 0.2) - 0.03;
-  const cabezaY = esqueleto.p(reposo.pose, 0)[1] + 0.16;
+  const cabezaY = Math.max(esqueleto.p(reposo.pose, 0)[1] + 0.16, manoMasAlta(clips) + MARGEN_MANO_ALTA);
   const centro = [0, (cabezaY + abajo) / 2, 0];
 
   const escena = new THREE.Scene();
