@@ -63,11 +63,11 @@ Todavía no cuentan como entrenamiento ni completan las 50 glosas previstas.
 | # | tarea | cómo | sube |
 |---|---|---|---|
 | B1 | Prueba final, personas 10 y 11 | El script `p9_prueba_final.py` y su guardia están listos. **Se corre UNA sola vez, cuando el equipo congele el modelo** (después de B6 y N7); el número, con intervalo de confianza, va a la cabecera del README | +0.7 |
-| B2 | Estadística de P8 honesta | ✅ Hecho (`resultados/p8_holm.json`). Falta que el README cite el ajuste de Holm donde menciona P8 | +0.3 |
+| B2 | Estadística de P8 honesta | ✅ Hecho (`resultados/p8_holm.json` y ajuste de Holm citado en README) | +0.3 |
 | B3 | «No sé» de verdad | El modelo local guarda `umbral: 0.3`; el público todavía guarda `0.0` (verificado 2026-12-02; el resto del JSON coincide). El exportador ya usa por omisión P5 de la página y exige su archivo. Falta que Alexis publique el modelo recalibrado de 6.4 MB y que Bernardo reporte cobertura, top-1 y exactitud entre respuestas con los JSON reales de N4; no elegir otro umbral con las mismas sesiones | +0.4 |
 | B4 | Docker reproducible | ✅ Hecho: `make modelos` y `make docker` funcionan desde un clon limpio | +0.4 |
 | B5 | Documentación al día | README: cabecera con P9 (0.309), el resultado negativo de P10, la simulación en vivo y el modelo compacto de 6.4 MB; comparar contra el estado del arte. Revisar que LEEME y FORMATOS coincidan con el código | +0.5 |
-| B6 | Mejorar el segmentador | Con `simulacion_vivo` sobre las personas 01–06 (nunca 07–11), ajustar `web/segmentador.js` (reposo, cuadros para terminar, margen) para que corte más señas y con menos corrimiento. Fijar la regla de aceptación antes de medir y reportar el json | +0.5 |
+| B6 | Mejorar el segmentador | Diagnóstico y selección reproducibles ✅; la candidata fue rechazada por aumentar fusiones 8→9 en 05–06. Falta una candidata que pase la regla o validación real con cámara | +0.5 |
 | B7 | Más cuadros por segundo | ✅ Comparación anterior/actual con cámara falsa en 07–09, 40 señas por persona (`resultados/b7_recortes.json`). Búsquedas −8.3 %, FPS −1.4 %, top-1 +3.3 pp y cobertura −3.3 pp: no pasa el criterio fijado y no justifica cambiar la regla | +0.2 |
 
 ### Los tres
@@ -82,3 +82,14 @@ Todavía no cuentan como entrenamiento ni completan las 50 glosas previstas.
 Alexis revisa los PRs y publica la demo (`make publicar-demo`) cuando se mergea algo.
 
 Cada viernes revisamos la bitácora y los PRs abiertos y reajustamos el reparto si hace falta.
+
+Avance B6 de Bernardo (2026-12-01): diagnóstico continuo reproducible en
+`lsm.palabras.diagnostico_cortes`, con resultados en `resultados/diagnostico_cortes.json`.
+Cuenta omisiones, fragmentaciones y fusiones entre clips, y errores de bordes para
+parejas uno a uno. No requiere fotos: usa los puntos NPZ de 01–06. La comparación
+0.3/0.5 reduce omisiones pero aumenta fragmentaciones; no se adopta otra regla.
+El 2026-12-02 se añadió una selección de ocho reglas con 01–04 y una comprobación
+sin reajuste en 05–06. La candidata redujo omisiones y fragmentaciones, pero aumentó
+fusiones 8→9 en la comprobación, así que se rechazó y `web/segmentador.js` no cambió.
+Sigue pendiente comprobar reconocimiento y cámara; este ensayo con pausas
+artificiales y personas reutilizadas no cierra B6 por sí solo.

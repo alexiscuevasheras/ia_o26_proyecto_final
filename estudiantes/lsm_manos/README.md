@@ -258,3 +258,32 @@ menor a un punto en top-1 y cobertura. La comparación no lo cumple, así que no
 justifica cambiar la regla de producción. Es una medición exploratoria: 07–09 ya
 habían participado en P9 y Chrome corrió sin interfaz; no equivale al rendimiento
 en la cámara física de cada usuario.
+
+### Diagnóstico continuo del segmentador (B6)
+
+Sin fotos originales se puede reproducir el corte sobre los puntos ya extraídos:
+
+```sh
+PYTHONPATH=src .venv/bin/python -m lsm.palabras.diagnostico_cortes
+```
+
+Genera `resultados/diagnostico_cortes.json` con métricas por persona, usando solo
+01–06. Conserva el estado entre clips de una misma persona. Una cuadrícula de ocho
+reglas usa 01–04 para elegir y 05–06 para comprobar sin reajustar. El costo de
+selección es omisiones + fragmentaciones + 2 × fusiones; para aceptar, también debe
+bajar en la comprobación, sin aumentar fusiones ni la mediana del error de bordes.
+
+La candidata cambia los umbrales de inicio 1.1/0.5 a 1.2/0.6 y espera cinco cuadros
+para terminar en vez de cuatro. En 01–04 baja omisiones 77→66 y fragmentaciones
+43→30, con 30 fusiones en ambas reglas. En 05–06 mantiene 59 omisiones y baja las
+fragmentaciones 30→17, pero las fusiones suben 8→9. La candidata se rechaza y la
+regla de la demo permanece igual. Sobre las seis personas, el contraste es 136→125
+omisiones, 73→47 fragmentaciones y 38→39 fusiones.
+
+Los errores de inicio y fin se calculan únicamente para parejas uno a uno, en
+cuadros, respecto a los límites del clip original, no a anotaciones humanas del
+movimiento. El flujo concatena los clips en el orden del NPZ y repite 15 veces sus
+extremos: esa pausa artificial no garantiza manos abajo. Usa un marco corporal
+fijo por persona. Es exploratorio porque 01–06 ya se usaron antes; 05–06 no son una
+validación independiente pese a separar la búsqueda actual. No mide
+exactitud de reconocimiento, FPS ni desempeño real con cámara.

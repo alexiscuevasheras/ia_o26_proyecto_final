@@ -528,3 +528,24 @@ Avance 2026-12-02 — B7, cámara falsa de Chrome
   caídas máximas de 1 pp en top-1 y cobertura); no se cambió la regla de producción.
   Es exploratorio: 07–09 ya se usaron en P9 y Chrome sin interfaz no equivale a la
   cámara física de cada usuario. Personas 10–11 no se cargaron.
+
+Avance 2026-12-01 — Bernardo: diagnóstico de cortes sin fotos
+  PYTHONPATH=src .venv/bin/python -m lsm.palabras.diagnostico_cortes
+  escribe resultados/diagnostico_cortes.json usando solo UAEMex 01–06.
+  A diferencia del ensayo por clip, conserva estado entre señas de una persona:
+  permite contar fusiones, múltiples cortes y errores de inicio/fin (parejas 1:1).
+  Comparación explícita 0.3/0.5: omisiones 155/136; señas fragmentadas 63/73;
+  eventos fusionados 38/38, sobre 1,467 clips. No se cambió el segmentador.
+  Es diagnóstico exploratorio con puntos existentes y pausas artificiales,
+  no exactitud con cámara ni prueba independiente. B6 aún requiere comprobar
+  reconocimiento y uso real. Las personas reservadas no se evalúan.
+
+Avance 2026-12-02 — selección reproducible de B6
+  El mismo comando ahora compara ocho reglas. Elige únicamente con 01–04 mediante
+  omisiones + fragmentaciones + 2 × fusiones y comprueba la candidata sin reajuste
+  en 05–06. La candidata 1.2/0.6 y cinco cuadros de cierre baja en 01–04 las
+  omisiones 77→66 y las fragmentaciones 43→30, sin cambiar 30 fusiones. En 05–06
+  mantiene 59 omisiones y baja fragmentaciones 30→17, pero sube fusiones 8→9.
+  Como viola la aceptación, se rechazó: web/segmentador.js conserva su regla.
+  Esta separación no vuelve independientes a 05–06, usados en trabajos previos.
+  Nunca se cargaron 07–11 para esta tarea.
