@@ -58,11 +58,14 @@ def analizar(archivos):
     for (alias, fase), filas in sorted(por_grupo.items()):
         n = len(filas)
         aciertos = sum(r["top1"] for r in filas)
+        respondidas = sum(not r["no_se"] for r in filas)
         personas.setdefault(alias, {})[fase] = {
             "intentos": n, "aciertos_top1": aciertos,
             "top1": aciertos / n, "ic95_wilson_descriptivo": wilson(aciertos, n),
             "top3": sum(r["top3"] for r in filas) / n,
             "no_se": sum(r["no_se"] for r in filas) / n,
+            "cobertura": respondidas / n,
+            "exactitud_respondidas": aciertos / respondidas if respondidas else None,
         }
     fases = {}
     for fase in ("antes", "despues"):
@@ -71,7 +74,12 @@ def analizar(archivos):
             fases[fase] = {"personas": len(grupos), "intentos": sum(g["intentos"] for g in grupos),
                            "top1_media_por_persona": sum(g["top1"] for g in grupos) / len(grupos),
                            "top3_media_por_persona": sum(g["top3"] for g in grupos) / len(grupos),
-                           "no_se_media_por_persona": sum(g["no_se"] for g in grupos) / len(grupos)}
+                           "no_se_media_por_persona": sum(g["no_se"] for g in grupos) / len(grupos),
+                           "cobertura_media_por_persona": sum(g["cobertura"] for g in grupos) / len(grupos),
+                           "exactitud_respondidas_media_por_persona":
+                           sum(g["exactitud_respondidas"] for g in grupos if g["exactitud_respondidas"] is not None) /
+                           sum(g["exactitud_respondidas"] is not None for g in grupos)
+                           if any(g["exactitud_respondidas"] is not None for g in grupos) else None}
     pareadas = sorted(a for a, p in personas.items() if "antes" in p and "despues" in p)
     return {"tipo": "resumen_evaluacion_en_vivo", "fuentes": [str(p) for p in archivos],
             "nota": "Top-1 incluye «no sé» como fallo; top-3 cuenta opciones. Wilson por intento es descriptivo: las señas de una persona pueden estar correlacionadas.",
