@@ -222,8 +222,8 @@ def main():
     m.add_argument("--recortes", type=Path, required=True, help="la extracción de UAEMex con recortes")
     m.add_argument("--iteso", type=Path)
     m.add_argument("--propios", type=Path)
-    m.add_argument("--no-se", type=Path, default=Path("resultados/p5_no_se.json"),
-                   help="resultados de P5: temperatura y umbral del «no sé»")
+    m.add_argument("--no-se", type=Path, default=Path("resultados/p5_no_se_pagina.json"),
+                   help="P5 del ensamble de la página: temperatura y umbral del «no sé»")
     c = sub.add_parser("compactar")
     c.add_argument("entrada", type=Path)
     c.add_argument("salida", type=Path)
@@ -236,6 +236,8 @@ def main():
     args = ap.parse_args()
 
     if args.que == "modelo":
+        if not args.no_se.is_file():
+            ap.error(f"falta la calibración P5 del modelo de la página: {args.no_se}")
         datos = entrenar_final([args.uaemex] + [r for r in (args.iteso, args.propios) if r], args.recortes)
         datos["temperatura"], datos["umbral"] = calibracion(args.no_se)
     elif args.que == "compactar":
