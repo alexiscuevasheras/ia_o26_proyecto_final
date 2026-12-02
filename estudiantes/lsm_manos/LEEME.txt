@@ -553,3 +553,14 @@ Avance 2026-12-02 — selección reproducible de B6
   Como viola la aceptación, se rechazó: web/segmentador.js conserva su regla.
   Esta separación no vuelve independientes a 05–06, usados en trabajos previos.
   Nunca se cargaron 07–11 para esta tarea.
+
+Avance 2026-12-02 — nueva regla de cortes B6
+  Se amplió la búsqueda a doce reglas, conservando bajar > subir. Con 01–04 se
+  eligió subir 1.1, inicio fuerte 0.6, bajar 1.15 y cierre tras cinco cuadros.
+  En 01–04, omisiones 77→69, fragmentaciones 43→29 y fusiones 30→28;
+  costo estructural 180→154. En 05–06, omisiones 59→59,
+  fragmentaciones 30→17 y fusiones 8→6; costo 105→88. Las medianas máximas
+  por persona de los errores de inicio y fin no empeoraron. La regla pasa
+  el criterio de cortes y reemplaza los parámetros por defecto de
+  web/segmentador.js. 05–06 ya se habían usado antes, así que esto es
+  exploratorio; falta probar integración y reconocimiento con cámara.

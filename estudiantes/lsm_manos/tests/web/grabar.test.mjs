@@ -71,7 +71,7 @@ async function pagina(repeticiones = 1) {
   };
 }
 
-const sena = [1.5, 1.5, 1.5, 0.5, 0.4, 0.2, 1.5, 1.5, 1.5, 1.5];
+const sena = [1.5, 1.5, 1.5, 1.5, 0.5, 0.4, 0.2, 1.5, 1.5, 1.5, 1.5, 1.5];
 
 test("al descartar la última muestra de una sesión completa se puede volver a grabar", async () => {
   const p = await pagina();

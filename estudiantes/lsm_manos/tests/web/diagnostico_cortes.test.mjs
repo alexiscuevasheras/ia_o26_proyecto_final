@@ -43,7 +43,9 @@ test('selecciona solo con 01–04 y reserva 05–06 para comprobar', () => {
   }
   const r = seleccionarRegla(clips);
   assert.deepEqual(r.regla_elegida, {subir:1.1, subirEnUnCuadro:0.5,
-    cuadrosFuertes:1, cuadrosParaTerminar:4});
+    cuadrosFuertes:1, cuadrosParaTerminar:4, bajar:1.15});
+  assert.equal(r.regla_anterior.bajar, 1.25);
+  assert.ok(r.regla_elegida.bajar > r.regla_elegida.subir);
   assert.equal(r.anterior.seleccion.senas, 4);
   assert.equal(r.anterior.comprobacion.senas, 2);
 });

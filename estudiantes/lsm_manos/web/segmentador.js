@@ -5,14 +5,14 @@
 // está en y ≈ 1.5 (mediana del primer y último cuadro), y durante la seña sube
 // hasta y ≈ 0 (mediana del punto más alto). Por eso:
 // - empieza una seña cuando alguna muñeca sube de SUBIR durante 2 cuadros;
-// - termina cuando las dos están abajo (o fuera de cuadro) durante 4 cuadros.
+// - termina cuando las dos están abajo (o fuera de cuadro) durante 5 cuadros.
 // Los umbrales distintos (histéresis) evitan cortes por temblor cerca de la línea.
 // Se guardan unos cuadros de reposo antes y después, como en los datos.
 
 export const SUBIR = 1.1;
-export const BAJAR = 1.25;
+export const BAJAR = 1.15;
 const CUADROS_PARA_EMPEZAR = 2;
-const CUADROS_PARA_TERMINAR = 4;
+const CUADROS_PARA_TERMINAR = 5;
 const MARGEN = 3; // cuadros de reposo que se guardan alrededor de la seña
 const MAXIMO = 150; // una seña de más de ~5 s a 30 fps se corta
 
@@ -22,7 +22,7 @@ export function alturas(cuadro, marco) {
 }
 
 export class Segmentador {
-  constructor({ subir = SUBIR, subirEnUnCuadro = 0.5, cuadrosFuertes = 1, bajar = BAJAR, cuadrosParaEmpezar = CUADROS_PARA_EMPEZAR,
+  constructor({ subir = SUBIR, subirEnUnCuadro = 0.6, cuadrosFuertes = 1, bajar = BAJAR, cuadrosParaEmpezar = CUADROS_PARA_EMPEZAR,
     cuadrosParaTerminar = CUADROS_PARA_TERMINAR, margen = MARGEN } = {}) {
     this.regla = { subir, subirEnUnCuadro, cuadrosFuertes, bajar, cuadrosParaEmpezar, cuadrosParaTerminar, margen };
     this.previos = [];

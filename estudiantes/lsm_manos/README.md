@@ -237,19 +237,21 @@ elegir nada.
 
 ### B6: criterio para cerrar la evaluación del segmentador
 
-La regla candidata `subirEnUnCuadro: 0.5` ya está en `web/segmentador.js`. La simulación
-con puntos extraídos (`resultados/segmentador_seleccion_validacion.json`) la eligió con
-01–04 y la evaluó sin reajuste en 05–06; no ejecutó MediaPipe ni Chrome. En 05–06 obtuvo
-78.2 % de cobertura, 23 eventos extra en 486 señas (4.7 %) y error mediano de bordes de
-3 cuadros; el comparador anterior obtuvo 76.7 %, 20 eventos (4.1 %) y 3 cuadros.
+La primera comparación con puntos extraídos (`resultados/segmentador_seleccion_validacion.json`)
+eligió `subirEnUnCuadro: 0.5` con 01–04 y la evaluó en 05–06, sin MediaPipe ni Chrome.
+En 05–06 obtuvo 78.2 % de cobertura, 23 eventos extra en 486 señas (4.7 %) y
+error mediano de bordes de 3 cuadros; su comparador obtuvo 76.7 %, 20 eventos
+(4.1 %) y 3 cuadros. Después, el diagnóstico continuo descrito abajo encontró una
+regla nueva que reduce fragmentaciones y fusiones en 05–06; esta es la regla actual
+de `web/segmentador.js` y aún no tiene esos números de cobertura con cámara falsa.
 
 Antes de cerrar B6, repetir ambas reglas por la cámara falsa de Chrome sobre clips originales
 de 01–06, sin retocar la regla durante la corrida. Criterio operativo propuesto: en 05–06, la
 cobertura debe superar al comparador por al menos 1 punto porcentual, los eventos extra deben
 ser ≤5 por cada 100 señas y el error mediano de bordes ≤3 cuadros. Se fija después de conocer
 la simulación de puntos; por eso la corrida de cámara verifica la integración y no cuenta como
-confirmación independiente. Los puntos ya cumplen los umbrales, pero no sustituyen la corrida
-de Chrome: hasta tenerla, B6 sigue pendiente de validación con cámara.
+confirmación independiente. La nueva regla pasa el criterio de cortes sobre puntos,
+pero aún falta la corrida de Chrome y comprobar el efecto en el reconocimiento.
 
 ### Comparación con trabajos publicados
 
@@ -293,17 +295,20 @@ PYTHONPATH=src .venv/bin/python -m lsm.palabras.diagnostico_cortes
 ```
 
 Genera `resultados/diagnostico_cortes.json` con métricas por persona, usando solo
-01–06. Conserva el estado entre clips de una misma persona. Una cuadrícula de ocho
+01–06. Conserva el estado entre clips de una misma persona. Una cuadrícula de doce
 reglas usa 01–04 para elegir y 05–06 para comprobar sin reajustar. El costo de
 selección es omisiones + fragmentaciones + 2 × fusiones; para aceptar, también debe
 bajar en la comprobación, sin aumentar fusiones ni la mediana del error de bordes.
 
-La candidata cambia los umbrales de inicio 1.1/0.5 a 1.2/0.6 y espera cinco cuadros
-para terminar en vez de cuatro. En 01–04 baja omisiones 77→66 y fragmentaciones
-43→30, con 30 fusiones en ambas reglas. En 05–06 mantiene 59 omisiones y baja las
-fragmentaciones 30→17, pero las fusiones suben 8→9. La candidata se rechaza y la
-regla de la demo permanece igual. Sobre las seis personas, el contraste es 136→125
-omisiones, 73→47 fragmentaciones y 38→39 fusiones.
+La regla elegida conserva `subir: 1.1`, cambia el inicio fuerte de 0.5 a 0.6,
+`bajar` de 1.25 a 1.15 y espera cinco cuadros para terminar en vez de cuatro.
+En 01–04 baja omisiones 77→69, fragmentaciones 43→29 y fusiones 30→28;
+el costo estructural baja 180→154. En 05–06 mantiene 59 omisiones, baja
+fragmentaciones 30→17 y fusiones 8→6; el costo baja 105→88. Las medianas
+máximas de los errores de borde por persona no empeoran. La regla pasa el
+criterio de cortes sobre puntos extraídos y está en `web/segmentador.js`.
+La candidata anterior (inicio 1.2/0.6 y cierre de cinco cuadros) se había
+rechazado por aumentar las fusiones de 8 a 9 en 05–06.
 
 Los errores de inicio y fin se calculan únicamente para parejas uno a uno, en
 cuadros, respecto a los límites del clip original, no a anotaciones humanas del

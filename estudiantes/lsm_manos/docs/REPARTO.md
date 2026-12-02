@@ -69,7 +69,7 @@ Todavía no cuentan como entrenamiento ni completan las 50 glosas previstas.
 | B3 | «No sé» de verdad | Umbral 0.30 exportado ✅ y publicado en la demo el 2026-12-02 (huella `70eae6361b4dde1a`, ya en `make modelos`). Falta que Bernardo reporte cobertura, top-1 y exactitud entre respuestas con los JSON reales de N4, sin elegir otro umbral con esas mismas sesiones | +0.4 |
 | B4 | Docker reproducible | ✅ Hecho: `make modelos` y `make docker` funcionan desde un clon limpio | +0.4 |
 | B5 | Documentación al día | ✅ README actualizado con P9/P10, simulación en vivo por modo, compresión float16 y comparación con trabajos publicados. Revisión contra exportador/lectores web y `grabar.js`/`importar_propios.py`: adaptación alineada con V y c del ensamble y JSON de sesión documentado en `docs/FORMATOS.md` | +0.5 |
-| B6 | Mejorar el segmentador | Diagnóstico y selección reproducibles ✅; la candidata fue rechazada por aumentar fusiones 8→9 en 05–06. Falta una candidata que pase la regla o validación real con cámara | +0.5 |
+| B6 | Mejorar el segmentador | Nueva regla de cortes adoptada: pasa el criterio exploratorio sobre puntos 01–06 y reduce fusiones 8→6 en 05–06. Falta comprobar la integración y el reconocimiento con cámara antes de cerrar B6 | +0.5 |
 | B7 | Más cuadros por segundo | ✅ Comparación anterior/actual con cámara falsa en 07–09, 40 señas por persona (`resultados/b7_recortes.json`). Búsquedas −8.3 %, FPS −1.4 %, top-1 +3.3 pp y cobertura −3.3 pp: no pasa el criterio fijado y no justifica cambiar la regla | +0.2 |
 
 ### Los tres
@@ -93,5 +93,8 @@ parejas uno a uno. No requiere fotos: usa los puntos NPZ de 01–06. La comparac
 El 2026-12-02 se añadió una selección de ocho reglas con 01–04 y una comprobación
 sin reajuste en 05–06. La candidata redujo omisiones y fragmentaciones, pero aumentó
 fusiones 8→9 en la comprobación, así que se rechazó y `web/segmentador.js` no cambió.
-Sigue pendiente comprobar reconocimiento y cámara; este ensayo con pausas
-artificiales y personas reutilizadas no cierra B6 por sí solo.
+Una búsqueda ampliada encontró después una regla con `subir: 1.1`, inicio fuerte
+0.6, `bajar: 1.15` y cierre de cinco cuadros. Bajó el costo estructural 180→154
+en 01–04 y 105→88 en 05–06, con fusiones 30→28 y 8→6, respectivamente. Se
+adoptó en `web/segmentador.js`. Sigue pendiente comprobar reconocimiento y cámara;
+este ensayo con pausas artificiales y personas reutilizadas no cierra B6 por sí solo.
