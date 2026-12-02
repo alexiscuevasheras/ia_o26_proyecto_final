@@ -59,11 +59,11 @@ con YO, ADIOS, COMER y DORMIR; cada quien registró la suya en la bitácora.
 | # | tarea | cómo | sube |
 |---|---|---|---|
 | B1 | Prueba final, personas 10 y 11 | El script `p9_prueba_final.py` y su guardia están listos. **Se corre UNA sola vez, cuando el equipo congele el modelo** (después de B6 y N7); el número, con intervalo de confianza, va a la cabecera del README | +0.7 |
-| B2 | Estadística de P8 honesta | ✅ Hecho (`resultados/p8_holm.json`). Falta que el README cite el ajuste de Holm donde menciona P8 | +0.3 |
+| B2 | Estadística de P8 honesta | ✅ Hecho: el README explica que Holm corrige las 23 comparaciones exploratorias y distingue el p crudo frente a P1 (`resultados/p8_holm.json`) | +0.3 |
 | B3 | «No sé» de verdad | La página usa 0.30 como respaldo, pero `palabras.json` sigue exportando `umbral: 0`. Exportar el umbral dentro del modelo y validarlo con los datos de N4 | +0.4 |
 | B4 | Docker reproducible | ✅ Hecho: `make modelos` y `make docker` funcionan desde un clon limpio | +0.4 |
-| B5 | Documentación al día | README: cabecera con P9 (0.309), el resultado negativo de P10, la simulación en vivo y el modelo compacto de 6.4 MB; comparar contra el estado del arte. Revisar que LEEME y FORMATOS coincidan con el código | +0.5 |
-| B6 | Mejorar el segmentador | Con `simulacion_vivo` sobre las personas 01–06 (nunca 07–11), ajustar `web/segmentador.js` (reposo, cuadros para terminar, margen) para que corte más señas y con menos corrimiento. Fijar la regla de aceptación antes de medir y reportar el json | +0.5 |
+| B5 | Documentación al día | ✅ Revisión contra exportador/lectores web y `grabar.js`/`importar_propios.py`: se alineó la descripción de adaptación con V y c del ensamble y `docs/FORMATOS.md` ahora especifica el JSON de sesión | +0.5 |
+| B6 | Mejorar el segmentador | La regla candidata `subirEnUnCuadro: 0.5` ya está en producción. En la simulación de puntos 01–04/05–06 (`resultados/segmentador_seleccion_validacion.json`), 05–06 da 78.2 % de cobertura, 4.7 eventos extra por 100 señas y error mediano de 3 cuadros frente a 76.7 %, 4.1 y 3 con la anterior. Falta validarla por la cámara falsa de Chrome en clips 01–06. Umbral operativo propuesto para esa corrida: en 05–06, cobertura al menos 1 punto porcentual mayor que la anterior, eventos extra ≤5 por 100 señas y error mediano ≤3 cuadros; no reajustar la regla tras ver el resultado. El criterio se propone después de la simulación de puntos, así que esta medición no se presentará como confirmación independiente | +0.5 |
 | B7 | Más cuadros por segundo | Hoy la página corre a 9–17 cuadros/s y los cuadros con búsqueda en recortes son los caros. Probar buscar en recortes solo durante la seña y medir en la simulación (modo «camara») cuadros/s y exactitud | +0.2 |
 
 ### Los tres
