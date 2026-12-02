@@ -6,8 +6,8 @@
 // Sin dependencias: servidor estático de node y el protocolo de depuración por WebSocket.
 //
 // Uso (desde estudiantes/lsm_manos):
-//   node herramientas/simulacion_vivo.mjs uaemex-07 cuadros [--fotos N]
-//   node herramientas/simulacion_vivo.mjs uaemex-07 camara --repetir 2 [--fotos N]
+//   node herramientas/simulacion_vivo.mjs uaemex-07 cuadros --recortes anterior [--fotos N]
+//   node herramientas/simulacion_vivo.mjs uaemex-07 camara --repetir 2 --recortes actual [--fotos N]
 
 import { spawn } from "node:child_process";
 import { createReadStream, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -77,22 +77,23 @@ async function conectar(puerto) {
 }
 
 /** URL de la página, archivo de la cámara falsa (o null), segundos máximos y nombre de la salida. */
-function plan(carpeta, modo, repetir, fotos) {
+function plan(carpeta, modo, repetir, fotos, recortes) {
   const indice = JSON.parse(readFileSync(join(carpeta, "indice.json"), "utf8"));
   const n = Math.min(fotos ?? Infinity, indice.fotos.length);
-  const comun = { modelo: `../${carpeta}/palabras.json`, modo, fotos: n };
+  const comun = { modelo: `../${carpeta}/palabras.json`, modo, fotos: n, recortes };
   if (modo === "cuadros") {
     return { parametros: { ...comun, indice: `../${carpeta}/indice.json` }, mjpeg: null, segundos: n + 300,
-      salida: "vivo_cuadros.json" };
+      salida: `vivo_cuadros_${recortes}.json` };
   }
   const duracion = (n * repetir) / 30;
   return { parametros: { ...comun, duracion, fotos_por_segundo: 30 / repetir },
-    mjpeg: resolve(carpeta, `video_x${repetir}.mjpeg`), segundos: 2 * duracion + 300, salida: `vivo_camara_x${repetir}.json` };
+    mjpeg: resolve(carpeta, `video_x${repetir}.mjpeg`), segundos: 2 * duracion + 300,
+    salida: `vivo_camara_x${repetir}_${recortes}.json` };
 }
 
-async function simular(persona, modo, repetir, fotos) {
+async function simular(persona, modo, repetir, fotos, recortes) {
   const carpeta = join("datos/simulacion_vivo", persona);
-  const { parametros, mjpeg, segundos, salida } = plan(carpeta, modo, repetir, fotos);
+  const { parametros, mjpeg, segundos, salida } = plan(carpeta, modo, repetir, fotos, recortes);
   const servidor = await servidorEstatico();
   const perfil = mkdtempSync(join(tmpdir(), "simulacion_vivo-"));
   const { chrome, puerto } = abrirChrome(mjpeg, perfil);
@@ -129,6 +130,8 @@ async function simular(persona, modo, repetir, fotos) {
 }
 
 const { positionals: [persona, modo], values } = parseArgs({ allowPositionals: true,
-  options: { repetir: { type: "string", default: "2" }, fotos: { type: "string" } } });
+  options: { repetir: { type: "string", default: "2" }, fotos: { type: "string" },
+    recortes: { type: "string", default: "actual" } } });
 if (!["cuadros", "camara"].includes(modo)) throw new Error("modo: cuadros o camara");
-await simular(persona, modo, Number(values.repetir), values.fotos && Number(values.fotos));
+if (!["anterior", "actual"].includes(values.recortes)) throw new Error("recortes: anterior o actual");
+await simular(persona, modo, Number(values.repetir), values.fotos && Number(values.fotos), values.recortes);

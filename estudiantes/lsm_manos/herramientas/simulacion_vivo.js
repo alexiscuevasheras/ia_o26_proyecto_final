@@ -8,6 +8,7 @@ import { dibujarEscena } from "../web/dibujo.js";
 import { TraductorEnVivo } from "../web/en_vivo.js";
 import { descompactar } from "../web/gru.js";
 import { probabilidadesDeSena } from "./probabilidades_sena.js";
+import { decisionRecortesAnterior } from "../web/manos.js";
 
 const parametros = new URLSearchParams(location.search);
 // cuadros: [tiempo, ms] de cada cuadro procesado; puntos: lo que detectó MediaPipe en cada uno.
@@ -171,6 +172,7 @@ async function main() {
   };
   cicloDeVideo(video, medirDetectores(detectores), alCuadro, alError,
     { enSena: () => traductor.segmentador.enSena,
+      decidirRecortes: parametros.get("recortes") === "anterior" ? decisionRecortesAnterior : undefined,
       alDecidirRecortes: ({ buscar, motivo }) => {
         const r = estado.decisionesRecortes[motivo] ??= { cuadros: 0, busquedas: 0 };
         r.cuadros++;

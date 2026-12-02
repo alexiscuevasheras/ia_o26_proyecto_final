@@ -25,8 +25,10 @@ Pasos (desde estudiantes/lsm_manos, con PYTHONPATH=src):
     python -m lsm.palabras.simulacion_vivo modelo uaemex-07      # entrena y exporta el pliegue
     python -m lsm.palabras.simulacion_vivo indice uaemex-07      # fotos del video y cortes
     python -m lsm.palabras.simulacion_vivo video uaemex-07 --repetir 2   # solo para «camara»
-    node herramientas/simulacion_vivo.mjs uaemex-07 cuadros      # → vivo_cuadros.json
-    node herramientas/simulacion_vivo.mjs uaemex-07 camara --repetir 2
+    node herramientas/simulacion_vivo.mjs uaemex-07 cuadros --recortes anterior
+    node herramientas/simulacion_vivo.mjs uaemex-07 cuadros --recortes actual
+    node herramientas/simulacion_vivo.mjs uaemex-07 camara --repetir 2 --recortes anterior
+    node herramientas/simulacion_vivo.mjs uaemex-07 camara --repetir 2 --recortes actual
     python -m lsm.palabras.simulacion_vivo comparar              # → resultados/simulacion_vivo.json
 
 Todo lo intermedio (modelos, videos, puntos detectados) va a datos/simulacion_vivo/.
@@ -34,6 +36,7 @@ Todo lo intermedio (modelos, videos, puntos detectados) va a datos/simulacion_vi
 
 import argparse
 import json
+import shutil
 import subprocess
 import tempfile
 import time
@@ -42,7 +45,8 @@ from pathlib import Path
 import numpy as np
 
 from ..experimentos.comun import entorno
-from .conjunto import centros_por_persona, cortes, dominancia_por_persona, extracciones_de, leer_secuencias, personas_de
+from .conjunto import (centros_por_persona, cortes, dominancia_por_persona, extracciones_de,
+                       leer_secuencias, leer_vocabulario, personas_de)
 from .exportar import a_cuadros_js, modelo_a_json
 from .experimentos.comun import evaluar, preparar
 from .extraer import muestras_uaemex
@@ -53,6 +57,7 @@ RECORTES = Path("datos/secuencias_uaemex_recortes.npz")
 CARPETA = Path("datos/simulacion_vivo")
 PERSONAS = ("uaemex-07", "uaemex-08", "uaemex-09")
 CRUDOS = Path("datos/crudos/uaemex")
+MODELO_PUBLICO = Path("modelos/palabras.json")
 FPS_MJPEG = 30  # Chrome entrega un .mjpeg de cámara falsa siempre a 30 cuadros por segundo
 FOTOS_POR_SEGUNDO = 15  # ritmo nominal de las fotos (UAEMex no lo publica; extraer.py usa 15)
 REPOSO = 15  # fotos quietas (la primera y la última) antes y después de cada seña: ~1 s
@@ -102,12 +107,12 @@ def cuadros_del_video(fotos, reposo=REPOSO):
     return [fotos[0]] * reposo + list(fotos) + [fotos[-1]] * reposo
 
 
-def armar_indice(persona):
+def armar_indice(persona, limite=None):
     """indice.json: la lista de fotos del video de la persona (sus señas en el orden de los
     .npz, cada una con su reposo) y en qué foto empieza y termina cada seña sin el reposo."""
     salida = carpeta(persona)
     z = leer_secuencias(UAEMEX)
-    idents = [str(i) for i, p in zip(z["ident"], z["persona"]) if f"uaemex-{p}" == persona]
+    idents = [str(i) for i, p in zip(z["ident"], z["persona"]) if f"uaemex-{p}" == persona][:limite]
     archivos = {m.ident: m.archivos for m in muestras_uaemex(CRUDOS)}
     fotos, senas = [], []
     for ident in idents:
@@ -118,6 +123,15 @@ def armar_indice(persona):
     salida.mkdir(parents=True, exist_ok=True)
     (salida / "indice.json").write_text(json.dumps(indice, ensure_ascii=False))
     print(f"{persona}: {len(senas)} señas, {len(fotos)} fotos")
+
+
+def preparar_b7(persona, senas):
+    """Índice, modelo y video para comparar rendimiento; no entrena ni mide generalización."""
+    armar_indice(persona, senas)
+    destino = carpeta(persona) / "palabras.json"
+    shutil.copyfile(MODELO_PUBLICO, destino)
+    armar_video(persona, repetir=2)
+    print(f"{persona}: preparado B7 con {MODELO_PUBLICO} y {senas} señas")
 
 
 def armar_video(persona, repetir):
@@ -354,8 +368,70 @@ def comparar(corridas, salida):
         "entorno": entorno(),
     }
     resultado["media"] = _medias(por_persona)
+    if {"camara_x2_anterior", "camara_x2_actual"} <= set(resultado["media"]):
+        resultado["b7"] = comparacion_b7(resultado["media"])
     Path(salida).write_text(json.dumps(resultado, indent=2, ensure_ascii=False))
     print(json.dumps(resultado["media"], indent=1, ensure_ascii=False))
+
+
+def comparacion_b7(media):
+    """Criterio fijado para comparar la regla anterior y la que evita el reposo."""
+    anterior, actual = media["camara_x2_anterior"], media["camara_x2_actual"]
+    ra, rn = anterior["rendimiento"], actual["rendimiento"]
+    ta, tn = anterior["tuberia_completa"], actual["tuberia_completa"]
+    fps = rn["cuadros_por_segundo"] / ra["cuadros_por_segundo"] - 1
+    busquedas = rn["busquedas_en_recortes_por_cuadro"] / ra["busquedas_en_recortes_por_cuadro"] - 1
+    top1 = tn["top1"] - ta["top1"]
+    cobertura = tn["cortadas"] / tn["senas"] - ta["cortadas"] / ta["senas"]
+    limites = {"mejora_fps_minima": .10, "reduccion_busquedas_minima": .20,
+               "caida_top1_maxima": .01, "caida_cobertura_maxima": .01}
+    aceptada = fps >= limites["mejora_fps_minima"] and busquedas <= -limites["reduccion_busquedas_minima"] \
+        and top1 >= -limites["caida_top1_maxima"] and cobertura >= -limites["caida_cobertura_maxima"]
+    return {"criterio": "Aceptar si FPS sube al menos 10 %, búsquedas bajan al menos 20 %, y top-1 y cobertura no caen más de un punto porcentual.",
+            "limites": limites, "cambio_relativo_fps": fps,
+            "cambio_relativo_busquedas_por_cuadro": busquedas,
+            "cambio_absoluto_top1": top1, "cambio_absoluto_cobertura": cobertura,
+            "aceptada": aceptada}
+
+
+def resultado_b7_persona(persona):
+    base = carpeta(persona)
+    indice = json.loads((base / "indice.json").read_text())
+    vivos = {nombre: json.loads((base / f"vivo_camara_x2_{nombre}.json").read_text())
+             for nombre in ("anterior", "actual")}
+    z = leer_secuencias(UAEMEX)
+    clase_por_ident = {str(ident): str(clase) for ident, clase in zip(z["ident"], z["clase"])}
+    vocabulario = leer_vocabulario()
+    glosas = vivos["actual"]["glosas"]
+    indice_glosa = {g: i for i, g in enumerate(glosas)}
+    y = np.array([indice_glosa[vocabulario[("uaemex", clase_por_ident[s["ident"]])]["glosa"]]
+                  for s in indice["senas"]])
+    salida = {}
+    for nombre, vivo in vivos.items():
+        tuberia, _ = metricas_tuberia(vivo, indice, y)
+        salida[f"camara_x2_{nombre}"] = {"tuberia_completa": tuberia,
+                                         "rendimiento": rendimiento(vivo, indice)}
+    return salida
+
+
+def escribir_b7(salida):
+    por_persona = {p: resultado_b7_persona(p) for p in PERSONAS
+                   if (carpeta(p) / "vivo_camara_x2_anterior.json").exists()
+                   and (carpeta(p) / "vivo_camara_x2_actual.json").exists()}
+    if not por_persona:
+        raise SystemExit("faltan las corridas anterior y actual de B7")
+    media = _medias(por_persona)
+    resultado = {
+        "protocolo": "Comparación pareada en cámara falsa de Chrome. Mismas fotos y modelo público en ambas reglas; no mide generalización porque el modelo pudo ver a estas personas.",
+        "personas": list(por_persona),
+        "nunca_cargadas": ["uaemex-10", "uaemex-11"],
+        "por_persona": por_persona,
+        "media": media,
+        "b7": comparacion_b7(media),
+        "entorno": entorno(),
+    }
+    Path(salida).write_text(json.dumps(resultado, indent=2, ensure_ascii=False) + "\n")
+    print(json.dumps(resultado["b7"], indent=2, ensure_ascii=False))
 
 
 def _medias(por_persona):
@@ -382,6 +458,12 @@ def main():
     c.add_argument("--corridas", nargs="+", default=["cuadros_antes", "cuadros", "camara_x2"],
                    help="vivo_<corrida>.json de cada persona que entran a la comparación")
     c.add_argument("--salida", default="resultados/simulacion_vivo.json")
+    pb7 = sub.add_parser("preparar-b7")
+    pb7.add_argument("persona")
+    pb7.add_argument("--senas", type=int, default=60,
+                     help="primeras glosas de la persona; 60 equilibran duración y variedad")
+    b7 = sub.add_parser("comparar-b7")
+    b7.add_argument("--salida", default="resultados/b7_recortes.json")
     args = ap.parse_args()
     if args.orden == "modelo":
         entrenar_pliegue(args.persona)
@@ -389,6 +471,10 @@ def main():
         armar_indice(args.persona)
     elif args.orden == "video":
         armar_video(args.persona, args.repetir)
+    elif args.orden == "preparar-b7":
+        preparar_b7(args.persona, args.senas)
+    elif args.orden == "comparar-b7":
+        escribir_b7(args.salida)
     else:
         comparar(args.corridas, args.salida)
 
