@@ -1,0 +1,123 @@
+{
+  "seleccion": {
+    "protocolo": {
+      "corrimiento": 0.16666666666666666,
+      "corrimiento_en_cuadros": "2 cuadros de una seña mediana de UAEMex (13 cuadros), en el inicio y en el fin",
+      "miembros": "los 10 de P9 con sus pesos y semillas; solo cambia el aumento",
+      "regla_seleccion": "pasa si el top-1 medio sube ≥ 0.005 y mejoran ≥ 4 de 6 (01–06)",
+      "regla_confirmacion": "se adopta si en 07–09 el top-1 medio sube y mejoran ≥ 2 de 3",
+      "nunca_cargadas": [
+        "uaemex-10",
+        "uaemex-11"
+      ]
+    },
+    "pliegues": [
+      "uaemex-01",
+      "uaemex-02",
+      "uaemex-03",
+      "uaemex-04",
+      "uaemex-05",
+      "uaemex-06"
+    ],
+    "p9_congelada": {
+      "resumen": {
+        "top1": 0.40543839032719803,
+        "top5": 0.652897606466272,
+        "f1_macro": 0.33477063060024265
+      },
+      "por_persona": {
+        "uaemex-01": {
+          "top1": 0.45901639344262296,
+          "top5": 0.7213114754098361,
+          "f1_macro": 0.383179457154867
+        },
+        "uaemex-02": {
+          "top1": 0.23387096774193547,
+          "top5": 0.4637096774193548,
+          "f1_macro": 0.17225422427035328
+        },
+        "uaemex-03": {
+          "top1": 0.4016393442622951,
+          "top5": 0.680327868852459,
+          "f1_macro": 0.3400488927236123
+        },
+        "uaemex-04": {
+          "top1": 0.4204081632653061,
+          "top5": 0.6775510204081633,
+          "f1_macro": 0.3319144800777453
+        },
+        "uaemex-05": {
+          "top1": 0.4732510288065844,
+          "top5": 0.6995884773662552,
+          "f1_macro": 0.3959043699784441
+        },
+        "uaemex-06": {
+          "top1": 0.4444444444444444,
+          "top5": 0.6748971193415638,
+          "f1_macro": 0.3853223593964335
+        }
+      }
+    },
+    "cortes_corridos": {
+      "resumen": {
+        "top1": 0.40622663370275286,
+        "top5": 0.6624797630324717,
+        "f1_macro": 0.3313052363185604
+      },
+      "por_persona": {
+        "uaemex-01": {
+          "top1": 0.45491803278688525,
+          "top5": 0.7418032786885246,
+          "f1_macro": 0.3727556596409055
+        },
+        "uaemex-02": {
+          "top1": 0.2056451612903226,
+          "top5": 0.45564516129032256,
+          "f1_macro": 0.1416410650281618
+        },
+        "uaemex-03": {
+          "top1": 0.4139344262295082,
+          "top5": 0.6967213114754098,
+          "f1_macro": 0.34736739389457244
+        },
+        "uaemex-04": {
+          "top1": 0.4122448979591837,
+          "top5": 0.6938775510204082,
+          "f1_macro": 0.32448979591836735
+        },
+        "uaemex-05": {
+          "top1": 0.48148148148148145,
+          "top5": 0.7037037037037037,
+          "f1_macro": 0.40082304526748963
+        },
+        "uaemex-06": {
+          "top1": 0.4691358024691358,
+          "top5": 0.6831275720164609,
+          "f1_macro": 0.40075445816186556
+        }
+      },
+      "contra_p9": {
+        "diferencia_top1_media": 0.0007882433755547572,
+        "personas_que_mejoran": 3,
+        "personas": 6,
+        "p_wilcoxon": 0.84375,
+        "p_signos": 1.0,
+        "diferencia_top5_media": 0.009582156566199596,
+        "diferencias_top1": {
+          "uaemex-01": -0.0041,
+          "uaemex-02": -0.0282,
+          "uaemex-03": 0.0123,
+          "uaemex-04": -0.0082,
+          "uaemex-05": 0.0082,
+          "uaemex-06": 0.0247
+        }
+      }
+    },
+    "pasa": false,
+    "candidato_congelado": null
+  },
+  "entorno": {
+    "python": "3.13.9",
+    "numpy": "2.5.5"
+  }
+}
