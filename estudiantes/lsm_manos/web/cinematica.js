@@ -251,3 +251,32 @@ export function codoNatural({ hombro, muneca, ejeMano, brazo, antebrazo, polo, a
   }
   return { codo: enCirculo(mejor), alfa: mejor };
 }
+
+// ---------- Muñeca ----------
+
+// Ángulo máximo entre el antebrazo y el eje de la mano (muñeca → nudillo del medio). Una
+// muñeca real llega a ~80° de flexión y ~70° de extensión; con MediaPipe la orientación
+// de la mano a veces sale volteada y el avatar doblaba la muñeca 120° o más.
+export const MUNECA_MAXIMA = grados(70);
+
+/** v girado `angulo` alrededor de `eje` (unitario), fórmula de Rodrigues. */
+function girar(v, eje, angulo) {
+  const [c, s] = [Math.cos(angulo), Math.sin(angulo)];
+  return sumar(sumar(escalar(v, c), escalar(cruz(eje, v), s)), escalar(eje, punto(eje, v) * (1 - c)));
+}
+
+/**
+ * La mano anatómica ({puntos, palmares}) girada en la muñeca lo justo para que no se doble
+ * más de `maximo` respecto al antebrazo (de `codo` a `muneca`). La forma no cambia.
+ */
+export function limitarMuneca(mano, codo, muneca, maximo = MUNECA_MAXIMA) {
+  const antebrazo = unitario(restar(muneca, codo));
+  const eje = unitario(restar(mano.puntos[9], mano.puntos[0]));
+  const doblez = Math.acos(acotar(punto(antebrazo, eje), -1, 1));
+  if (doblez <= maximo) return mano;
+  // Girar alrededor de eje × antebrazo acerca el eje al antebrazo; si son opuestos, cualquier perpendicular.
+  const giro = perpendicular(cruz(eje, antebrazo), eje, [0, 0, 1]);
+  const exceso = doblez - maximo;
+  const enMuneca = (p) => sumar(mano.puntos[0], girar(restar(p, mano.puntos[0]), giro, exceso));
+  return { ...mano, puntos: mano.puntos.map(enMuneca), palmares: mano.palmares.map((n) => girar(n, giro, exceso)) };
+}
