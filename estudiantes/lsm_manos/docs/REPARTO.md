@@ -59,11 +59,11 @@ con YO, ADIOS, COMER y DORMIR; cada quien registró la suya en la bitácora.
 | # | tarea | cómo | sube |
 |---|---|---|---|
 | B1 | Prueba final, personas 10 y 11 | El script `p9_prueba_final.py` y su guardia están listos. **Se corre UNA sola vez, cuando el equipo congele el modelo** (después de B6 y N7); el número, con intervalo de confianza, va a la cabecera del README | +0.7 |
-| B2 | Estadística de P8 honesta | ✅ Hecho (`resultados/p8_holm.json`). Falta que el README cite el ajuste de Holm donde menciona P8 | +0.3 |
-| B3 | «No sé» de verdad | La página usa 0.30 como respaldo, pero `palabras.json` sigue exportando `umbral: 0`. Exportar el umbral dentro del modelo y validarlo con los datos de N4 | +0.4 |
+| B2 | Estadística de P8 honesta | ✅ Hecho (`resultados/p8_holm.json` y ajuste de Holm citado en README) | +0.3 |
+| B3 | «No sé» de verdad | Exportación y lectura del umbral 0.30 ✅; falta validarlo con los datos humanos de N4 | +0.4 |
 | B4 | Docker reproducible | ✅ Hecho: `make modelos` y `make docker` funcionan desde un clon limpio | +0.4 |
-| B5 | Documentación al día | README: cabecera con P9 (0.309), el resultado negativo de P10, la simulación en vivo y el modelo compacto de 6.4 MB; comparar contra el estado del arte. Revisar que LEEME y FORMATOS coincidan con el código | +0.5 |
-| B6 | Mejorar el segmentador | Con `simulacion_vivo` sobre las personas 01–06 (nunca 07–11), ajustar `web/segmentador.js` (reposo, cuadros para terminar, margen) para que corte más señas y con menos corrimiento. Fijar la regla de aceptación antes de medir y reportar el json | +0.5 |
+| B5 | Documentación al día | ✅ README incluye P9, P10, simulación en vivo, modelo compacto y comparación publicada; LEEME y FORMATOS revisados | +0.5 |
+| B6 | Mejorar el segmentador | Diagnóstico y selección reproducibles ✅; la candidata fue rechazada por aumentar fusiones 8→9 en 05–06. Falta una candidata que pase la regla o validación real con cámara | +0.5 |
 | B7 | Más cuadros por segundo | Hoy la página corre a 9–17 cuadros/s y los cuadros con búsqueda en recortes son los caros. Probar buscar en recortes solo durante la seña y medir en la simulación (modo «camara») cuadros/s y exactitud | +0.2 |
 
 ### Los tres
@@ -84,5 +84,8 @@ Avance B6 de Bernardo (2026-12-01): diagnóstico continuo reproducible en
 Cuenta omisiones, fragmentaciones y fusiones entre clips, y errores de bordes para
 parejas uno a uno. No requiere fotos: usa los puntos NPZ de 01–06. La comparación
 0.3/0.5 reduce omisiones pero aumenta fragmentaciones; no se adopta otra regla.
-Sigue pendiente comprobar el efecto sobre reconocimiento y cámara; este ensayo
-con pausas artificiales y personas reutilizadas no cierra B6 por sí solo.
+El 2026-12-02 se añadió una selección de ocho reglas con 01–04 y una comprobación
+sin reajuste en 05–06. La candidata redujo omisiones y fragmentaciones, pero aumentó
+fusiones 8→9 en la comprobación, así que se rechazó y `web/segmentador.js` no cambió.
+Sigue pendiente comprobar reconocimiento y cámara; este ensayo con pausas
+artificiales y personas reutilizadas no cierra B6 por sí solo.

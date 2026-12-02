@@ -528,3 +528,13 @@ Avance 2026-12-01 — Bernardo: diagnóstico de cortes sin fotos
   Es diagnóstico exploratorio con puntos existentes y pausas artificiales,
   no exactitud con cámara ni prueba independiente. B6 aún requiere comprobar
   reconocimiento y uso real. Las personas reservadas no se evalúan.
+
+Avance 2026-12-02 — selección reproducible de B6
+  El mismo comando ahora compara ocho reglas. Elige únicamente con 01–04 mediante
+  omisiones + fragmentaciones + 2 × fusiones y comprueba la candidata sin reajuste
+  en 05–06. La candidata 1.2/0.6 y cinco cuadros de cierre baja en 01–04 las
+  omisiones 77→66 y las fragmentaciones 43→30, sin cambiar 30 fusiones. En 05–06
+  mantiene 59 omisiones y baja fragmentaciones 30→17, pero sube fusiones 8→9.
+  Como viola la aceptación, se rechazó: web/segmentador.js conserva su regla.
+  Esta separación no vuelve independientes a 05–06, usados en trabajos previos.
+  Nunca se cargaron 07–11 para esta tarea.
