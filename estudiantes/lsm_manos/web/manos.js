@@ -15,17 +15,25 @@ const HOMBROS_VISIBLES = 0.5;
 const LEJOS_DEL_CUERPO = 0.8;
 
 /**
- * Quita las manos que no están en ningún brazo. El detector usa un umbral de 0.1 (el de
- * extraer.py, pensado para las fotos borrosas de UAEMex) y con una webcam a veces toma la
- * cara por mano. Solo actúa si el cuerpo trae hombros visibles: sin cuerpo no hay con qué
- * comparar, y así las fotos de UAEMex (cuerpo casi nunca detectado) no cambian.
+ * ¿Está esta mano en algún brazo? El detector usa un umbral de 0.1 (el de extraer.py,
+ * pensado para las fotos borrosas de UAEMex) y con una webcam a veces toma la cara por mano.
+ * Solo se juzga con hombros visibles y al menos una muñeca del cuerpo visible: si no, no hay
+ * con qué comparar y la mano se queda (así las fotos de UAEMex, con cuerpo casi nunca
+ * detectado, no cambian). Es un filtro solo de la página: extraer.py no lo tiene.
+ * `aspecto` (ancho/alto) pasa x a las mismas unidades que y antes de medir.
  */
-export function sinManosFantasma(manos, cuerpo) {
-  if (!cuerpo || cuerpo[HOMBRO_IZQ][3] < HOMBROS_VISIBLES || cuerpo[HOMBRO_DER][3] < HOMBROS_VISIBLES) return manos;
-  const distancia = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+export function enAlgunBrazo(mano, cuerpo, aspecto = 1) {
+  if (!cuerpo || cuerpo[HOMBRO_IZQ][3] < HOMBROS_VISIBLES || cuerpo[HOMBRO_DER][3] < HOMBROS_VISIBLES) return true;
+  const munecas = [MUNECA_IZQ, MUNECA_DER].filter((k) => cuerpo[k][3] >= HOMBROS_VISIBLES);
+  if (!munecas.length) return true;
+  const distancia = (a, b) => Math.hypot((a[0] - b[0]) * aspecto, a[1] - b[1]);
   const ancho = distancia(cuerpo[HOMBRO_IZQ], cuerpo[HOMBRO_DER]);
-  return manos.filter((m) => Math.min(distancia(m[0], cuerpo[MUNECA_IZQ]), distancia(m[0], cuerpo[MUNECA_DER]))
-    <= LEJOS_DEL_CUERPO * ancho);
+  return Math.min(...munecas.map((k) => distancia(mano[0], cuerpo[k]))) <= LEJOS_DEL_CUERPO * ancho;
+}
+
+/** Las manos que están en algún brazo (ver enAlgunBrazo). */
+export function sinManosFantasma(manos, cuerpo, aspecto = 1) {
+  return manos.filter((m) => enAlgunBrazo(m, cuerpo, aspecto));
 }
 
 /** Mano 0 = brazo izquierdo de la persona; igual que lado_de_mano en extraer.py. */
@@ -52,7 +60,7 @@ export function asignarManos(manosDetectadas, cuerpo) {
  * y devuelve sus manos en coordenadas del recorte; aquí se pasan a la imagen completa y se
  * ignora la que cae a menos de SEPARACION_MINIMA de una ya hallada (`ya`).
  */
-export function manosEnRecortes(detectar, ancho, alto, ya) {
+export function manosEnRecortes(detectar, ancho, alto, ya, esMano = () => true) {
   const lado = Math.floor((2 * alto) / 3);
   const nuevas = [];
   for (const x0 of [0, Math.floor((ancho - lado) / 2), ancho - lado]) {
@@ -61,7 +69,9 @@ export function manosEnRecortes(detectar, ancho, alto, ya) {
         const m = mano.map(([x, y, z]) => [(x * lado + x0) / ancho, (y * lado + y0) / alto, (z * lado) / ancho]);
         const vistas = [...ya, ...nuevas];
         const lejos = vistas.every((v) => Math.hypot(m[0][0] - v[0][0], m[0][1] - v[0][1]) > SEPARACION_MINIMA);
-        if (vistas.length < 2 && lejos) nuevas.push(m);
+        // esMano se revisa antes de ocupar un lugar: un falso positivo (la cara, en el recorte de
+        // arriba) no debe quitarle el lugar a la mano real de otro recorte.
+        if (vistas.length < 2 && lejos && esMano(m)) nuevas.push(m);
       }
     }
   }
