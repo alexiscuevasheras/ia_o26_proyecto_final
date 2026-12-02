@@ -5,7 +5,7 @@
 import { cargarDetectores, cicloDeVideo, encenderCamara, HandLandmarker } from "./camara.js";
 import { dibujarEscena } from "./dibujo.js";
 import { leerGlosas } from "./lista_glosas.js";
-import { marcoEnVivo } from "./secuencias.js";
+import { AVISO_SIN_HOMBROS, marcoEnVivo } from "./secuencias.js";
 import { Segmentador } from "./segmentador.js";
 
 const PREDETERMINADAS = `BUENOS-DIAS BUENAS-TARDES BUENAS-NOCHES GRACIAS POR-FAVOR NOS-VEMOS ADIOS
@@ -89,6 +89,7 @@ function alCuadro(cuadro) {
   recientes = [...recientes, cuadro].slice(-MARCO_VENTANA);
   const marco = marcoEnVivo(recientes, aspecto, centro);
   centro = marco.centro;
+  if (!marco.hombros) avisar(AVISO_SIN_HOMBROS);
   const sena = segmentador.agregar(cuadro, marco);
   $("indicacion").dataset.fase = segmentador.enSena ? "activa" : "reposo";
   if (!sena) return;

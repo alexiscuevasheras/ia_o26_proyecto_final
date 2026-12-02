@@ -68,6 +68,11 @@ function marcoDelCuerpo(cuadros, centroRespaldo = null) {
  * Marco de cuadros crudos (sin corregir la proporción): para el video en vivo. `hombros` es el
  * centro medido en hombros creíbles, o null si `centro` es el respaldo o una estimación.
  */
+// Sin hombros creíbles el centro sale de suponer que la muñeca más baja está en reposo: si la
+// única mano visible es la que se levantó, la seña nunca «sube». Pasa al sentarse muy cerca.
+export const AVISO_SIN_HOMBROS = "No veo bien tus hombros: aléjate hasta que se vean de la cintura "
+  + "para arriba, con las manos abajo dentro del cuadro.";
+
 export function marcoEnVivo(cuadros, aspecto, centroRespaldo = null) {
   return marcoDelCuerpo(corregirAspecto(cuadros, aspecto), centroRespaldo);
 }

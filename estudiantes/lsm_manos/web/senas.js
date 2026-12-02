@@ -10,6 +10,7 @@ import { TraductorEnVivo } from "./en_vivo.js";
 import { dibujarEscena, pintarMatriz } from "./dibujo.js";
 import { glosasATexto } from "./glosas_a_texto.js";
 import { descompactar } from "./gru.js";
+import { AVISO_SIN_HOMBROS } from "./secuencias.js";
 import { crearPractica } from "./practicar.js";
 
 const RUTAS = {
@@ -143,6 +144,7 @@ function alCuadro(cuadro) {
   const evento = traductor.agregar(cuadro, video.videoWidth / video.videoHeight);
   if (evento) atenderEvento(evento);
   mostrarFase();
+  $("aviso-encuadre").hidden = !traductor.faltanHombros;
 }
 
 function alError(error) {
@@ -171,6 +173,7 @@ async function main() {
   $("tab-practicar").addEventListener("click", () => cambiarModo(true));
   estado.textContent = `Listo: ${modelo.glosas.length} palabras y ${letras.letras.length} letras. Enciende la cámara.`;
 
+  $("aviso-encuadre").textContent = AVISO_SIN_HOMBROS;
   const boton = $("iniciar");
   boton.disabled = false;
   boton.addEventListener("click", async () => {
