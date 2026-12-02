@@ -2,7 +2,8 @@ import numpy as np
 import pytest
 
 from lsm.palabras.simulacion_vivo import (asignar_eventos, carpeta, comparacion_b7,
-                                         cuadros_del_video, metricas_tuberia, sin_metadatos)
+                                         cuadros_del_video, lista_de_grabar, metricas_tuberia,
+                                         sin_metadatos, top1_en_vocabulario)
 
 
 def segmento(marcador, datos):
@@ -64,3 +65,16 @@ def test_b7_exige_velocidad_y_ahorro_sin_perder_exactitud():
     falla = comparacion_b7({"camara_x2_anterior": corrida(10, .5, .30, 80),
                             "camara_x2_actual": corrida(12, .3, .28, 80)})
     assert not falla["aceptada"]
+
+
+def test_vocabulario_reducido_elige_solo_entre_las_glosas_permitidas():
+    P = [[0.5, 0.3, 0.2], [0.6, 0.1, 0.3], None, [0.9, 0.05, 0.05]]
+    y = [1, 2, 2, 0]
+    # Entre {1, 2}: la 1.ª acierta (0.3 > 0.2), la 2.ª acierta (0.3 > 0.1), la 3.ª no se cortó;
+    # la 4.ª (glosa 0) no está en el vocabulario y no cuenta.
+    assert top1_en_vocabulario(P, y, [1, 2]) == pytest.approx(2 / 3)
+    assert top1_en_vocabulario(P, y, [0, 1, 2]) == pytest.approx(1 / 4)
+
+
+def test_la_lista_de_grabar_tiene_50_glosas():
+    assert len(lista_de_grabar()) == 50
