@@ -63,6 +63,12 @@ export function faltaManoVisible(manos, cuerpo) {
   });
 }
 
+/** Regla anterior a B7: busca siempre que falta una mano cuya muñeca es visible. */
+export function decisionRecortesAnterior(cuadro) {
+  const buscar = faltaManoVisible(cuadro.manos, cuadro.cuerpo);
+  return { buscar, motivo: buscar ? "mano-visible-faltante" : "manos-completas" };
+}
+
 /** Evita los seis recortes de un cuadro en reposo solo si los cuatro puntos del
  * cuerpo necesarios son fiables. Sin cuerpo o durante una seña conserva la
  * búsqueda anterior para no perder una mano al empezar a señar. */

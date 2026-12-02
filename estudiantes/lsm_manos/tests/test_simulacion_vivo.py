@@ -1,7 +1,8 @@
 import numpy as np
 import pytest
 
-from lsm.palabras.simulacion_vivo import asignar_eventos, carpeta, cuadros_del_video, metricas_tuberia, sin_metadatos
+from lsm.palabras.simulacion_vivo import (asignar_eventos, carpeta, comparacion_b7,
+                                         cuadros_del_video, metricas_tuberia, sin_metadatos)
 
 
 def segmento(marcador, datos):
@@ -49,3 +50,17 @@ def test_la_sena_sin_cortar_o_tomada_por_deletreo_cuenta_como_error():
     assert r["top1_en_las_cortadas"] == pytest.approx(1 / 3)
     assert r["eventos_como_deletreo"] == 1
     assert cortada.tolist() == [True, True, True]
+
+
+def test_b7_exige_velocidad_y_ahorro_sin_perder_exactitud():
+    def corrida(fps, busquedas, top1, cortadas):
+        return {"rendimiento": {"cuadros_por_segundo": fps,
+                                "busquedas_en_recortes_por_cuadro": busquedas},
+                "tuberia_completa": {"top1": top1, "cortadas": cortadas, "senas": 100}}
+
+    pasa = comparacion_b7({"camara_x2_anterior": corrida(10, .5, .30, 80),
+                           "camara_x2_actual": corrida(12, .3, .295, 80)})
+    assert pasa["aceptada"]
+    falla = comparacion_b7({"camara_x2_anterior": corrida(10, .5, .30, 80),
+                            "camara_x2_actual": corrida(12, .3, .28, 80)})
+    assert not falla["aceptada"]

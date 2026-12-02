@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { TraductorEnVivo } from "../../web/en_vivo.js";
-import { asignarManos, buscarRecortes, decisionRecortes, faltaManoVisible, manosEnRecortes } from "../../web/manos.js";
+import { asignarManos, buscarRecortes, decisionRecortes, decisionRecortesAnterior,
+  faltaManoVisible, manosEnRecortes } from "../../web/manos.js";
 
 const paridad = JSON.parse(readFileSync(new URL("../../web/fixtures/paridad_palabras.json", import.meta.url)));
 const mano = (x, y) => Array.from({ length: 21 }, (_, i) => [x + 0.001 * i, y - 0.004 * i, 0]);
@@ -92,6 +93,7 @@ test("recortes: explica la decisión para medir ahorro y condiciones de segurida
   const reposo = { manos: [mano(0.64, 0.6), null], cuerpo: cuerpo([0.65, 0.3], [0.35, 0.9]) };
   assert.deepEqual(decisionRecortes(reposo, false, 4 / 3), { buscar: false, motivo: "mano-en-reposo" });
   assert.deepEqual(decisionRecortes(reposo, true, 4 / 3), { buscar: true, motivo: "sena-activa" });
+  assert.deepEqual(decisionRecortesAnterior(reposo), { buscar: true, motivo: "mano-visible-faltante" });
   assert.deepEqual(decisionRecortes({ ...reposo, cuerpo: null }, false, 4 / 3), { buscar: true, motivo: "sin-cuerpo" });
 });
 
