@@ -19,14 +19,14 @@ test("corta una seña de reposo a reposo, con margen", () => {
 
 test("un temblor cerca del umbral no corta la seña", () => {
   const seg = new Segmentador();
-  const alturas = [1.5, 1.5, 0.5, 0.4, 1.15, 1.2, 1.15, 0.3, 1.5, 1.5, 1.5, 1.5];
+  const alturas = [1.5, 1.5, 0.5, 0.4, 1.15, 1.2, 1.15, 0.3, 1.5, 1.5, 1.5, 1.5, 1.5];
   const senas = alturas.map((y) => seg.agregar(cuadro(y), marco)).filter(Boolean);
   assert.equal(senas.length, 1);
 });
 
 test("un gesto breve que sube claramente inicia en un cuadro", () => {
   const seg = new Segmentador();
-  const senas = [1.5, 1.5, 0.1, 1.5, 1.5, 1.5, 1.5].map((y) => seg.agregar(cuadro(y), marco)).filter(Boolean);
+  const senas = [1.5, 1.5, 0.1, 1.5, 1.5, 1.5, 1.5, 1.5].map((y) => seg.agregar(cuadro(y), marco)).filter(Boolean);
   assert.equal(senas.length, 1);
   assert.ok(senas[0].some((c) => Math.abs((c.manos[1][0][1] - 0.3) / 0.2 - 0.1) < 1e-9));
 });
@@ -43,7 +43,7 @@ test("el inicio fuerte configurable filtra un cuadro espurio y acepta dos cercan
   const aislado = new Segmentador(regla);
   for (const y of [1.5, 0.1, 1.5, 1.5, 1.5]) assert.equal(aislado.agregar(cuadro(y), marco), null);
   const repetido = new Segmentador(regla);
-  const salidas = [1.5, 0.1, 0.2, 1.5, 1.5, 1.5, 1.5]
+  const salidas = [1.5, 0.1, 0.2, 1.5, 1.5, 1.5, 1.5, 1.5]
     .map((y) => repetido.agregar(cuadro(y), marco)).filter(Boolean);
   assert.equal(salidas.length, 1);
 });
@@ -56,7 +56,7 @@ test("sin manos a la vista no hay seña", () => {
 
 test("distingue una seña cortada por tiempo de una que terminó en reposo", () => {
   const seg = new Segmentador();
-  const bien = [1.5, 1.5, 0.5, 0.2, 1.5, 1.5, 1.5, 1.5].map((y) => seg.agregar(cuadro(y), marco)).filter(Boolean);
+  const bien = [1.5, 1.5, 0.5, 0.2, 1.5, 1.5, 1.5, 1.5, 1.5].map((y) => seg.agregar(cuadro(y), marco)).filter(Boolean);
   assert.equal(bien.length, 1);
   assert.equal(seg.cortadaPorTiempo, false);
   // Una mano que nunca baja del nivel de los hombros: solo el límite de 150 cuadros la corta.
@@ -64,4 +64,13 @@ test("distingue una seña cortada por tiempo de una que terminó en reposo", () 
   assert.equal(cortadas.length, 1);
   assert.equal(cortadas[0].length, 150);
   assert.equal(seg.cortadaPorTiempo, true);
+});
+
+test("dos señas con reposo intermedio producen dos cortes", () => {
+  const seg = new Segmentador();
+  const alturas = [1.5, 1.5, 0.2, 0.3, 1.5, 1.5, 1.5, 1.5, 1.5,
+    0.2, 0.3, 1.5, 1.5, 1.5, 1.5, 1.5];
+  const senas = alturas.map((y) => seg.agregar(cuadro(y), marco)).filter(Boolean);
+  assert.equal(senas.length, 2);
+  assert.ok(senas.every((sena) => sena.some((c) => c.manos[1][0][1] < 0.4)));
 });
