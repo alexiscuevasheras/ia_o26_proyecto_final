@@ -70,6 +70,12 @@ function marcoDelCuerpo(cuadros, centroRespaldo = null) {
  */
 // Sin hombros creíbles el centro sale de suponer que la muñeca más baja está en reposo: si la
 // única mano visible es la que se levantó, la seña nunca «sube». Pasa al sentarse muy cerca.
+// Sin ninguna mano a la vista la escala no se puede medir y los hombros nunca resultan creíbles:
+// eso es normal en reposo con las manos fuera de cuadro y no amerita aviso.
+export function faltanHombros(cuadros, marco) {
+  return !marco.hombros && cuadros.some(({ manos }) => manos.some(Boolean));
+}
+
 export const AVISO_SIN_HOMBROS = "No veo bien tus hombros: aléjate hasta que se vean de la cintura "
   + "para arriba, con las manos abajo dentro del cuadro.";
 
