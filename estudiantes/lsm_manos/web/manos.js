@@ -7,6 +7,27 @@ const MUNECA_IZQ = 15;
 const MUNECA_DER = 16;
 const SEPARACION_MINIMA = 0.08; // entre muñecas, en fracción de la imagen: igual que extraer.py
 
+const HOMBRO_IZQ = 11;
+const HOMBRO_DER = 12;
+const HOMBROS_VISIBLES = 0.5;
+// Una mano de verdad tiene su muñeca junto a una muñeca del cuerpo; más lejos que esto (en
+// anchos de hombro) de las dos, es un falso positivo, casi siempre la cara.
+const LEJOS_DEL_CUERPO = 0.8;
+
+/**
+ * Quita las manos que no están en ningún brazo. El detector usa un umbral de 0.1 (el de
+ * extraer.py, pensado para las fotos borrosas de UAEMex) y con una webcam a veces toma la
+ * cara por mano. Solo actúa si el cuerpo trae hombros visibles: sin cuerpo no hay con qué
+ * comparar, y así las fotos de UAEMex (cuerpo casi nunca detectado) no cambian.
+ */
+export function sinManosFantasma(manos, cuerpo) {
+  if (!cuerpo || cuerpo[HOMBRO_IZQ][3] < HOMBROS_VISIBLES || cuerpo[HOMBRO_DER][3] < HOMBROS_VISIBLES) return manos;
+  const distancia = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const ancho = distancia(cuerpo[HOMBRO_IZQ], cuerpo[HOMBRO_DER]);
+  return manos.filter((m) => Math.min(distancia(m[0], cuerpo[MUNECA_IZQ]), distancia(m[0], cuerpo[MUNECA_DER]))
+    <= LEJOS_DEL_CUERPO * ancho);
+}
+
 /** Mano 0 = brazo izquierdo de la persona; igual que lado_de_mano en extraer.py. */
 export function asignarManos(manosDetectadas, cuerpo) {
   const manos = [null, null];
