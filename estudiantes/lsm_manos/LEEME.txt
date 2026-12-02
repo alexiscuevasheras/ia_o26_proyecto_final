@@ -426,7 +426,10 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
        d. Entre seña y seña, bajar LAS DOS manos (a las piernas o fuera de la cámara). Si una
           mano se queda a la altura del pecho, la página no ve el reposo, corta a los 5 s y
           descarta esa repetición (avisa en rojo sobre la cámara).
-       e. «Descargar sesión (.json)» antes de cerrar. Se puede grabar en varias sesiones.
+       e. «Descargar sesión (.json)» antes de cerrar. Se puede grabar en varias sesiones. El
+          esquema que produce `web/grabar.js` (version, alias, inicio, aspecto, muestras, cuadros
+          con cuerpo/manos 2D y 3D) está descrito en `docs/FORMATOS.md`; lo consume
+          `src/lsm/palabras/importar_propios.py`.
        f. Subir el JSON a la subcarpeta «propios» del Drive del equipo, para que todos lo tengan.
      Después, cada quien en su compu (bajando de «propios» todas las sesiones):
        mkdir -p datos/propios   # ahí van los JSON (datos/ no se sube)
