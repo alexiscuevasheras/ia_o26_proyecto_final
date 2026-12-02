@@ -115,3 +115,14 @@ test("avisa cuando no hay hombros creíbles, como al sentarse con la mano junto 
   traductor.agregar({ cuerpo: cuerpo([0.6, 0.6], [0.4, 0.8]), manos: [null, mano(0.4, 0.8)] }, 1);
   assert.equal(traductor.faltanHombros, false);
 });
+
+test("sin manos a la vista o con un centro bueno ya guardado, no avisa", () => {
+  const traductor = new TraductorEnVivo(paridad.modelo, null);
+  // Manos fuera de cuadro: la escala no se mide y los hombros no son creíbles, pero es reposo normal.
+  traductor.agregar({ cuerpo: cuerpo([0.6, 0.9], [0.4, 0.9]), manos: [null, null] }, 1);
+  assert.equal(traductor.faltanHombros, false);
+  traductor.agregar({ cuerpo: cuerpo([0.6, 0.6], [0.4, 0.8]), manos: [null, mano(0.4, 0.8)] }, 1);
+  assert.deepEqual(traductor.centro, [0.5, 0.3]);
+  for (let i = 0; i < 100; i++) traductor.agregar({ cuerpo: null, manos: [null, mano(0.4, 0.5)] }, 1);
+  assert.equal(traductor.faltanHombros, false);
+});

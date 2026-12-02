@@ -5,7 +5,7 @@
 import { cargarDetectores, cicloDeVideo, encenderCamara, HandLandmarker } from "./camara.js";
 import { dibujarEscena } from "./dibujo.js";
 import { leerGlosas } from "./lista_glosas.js";
-import { AVISO_SIN_HOMBROS, marcoEnVivo } from "./secuencias.js";
+import { AVISO_SIN_HOMBROS, faltanHombros, marcoEnVivo } from "./secuencias.js";
 import { Segmentador } from "./segmentador.js";
 
 const PREDETERMINADAS = `BUENOS-DIAS BUENAS-TARDES BUENAS-NOCHES GRACIAS POR-FAVOR NOS-VEMOS ADIOS
@@ -25,6 +25,7 @@ const estado = $("estado");
 const sesion = { version: 1, alias: "", inicio: new Date().toISOString(), aspecto: 4 / 3, muestras: [] };
 let cola = []; // glosas pendientes, con repetición
 let segmentador = new Segmentador();
+let hombrosVistos = false; // con hombros creíbles una vez, el centro guardado ya sirve
 let recientes = [];
 let centro = null;
 let grabando = false;
@@ -89,7 +90,8 @@ function alCuadro(cuadro) {
   recientes = [...recientes, cuadro].slice(-MARCO_VENTANA);
   const marco = marcoEnVivo(recientes, aspecto, centro);
   centro = marco.centro;
-  if (!marco.hombros) avisar(AVISO_SIN_HOMBROS);
+  hombrosVistos ||= Boolean(marco.hombros);
+  if (!hombrosVistos && faltanHombros(recientes, marco)) avisar(AVISO_SIN_HOMBROS);
   const sena = segmentador.agregar(cuadro, marco);
   $("indicacion").dataset.fase = segmentador.enSena ? "activa" : "reposo";
   if (!sena) return;

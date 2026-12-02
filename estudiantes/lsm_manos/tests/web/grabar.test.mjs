@@ -42,6 +42,7 @@ async function pagina(repeticiones = 1) {
     HandLandmarker: { HAND_CONNECTIONS: [] },
     marcoEnVivo: () => ({ centro: [0.5, 0.3], escala: 0.2, hombros: [0.5, 0.3] }),
     AVISO_SIN_HOMBROS: "aléjate",
+    faltanHombros: () => false,
     Segmentador, leerGlosas, Blob,
     URL: { createObjectURL: (blob) => { archivo = blob; return "blob:sesion"; }, revokeObjectURL() {} },
   });

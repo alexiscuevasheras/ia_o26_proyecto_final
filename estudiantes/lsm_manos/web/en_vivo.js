@@ -10,7 +10,7 @@
 import { vectorEntrada } from "./features.js";
 import { adelante } from "./red.js";
 import { adelanteExtracciones, mejoresGlosas } from "./gru.js";
-import { cuadrosAEntrada, extraccionesDeSena, marcoEnVivo, secuencia } from "./secuencias.js";
+import { cuadrosAEntrada, extraccionesDeSena, faltanHombros, marcoEnVivo, secuencia } from "./secuencias.js";
 import { Segmentador } from "./segmentador.js";
 
 export const UMBRAL_NO_SE = 0.3; // punto operativo de resultados/p5_no_se_pagina.json
@@ -70,7 +70,8 @@ export class TraductorEnVivo {
     // cuerpo casi no se detecta). El respaldo de Python también sale solo de hombros.
     const marco = marcoEnVivo(this.recientes, aspecto, this.centro);
     this.centro = marco.hombros ?? this.centro;
-    this.faltanHombros = !marco.hombros;
+    // Con un centro bueno ya guardado la página funciona aunque la ventana no tenga hombros.
+    this.faltanHombros = !this.centro && faltanHombros(this.recientes, marco);
     const enSenaAntes = this.segmentador.enSena;
     const sena = this.segmentador.agregar(cuadro, marco);
     let evento = null;
