@@ -26,6 +26,10 @@ link.
 Las grabaciones propias (JSON de `web/grabar.html`) van a la carpeta «propios» del Drive, porque
 `datos/` no se sube. Hasta hoy hay dos sesiones piloto: p1 (Bernardo, 2026-11-27) y p2 (Nadia),
 con YO, ADIOS, COMER y DORMIR; cada quien registró la suya en la bitácora.
+Bernardo reportó el 2026-12-02 cuatro sesiones nuevas en el Drive (`p3t1` a `p3t4`):
+23 glosas, 10 repeticiones por glosa. Son datos pendientes de N2: confirmar si los cuatro
+alias corresponden a una sola persona, pasar `revisar_sesion` y decidir qué importar.
+Todavía no cuentan como entrenamiento ni completan las 50 glosas previstas.
 
 ## Dónde estamos (para elegir qué atacar)
 
