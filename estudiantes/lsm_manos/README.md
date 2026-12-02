@@ -133,12 +133,10 @@ make publicar-demo   # = PYTHONPATH=src .venv/bin/python -m lsm.publicar_demo (u
 Publica lo que haya en tu carpeta, con o sin commit (el mensaje del repo de la demo dice de qué
 commit salió). `--solo-armar carpeta/` arma el sitio sin subirlo.
 
-**B3, pendiente de publicación y medición humana:** el 2026-12-02 se comprobó que el modelo
-local recalibrado guarda `umbral: 0.3`, mientras el JSON de la demo pública aún guarda `0.0`;
-los demás campos coinciden. La página aplica 0.3 como respaldo, pero Alexis debe publicar el
-modelo recalibrado para que el archivo público refleje la decisión. Nadia debe entregar las
-sesiones N4 de `web/evaluar.html`; con ellas se reportarán cobertura y exactitud entre las
-respuestas, sin escoger un nuevo umbral a partir de los mismos intentos.
+**B3, pendiente de medición humana:** desde el 2026-12-02 el modelo de la demo pública guarda
+`umbral: 0.3` (antes `0.0`; el resto del JSON es idéntico). Falta que Nadia entregue las sesiones
+N4 de `web/evaluar.html`; con ellas se reportarán cobertura y exactitud entre las respuestas, sin
+escoger un nuevo umbral a partir de los mismos intentos.
 
 **Estado de entrega al curso:** `proyecto.toml` ya identifica los tres logins del equipo,
 pero conserva `estado = "propuesta"` y `demo = ""`. Antes del PR de entrega hay que cambiar

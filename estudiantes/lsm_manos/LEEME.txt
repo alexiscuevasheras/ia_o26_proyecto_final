@@ -88,7 +88,8 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
     e949f728b2862a7e  datos/secuencias_uaemex.npz     27,266,092 bytes
     834c8fbe137e8883  datos/secuencias_iteso.npz     241,971,066 bytes
     bc670ba68a7fea79  datos/secuencias_uaemex_recortes.npz 33,186,674 bytes
-    33e66becc4242915  modelos/palabras.json            6,371,766 bytes (P9 compacto de la demo pública)
+    70eae6361b4dde1a  modelos/palabras.json            6,371,766 bytes (P9 compacto, umbral 0.3; demo pública)
+    33e66becc4242915  modelos/palabras.json            6,371,766 bytes (el mismo con umbral 0.0, antes del 2026-12-02)
     14c39d20441e0ba9  modelos/palabras.json           24,611,714 bytes (P9 original, si se reentrena)
     08413a9dc836f1be  modelos/palabras_solo_uaemex.json 23,318,145 bytes (P9 sin ITESO, 2026-11-29)
     57f7a5d79c761933  modelos/animaciones.json         8,765,359 bytes (manos derechas, 2026-11-28)
