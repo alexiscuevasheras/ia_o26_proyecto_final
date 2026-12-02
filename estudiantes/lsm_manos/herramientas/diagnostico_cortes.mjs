@@ -52,12 +52,14 @@ export function simular(clips, regla) {
 }
 
 const REGLA_ANTERIOR = { subir: 1.1, subirEnUnCuadro: 0.5, cuadrosFuertes: 1,
-  cuadrosParaTerminar: 4 };
+  cuadrosParaTerminar: 4, bajar: 1.25 };
 
 // Cuadrícula pequeña alrededor de la regla anterior. Se elige solamente con 01–04.
+// Mantener bajar > subir conserva la histéresis del detector.
 const CANDIDATAS = [1.1, 1.2].flatMap(subir => [0.5, 0.6].flatMap(subirEnUnCuadro =>
-  [4, 5].map(cuadrosParaTerminar => ({ subir, subirEnUnCuadro, cuadrosFuertes: 1,
-    cuadrosParaTerminar }))));
+  [4, 5].flatMap(cuadrosParaTerminar => [1.15, 1.25].filter(bajar => bajar > subir)
+    .map(bajar => ({ subir, subirEnUnCuadro, cuadrosFuertes: 1,
+      cuadrosParaTerminar, bajar })))));
 
 const costoEstructural = m => m.senas_omitidas + m.senas_con_varios_cortes
   + 2 * m.eventos_que_fusionan_senas;
