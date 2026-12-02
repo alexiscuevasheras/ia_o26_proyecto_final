@@ -97,3 +97,35 @@ Se genera de `src/lsm/palabras/vocabulario.csv`:
 ```json
 { "glosas": { "COMER": { "tema": "verbos", "sinonimos": ["comer", "como", "come"] } } }
 ```
+
+## Sesión descargada por `web/grabar.html`
+
+El botón de descarga serializa el objeto de sesión que construye `web/grabar.js`. Incluye puntos
+de MediaPipe, no imágenes ni video:
+
+```json
+{
+  "version": 1,
+  "alias": "p1",
+  "inicio": "2026-11-27T20:32:00.000Z",
+  "aspecto": 1.3333,
+  "muestras": [
+    {
+      "glosa": "COMER",
+      "cuadros": [
+        {
+          "cuerpo": [[x, y, z, visibilidad], ... 33 puntos],
+          "manos": [ [[x, y, z], ... 21 puntos] o null, mano derecha o null ],
+          "cuerpo3d": [[x, y, z], ... 33 puntos],
+          "manos3d": [ [[x, y, z], ... 21 puntos] o null, mano derecha o null ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+`aspecto` es el ancho del video dividido entre su alto. Cada muestra es una repetición ya cortada
+de una glosa; `cuadros` conserva el orden temporal. Las dos entradas de `manos` y `manos3d`
+corresponden a los lados izquierdo y derecho del cuerpo. `importar_propios.py` lee esos cuatro
+campos por cuadro y el aspecto, y convierte las muestras a las matrices del dataset propio.

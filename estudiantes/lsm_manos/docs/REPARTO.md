@@ -63,10 +63,10 @@ Todavía no cuentan como entrenamiento ni completan las 50 glosas previstas.
 | # | tarea | cómo | sube |
 |---|---|---|---|
 | B1 | Prueba final, personas 10 y 11 | El script `p9_prueba_final.py` y su guardia están listos. **Se corre UNA sola vez, cuando el equipo congele el modelo** (después de B6 y N7); el número, con intervalo de confianza, va a la cabecera del README | +0.7 |
-| B2 | Estadística de P8 honesta | ✅ Hecho (`resultados/p8_holm.json` y ajuste de Holm citado en README) | +0.3 |
+| B2 | Estadística de P8 honesta | ✅ Hecho: el README explica que Holm corrige las 23 comparaciones exploratorias y distingue el p crudo frente a P1 (`resultados/p8_holm.json`) | +0.3 |
 | B3 | «No sé» de verdad | El modelo local guarda `umbral: 0.3`; el público todavía guarda `0.0` (verificado 2026-12-02; el resto del JSON coincide). El exportador ya usa por omisión P5 de la página y exige su archivo. Falta que Alexis publique el modelo recalibrado de 6.4 MB y que Bernardo reporte cobertura, top-1 y exactitud entre respuestas con los JSON reales de N4; no elegir otro umbral con las mismas sesiones | +0.4 |
 | B4 | Docker reproducible | ✅ Hecho: `make modelos` y `make docker` funcionan desde un clon limpio | +0.4 |
-| B5 | Documentación al día | README: cabecera con P9 (0.309), el resultado negativo de P10, la simulación en vivo y el modelo compacto de 6.4 MB; comparar contra el estado del arte. Revisar que LEEME y FORMATOS coincidan con el código | +0.5 |
+| B5 | Documentación al día | ✅ README actualizado con P9/P10, simulación en vivo por modo, compresión float16 y comparación con trabajos publicados. Revisión contra exportador/lectores web y `grabar.js`/`importar_propios.py`: adaptación alineada con V y c del ensamble y JSON de sesión documentado en `docs/FORMATOS.md` | +0.5 |
 | B6 | Mejorar el segmentador | Diagnóstico y selección reproducibles ✅; la candidata fue rechazada por aumentar fusiones 8→9 en 05–06. Falta una candidata que pase la regla o validación real con cámara | +0.5 |
 | B7 | Más cuadros por segundo | ✅ Comparación anterior/actual con cámara falsa en 07–09, 40 señas por persona (`resultados/b7_recortes.json`). Búsquedas −8.3 %, FPS −1.4 %, top-1 +3.3 pp y cobertura −3.3 pp: no pasa el criterio fijado y no justifica cambiar la regla | +0.2 |
 

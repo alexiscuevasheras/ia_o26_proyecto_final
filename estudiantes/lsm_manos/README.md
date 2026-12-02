@@ -18,13 +18,15 @@ traducción gramatical completa, y la página lo dice.
 Además de reconocer, el sistema ataca el problema de fondo que medimos: **la exactitud cae con
 personas que el modelo no vio.**
 1. **Se adapta a quien lo usa.** Cuando la persona corrige una palabra, la página reentrena en
-   el navegador la capa de salida de la GRU con descenso de gradiente (experimentos E8 y P4).
+   el navegador la capa de salida del ensamble (matrices V y c) con descenso de gradiente.
+   P4 en Python todavía es un piloto de una sola GRU con cuatro glosas; no mide esa adaptación
+   del ensamble que usa la página.
 2. **Dice «no sé».** En lugar de inventar una palabra, ofrece sus 3 mejores opciones. El umbral
    operativo es 0.30, elegido de la curva de validación por persona de P5 y guardado también en
    `modelos/palabras.json` al recalibrar con `resultados/p5_no_se_pagina.json`.
 
 > Estado: en desarrollo. Los números de este README salen de `resultados/*.json`. P1–P3 y
-> P5–P9 están corridos; P4 tiene solo una prueba piloto con cuatro glosas propias. La prueba
+> P5–P10 están corridos; P4 tiene solo una prueba piloto con cuatro glosas propias. La prueba
 > final con las personas reservadas y las evaluaciones humanas siguen pendientes.
 
 ## Cómo correrlo
@@ -151,7 +153,7 @@ desde `estudiantes/lsm_manos/`. El enlace de esta sección no sustituye el campo
 | TCN desde cero | `src/redneuronal/convolucional.py` | convoluciones temporales dilatadas (1, 2, 4) con residuales; resumen [media; máximo]; gradiente comprobado con diferencias finitas |
 | Features de letras | `src/lsm/features.py` | mano centrada en la muñeca, escalada por la palma, espejo canónico |
 | Features de señas | `src/lsm/palabras/secuencias.py` | 16 momentos × 126 números: muñecas en el marco de los hombros + forma de cada mano; la red les agrega ángulos de los dedos y distancias entre puntas |
-| Modelo de palabras | `src/lsm/palabras/modelos.py` | ensamble (P9): 6 GRU (3 semillas, hacia adelante y al revés) + 3 TCN + regresión ridge sobre resúmenes en el tiempo, una sola capa softmax; entrenado con 3 extracciones de cada seña y probado promediándolas |
+| Modelo de palabras | `src/lsm/palabras/modelos.py` | ensamble (P9): 6 GRU (3 semillas, hacia adelante y al revés) + 3 TCN + regresión ridge sobre resúmenes en el tiempo, una sola capa softmax; entrenado con 3 extracciones de cada seña y probado promediándolas; exportación compacta float16 de 6.37 MB sin cambios top-1 al compararla con el original (`resultados/compresion_modelo.json`; mide fidelidad en datos vistos, no generalización) |
 | En el navegador | `web/secuencias.js`, `web/gru.js`, `web/red.js` | lo mismo que Python; pruebas de paridad a 1e-5 |
 | Cámara | `web/camara.js` | MediaPipe en cada cuadro; si falta una mano cuya muñeca se ve, la busca en 6 recortes (como `extraer.py --recortes`) |
 | En vivo | `web/segmentador.js`, `web/en_vivo.js` | corta de reposo a reposo, distingue deletreo de palabras, «no sé» |
@@ -174,11 +176,14 @@ elegir nada.
 - **Palabras** (`resultados/p*.json`; azar con 249 glosas: 0.004):
 
   El README distingue la selección de modelos (P1–P10) de la tubería en vivo. P10 no encontró
-  una receta que superara la regla de selección; la simulación actualizada del segmentador en
-  personas 01–04 elige entre reglas de inicio y 05–06 valida sin reajuste; el detalle está en
-  `resultados/segmentador_seleccion_validacion.json`. Evalúa cobertura de cortes, no exactitud
-  de reconocimiento. La comparación de velocidad de Chrome necesita las fotos crudas, que no
-  están incluidas en Git; el simulador registra decisiones y búsquedas cuando se ejecuta.
+  una receta que superara la regla de selección. En la simulación de la tubería completa con
+  fotos de UAEMex 07–09 y Chrome falso, el modo «cuadros» obtuvo top-1 0.193 a 8.25 cuadros/s;
+  al simular cámara en tiempo real (15 fotos/s), top-1 fue 0.120 a 13.86 cuadros/s y Chrome vio
+  el 62 % de las fotos. `resultados/simulacion_vivo.json` separa esos modos y las etapas: con
+  cortes exactos, el modelo JS llega a 0.309. Las personas 07–09 ya se usaron en P9; esto no es
+  una evaluación independiente ni una prueba con webcam física o usuarios. La simulación
+  actualizada del segmentador elige reglas con 01–04 y valida sin reajuste con 05–06; mide
+  cobertura de cortes, no exactitud de reconocimiento (`resultados/segmentador_seleccion_validacion.json`).
 
   | Experimento | Qué mide | Resultado (top-1) |
   |---|---|---|
@@ -193,7 +198,7 @@ elegir nada.
   | P5, ensamble de P9 + ITESO | el modelo de la página | acierta **0.350** (señas de UAEMex, personas nuevas; el de P8, 0.229; la GRU sola con ITESO, 0.110); ECE 0.052 sin calibrar, 0.063 calibrado (temperatura 1.22); con umbral operativo 0.3 responde al 42 % y acierta el 55 % de las respondidas; AUROC 0.519. Es una elección exploratoria, no una garantía en vivo |
   | P6 | diagnóstico con personas conocidas (división al azar) | UAEMex 0.121; ITESO 0.974; ITESO con 7 ejemplos por glosa 0.876 |
   | P7 | umbral de manos de MediaPipe 0.3 → 0.1 en UAEMex | cuadros sin mano de 26.9 % a 15.1 %; GRU de 0.107 a 0.146 (8 de 9 personas mejoran, Wilcoxon p = 0.008) |
-  | P8 | mejoras a la GRU, UAEMex, mismas particiones que P1 | ensamble **0.276 ± 0.090 (top-5 0.493)** frente a 0.175 del ensamble base de 3 GRU; frente a la GRU individual de P1 (0.146) mejoran las 9 personas (Wilcoxon p cruda = 0.004). Por partes: geometría de la mano + 3 semillas 0.210; + apagar cuadros 0.230; + cabeza lineal 0.253; con 6 GRU y la cabeza lineal con aumento 0.276. Estas comparaciones son exploratorias: ninguna de las 23 comparaciones contra la referencia inmediata conserva p < 0.05 tras Holm (`resultados/p8_holm.json`) |
+  | P8 | mejoras a la GRU, UAEMex, mismas particiones que P1 | ensamble **0.276 ± 0.090 (top-5 0.493)** frente a 0.175 del ensamble base de 3 GRU; frente a la GRU individual de P1 (0.146) mejoran las 9 personas (Wilcoxon p cruda = 0.004). Por partes: geometría de la mano + 3 semillas 0.210; + apagar cuadros 0.230; + cabeza lineal 0.253; con 6 GRU y la cabeza lineal con aumento 0.276. Son comparaciones exploratorias por variantes contra su referencia inmediata: al corregir las 23 pruebas con Holm, ninguna conserva p < 0.05 (`resultados/p8_holm.json`); el p = 0.004 frente a P1 es crudo y tampoco prueba por sí solo una mejora confirmatoria |
   | P8, extracción | buscar manos en recortes ampliados | cuadros sin mano de 15.1 % a 3.9 %; el ensamble sube a 0.296, pero solo mejoran 5 de 9 personas (p = 0.16): no se adoptó así (P9 sí lo aprovecha) |
   | P9, selección (personas 01–06) | tres familias de ideas y su combinación, contra P8 en los mismos pliegues (0.309) | 3 extracciones de cada seña 0.377; + GRU con coseno, reemplazo y abandono + 3 TCN, en tercios: **0.405 (top-5 0.653)**, mejoran 6 de 6 |
   | P9, confirmación (personas 07–09, una vez) | el candidato congelado contra P8 | **0.211 → 0.309** (top-5 0.412 → 0.554); mejoran las 3 personas. En las 9 personas 0.276 → 0.373 (optimista: incluye las de selección) |
@@ -225,6 +230,22 @@ elegir nada.
   `src/lsm/palabras/experimentos/p9_prueba_final.py`, pero las personas reservadas 10/11 de
   UAEMex y 18/20 de D1 se evalúan una sola vez, tras congelar la receta. El script exige
   `--ejecutar-final` y se niega a sobrescribir el resultado.
+
+### B6: criterio para cerrar la evaluación del segmentador
+
+La regla candidata `subirEnUnCuadro: 0.5` ya está en `web/segmentador.js`. La simulación
+con puntos extraídos (`resultados/segmentador_seleccion_validacion.json`) la eligió con
+01–04 y la evaluó sin reajuste en 05–06; no ejecutó MediaPipe ni Chrome. En 05–06 obtuvo
+78.2 % de cobertura, 23 eventos extra en 486 señas (4.7 %) y error mediano de bordes de
+3 cuadros; el comparador anterior obtuvo 76.7 %, 20 eventos (4.1 %) y 3 cuadros.
+
+Antes de cerrar B6, repetir ambas reglas por la cámara falsa de Chrome sobre clips originales
+de 01–06, sin retocar la regla durante la corrida. Criterio operativo propuesto: en 05–06, la
+cobertura debe superar al comparador por al menos 1 punto porcentual, los eventos extra deben
+ser ≤5 por cada 100 señas y el error mediano de bordes ≤3 cuadros. Se fija después de conocer
+la simulación de puntos; por eso la corrida de cámara verifica la integración y no cuenta como
+confirmación independiente. Los puntos ya cumplen los umbrales, pero no sustituyen la corrida
+de Chrome: hasta tenerla, B6 sigue pendiente de validación con cámara.
 
 ### Comparación con trabajos publicados
 
