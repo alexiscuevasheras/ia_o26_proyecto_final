@@ -517,3 +517,14 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
 
 Instrucción para agentes: antes de afirmar algo sobre el proyecto, verifícalo en el código o en
 resultados/*.json; este archivo describe el estado del 2026-11-25 y puede haber quedado viejo.
+
+Avance 2026-12-02 — B7, cámara falsa de Chrome
+  UAEMex crudo quedó descargado localmente en datos/crudos/uaemex (31,417 archivos;
+  datos/ está ignorado por Git). Se compararon ambas reglas en las mismas 40 señas
+  por persona de UAEMex 07–09, con cámara falsa de Chrome y el modelo público.
+  resultados/b7_recortes.json resume: búsquedas por cuadro 1.266→1.161 (−8.3 %),
+  FPS 21.32→21.03 (−1.4 %), top-1 37.5→40.8 % (+3.3 pp), cobertura
+  80.8→77.5 % (−3.3 pp). No cumple el criterio fijado (+10 % FPS, −20 % búsquedas,
+  caídas máximas de 1 pp en top-1 y cobertura); no se cambió la regla de producción.
+  Es exploratorio: 07–09 ya se usaron en P9 y Chrome sin interfaz no equivale a la
+  cámara física de cada usuario. Personas 10–11 no se cargaron.

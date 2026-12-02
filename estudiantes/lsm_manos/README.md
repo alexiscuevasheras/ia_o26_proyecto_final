@@ -236,3 +236,17 @@ para nuestras mejoras es P8 frente a P9 sobre las mismas personas 07–09.
 ## Créditos
 
 Ver `docs/DATOS.md` para las citas de los datasets (D1, UAEMex, MX-ITESO-100) y de MediaPipe.
+
+### B7: rendimiento de búsqueda en recortes
+
+La comparación está en `resultados/b7_recortes.json`. Se pasaron 40 señas por persona
+de UAEMex 07–09 por la cámara falsa de Chrome, con el mismo modelo y las mismas
+imágenes para ambas reglas. La regla actual redujo 8.3 % las búsquedas en recortes
+por cuadro, mientras los FPS bajaron 1.4 % (21.32→21.03). El top-1 subió 3.3 puntos
+(37.5→40.8 %) y la cobertura de cortes bajó 3.3 puntos (80.8→77.5 %).
+
+El criterio fijado pedía al menos 10 % más FPS, 20 % menos búsquedas y una caída
+menor a un punto en top-1 y cobertura. La comparación no lo cumple, así que no
+justifica cambiar la regla de producción. Es una medición exploratoria: 07–09 ya
+habían participado en P9 y Chrome corrió sin interfaz; no equivale al rendimiento
+en la cámara física de cada usuario.
