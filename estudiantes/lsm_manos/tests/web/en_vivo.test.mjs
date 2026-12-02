@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 import { TraductorEnVivo } from "../../web/en_vivo.js";
 import { asignarManos, buscarRecortes, decisionRecortes, decisionRecortesAnterior,
-  faltaManoVisible, manosEnRecortes } from "../../web/manos.js";
+  faltaManoVisible, manosEnRecortes, sinManosFantasma } from "../../web/manos.js";
 
 const paridad = JSON.parse(readFileSync(new URL("../../web/fixtures/paridad_palabras.json", import.meta.url)));
 const mano = (x, y) => Array.from({ length: 21 }, (_, i) => [x + 0.001 * i, y - 0.004 * i, 0]);
@@ -125,4 +125,15 @@ test("sin manos a la vista o con un centro bueno ya guardado, no avisa", () => {
   assert.deepEqual(traductor.centro, [0.5, 0.3]);
   for (let i = 0; i < 100; i++) traductor.agregar({ cuerpo: null, manos: [null, mano(0.4, 0.5)] }, 1);
   assert.equal(traductor.faltanHombros, false);
+});
+
+test("una «mano» lejos de las dos muñecas del cuerpo (la cara) se descarta", () => {
+  const c = cuerpo([0.62, 0.75], [0.4, 0.45]); // brazo derecho arriba, izquierdo en reposo
+  const real = mano(0.4, 0.45);
+  const cara = mano(0.5, 0.15);
+  assert.deepEqual(sinManosFantasma([real, cara], c), [real]);
+  // Sin cuerpo, o con hombros poco visibles, no hay con qué comparar y no se toca.
+  assert.equal(sinManosFantasma([real, cara], null).length, 2);
+  const borroso = c.map((p, i) => (i === 11 ? [...p.slice(0, 3), 0.2] : p));
+  assert.equal(sinManosFantasma([real, cara], borroso).length, 2);
 });
