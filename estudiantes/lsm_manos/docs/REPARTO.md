@@ -1,4 +1,4 @@
-# Reparto del trabajo (actualizado el 2026-12-01; ajústenlo entre los tres)
+# Reparto del trabajo (actualizado el 2026-12-02; ajústenlo entre los tres)
 
 ## Cómo se evalúa
 
@@ -38,9 +38,15 @@ Todavía no cuentan como entrenamiento ni completan las 50 glosas previstas.
 - Reconocimiento de palabras, persona nueva: top-1 0.309 en UAEMex 07–09 (P9,
   `resultados/p9_confirmacion.json`). P10 probó seis ideas más y ninguna pasó la regla
   (`resultados/p10_seleccion.json`): el modelo ya no es el cuello de botella.
-- La página en vivo, simulada con fotos del dataset, da 0.193 contra 0.309 sin la página
-  (`resultados/simulacion_vivo.json`). Lo que se pierde está en el **segmentador**, que solo corta
-  ~65 % de las señas, y en los cortes corridos 1–2 cuadros. Ahí está la mejora más grande.
+- La página, **simulada** con fotos del dataset y cámara falsa, da 0.193 en modo «cuadros» y
+  0.120 en tiempo real contra 0.309 sin la página (`resultados/simulacion_vivo.json`). Esa
+  simulación es de antes de la regla nueva del segmentador (B6) y reutiliza 07–09. Lo que se
+  pierde está en el **segmentador** (en modo «cuadros» corta ~65 % de las señas) y en los cortes
+  corridos 1–2 cuadros.
+- Con 43 glosas en vez de 249 la misma simulación da 0.315 («cuadros») y 0.166 (tiempo real)
+  (`resultados/simulacion_vivo_vocabulario.json`): con cámara el problema es cortar, no elegir.
+- Una revisión del 2026-12-02 (código, documentación y avatar) dejó las tareas N8–N13 y
+  B8–B13 de abajo.
 - Las personas 07–09 ya se usaron varias veces; el único número limpio que queda es la prueba
   final con las personas 10 y 11 (B1).
 
@@ -59,6 +65,12 @@ Todavía no cuentan como entrenamiento ni completan las 50 glosas previstas.
 | N5 | Evaluar el avatar | 5–10 personas en `web/evaluar_avatar.html`; resumir con `analizar_avatar.py` y reportar el % de acierto por tipo de clip | +0.2 |
 | N6 | Centro de respaldo en el grabador | `web/grabar.js` tiene el mismo patrón del «último centro bueno» que se corrigió en `web/en_vivo.js` y `secuencias.js` (solo recordar un centro medido en hombros creíbles). Alinearlo y agregar su prueba | +0.1 |
 | N7 | Entrenar con cortes corridos | La simulación muestra que correr 1–2 cuadros el inicio o el fin de una seña cuesta ~5 puntos. Probar un aumento que desplace los cortes ±2 cuadros al entrenar, eligiendo solo con 01–06 como en P10 | +0.3 |
+| N8 | Qué señas confunde el modelo | `src/lsm/palabras/analizar_errores.py`: con las probabilidades por persona que ya guarda `datos/p9_confirmacion_cache/` (pliegues 07–09), acierto por glosa y los 20 pares más confundidos → `resultados/errores_por_glosa.json`, con `tests/test_analizar_errores.py` sobre datos sintéticos. Un párrafo en `NOTAS_ESTUDIO.md` que explique los pares por forma de mano, lugar y movimiento. Sirve para una diapositiva | +0.3 |
+| N9 | Medir voz → señas | Esa mitad del traductor no tiene ningún número. 40 frases cotidianas con sus glosas esperadas en `tests/web/frases.test.mjs`; un script mide sobre `web/texto_a_glosas.js` el % de palabras con seña contra deletreadas → `resultados/cobertura_voz.json`. Corregir 2–3 huecos de lematización que salgan y reportar antes/después | +0.3 |
+| N10 | Grabador sin etiquetas cruzadas | Además de N6: (a) «Saltar palabra» no reinicia el segmentador (`web/grabar.js`, función de saltar), así que una seña a medias se guarda con la glosa siguiente; reiniciarlo. (b) Guardar el tiempo `t` (ms) de cada cuadro en la sesión, para que el avatar pueda usar grabaciones propias a su ritmo real (documentarlo en `docs/FORMATOS.md`). Pruebas en `tests/web/grabar.test.mjs` | +0.2 |
+| N11 | Correcciones que no se duplican | En `web/senas.js` (`confirmar`), tocar una opción y luego corregir a otra deja dos ejemplos con etiquetas contradictorias en la adaptación; guardar el ejemplo de cada ficha y quitar el anterior (`adaptacion.quitar`). En `web/practicar.js`, «Reiniciar» borra también las correcciones del modo traducir: quitar solo los ejemplos de la práctica. Con pruebas | +0.2 |
+| N12 | Avatar sin volteos ni manos congeladas | En `src/lsm/palabras/animaciones.py`: (a) `sin_giros`, como `sin_saltos` pero sobre el giro del marco de la mano: un cuadro que gira >60° y regresa es un volteo de MediaPipe y se marca faltante; (b) no tirar la forma interpolada en huecos de hasta ~6 cuadros (`clip_de_muestra` la descarta con `ok = visto[…]` y el avatar congela la mano); (c) en `web/cinematica.js`, `LIMITES.abduccion` de ±15° a ±25° (recorta 35 % de los dedos y junta la mano como mitón). Agregar esas métricas a `revisar_animaciones.py` y regenerar `animaciones.json` | +0.3 |
+| N13 | Tarjeta del modelo | `docs/TARJETA_MODELO.md`: uso previsto, datasets y licencias, cuántas personas, métricas (cada número con su json), límites (sin gramática, luz, personas de entrenamiento) y privacidad; enlazarla desde el README | +0.2 |
 
 ### Bernardo
 
@@ -71,6 +83,12 @@ Todavía no cuentan como entrenamiento ni completan las 50 glosas previstas.
 | B5 | Documentación al día | ✅ README actualizado con P9/P10, simulación en vivo por modo, compresión float16 y comparación con trabajos publicados. Revisión contra exportador/lectores web y `grabar.js`/`importar_propios.py`: adaptación alineada con V y c del ensamble y JSON de sesión documentado en `docs/FORMATOS.md` | +0.5 |
 | B6 | Mejorar el segmentador | Nueva regla de cortes adoptada: pasa el criterio exploratorio sobre puntos 01–06 y reduce fusiones 8→6 en 05–06. Falta comprobar la integración y el reconocimiento con cámara antes de cerrar B6 | +0.5 |
 | B7 | Más cuadros por segundo | ✅ Comparación anterior/actual con cámara falsa en 07–09, 40 señas por persona (`resultados/b7_recortes.json`). Búsquedas −8.3 %, FPS −1.4 %, top-1 +3.3 pp y cobertura −3.3 pp: no pasa el criterio fijado y no justifica cambiar la regla | +0.2 |
+| B8 | Docker que sirve la demo solo | Hoy `docker compose up --build` sin `make modelos` antes deja la página sin modelos; si el profesor lo corre así, «la demo no responde». Que `main.py` llame a `lsm.descargar_modelos` si faltan (copiar `src/` en el Dockerfile; el volumen de modelos no puede ser `:ro`) y `tests/test_main.py` que levante el servidor y pida `/web/` | +0.5 |
+| B9 | Comprobar la demo pública | `src/lsm/revisar_demo.py` y `make revisar-demo`: pide cada página y los 5 modelos de la URL pública y compara tamaño y huella con `HUELLAS`. Correrlo después de cada `publicar-demo` y antes de T4 (fila de bitácora) | +0.3 |
+| B10 | Documentación después del 2 de diciembre | La revisión encontró cifras viejas o sin json: «fusiones 8→9» ya no tiene fuente (README, LEEME, REPARTO); LEEME aún dice que `segmentador.js` conserva su regla y que «una GRU» reconoce palabras; `NOTAS_ESTUDIO.md` cita 0.229/ECE 0.110 de `p5_no_se_pagina.json` (hoy 0.350/0.052), dice «la cámara en vivo no hace recortes» (sí hace) y le falta una sección de simulación en vivo, B6 y el umbral publicado; el «98 % ITESO» es 0.974 en `p6_personas_conocidas.json`; el 40.8 % de B7 es con personas que el modelo vio al entrenar; el umbral 0.3 se eligió con los mismos datos de 01–09; nada documenta los cambios de la página del 2 de diciembre (aviso de encuadre, mano fantasma, avatar). Corregirlo y agregar `tests/test_readme_numeros.py`, que exija que cada cifra de «Evaluación» exista en `resultados/` | +0.4 |
+| B11 | Segmentador después de un corte por tiempo | Tras cortar por `MAXIMO` con la mano arriba, `web/segmentador.js` empieza otra seña al cuadro siguiente: en `grabar.js` esa cola se guarda como muestra válida y en vivo se clasifica aparte. Exigir reposo antes de un nuevo inicio, con prueba en `tests/web/segmentador.test.mjs` | +0.2 |
+| B12 | Avatar con grabaciones propias y giros suaves | (a) Interpolar y suavizar las manos como giro de la palma (slerp) más ángulos de dedos, no como promedio de puntos (`remuestrear_en_tiempo`/`interpolar_faltantes` en `animaciones.py`, `suavizar`/`mezclarManos` en `web/avatar.js`): promediar puntos encoge la mano al girar. (b) Usar sesiones propias para sus glosas: `PRIORIDAD["propio"]` hoy es la más baja y la condición `None if es_iteso else CUADROS_UAEMEX` remuestrearía las propias como fotos (debe ser `dataset == "uaemex"`). Medir antes/después con `revisar_animaciones.py` | +0.4 |
+| B13 | Curva de aprendizaje por personas | Con solo 01–06: dejar una fuera y entrenar con 1, 2, 3 y 5 personas (modelo chico de P9, menos épocas) → `resultados/curva_personas.json` y su gráfica. Respalda que el cuello de botella son los datos y justifica N2 | +0.4 |
 
 ### Los tres
 
@@ -82,6 +100,13 @@ Todavía no cuentan como entrenamiento ni completan las 50 glosas previstas.
 | T4 | PR de entrega al repo del curso: `estado = "entrega"`, `demo = "https://alexiscuevasheras.github.io/lsm-manos-demo/"`, `revisar.py` en ✅ y Docker construyendo | requisito |
 
 Alexis revisa los PRs y publica la demo (`make publicar-demo`) cuando se mergea algo.
+
+### Antes de entregar (riesgos de calificación)
+
+- `proyecto.toml` sigue en `estado = "propuesta"` y `demo = ""`: en la entrega `revisar.py` fallaría (T4).
+- `revisar.py` avisa que el equipo es de 3: dejar por escrito el permiso del profesor (fila de bitácora con evidencia).
+- Cada quien: confirmar que el correo de `git config user.email` está verificado en su cuenta de GitHub, o sus commits no cuentan como suyos.
+- Toda sesión sin commit (grabar, probar en vivo, evaluar el avatar) necesita su fila de bitácora con evidencia sin caras.
 
 Cada viernes revisamos la bitácora y los PRs abiertos y reajustamos el reparto si hace falta.
 
