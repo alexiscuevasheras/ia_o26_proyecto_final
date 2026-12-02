@@ -104,7 +104,6 @@ Alexis revisa los PRs y publica la demo (`make publicar-demo`) cuando se mergea 
 ### Antes de entregar (riesgos de calificación)
 
 - `proyecto.toml` sigue en `estado = "propuesta"` y `demo = ""`: en la entrega `revisar.py` fallaría (T4).
-- `revisar.py` avisa que el equipo es de 3: dejar por escrito el permiso del profesor (fila de bitácora con evidencia).
 - Cada quien: confirmar que el correo de `git config user.email` está verificado en su cuenta de GitHub, o sus commits no cuentan como suyos.
 - Toda sesión sin commit (grabar, probar en vivo, evaluar el avatar) necesita su fila de bitácora con evidencia sin caras.
 
