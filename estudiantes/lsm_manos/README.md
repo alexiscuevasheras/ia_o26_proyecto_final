@@ -18,7 +18,9 @@ traducción gramatical completa, y la página lo dice.
 Además de reconocer, el sistema ataca el problema de fondo que medimos: **la exactitud cae con
 personas que el modelo no vio.**
 1. **Se adapta a quien lo usa.** Cuando la persona corrige una palabra, la página reentrena en
-   el navegador la capa de salida de la GRU con descenso de gradiente (experimentos E8 y P4).
+   el navegador la capa de salida del ensamble (matrices V y c) con descenso de gradiente.
+   P4 en Python todavía es un piloto de una sola GRU con cuatro glosas; no mide esa adaptación
+   del ensamble que usa la página.
 2. **Dice «no sé».** En lugar de inventar una palabra, ofrece sus 3 mejores opciones. El umbral
    operativo es 0.30, elegido de la curva de validación por persona de P5 y guardado también en
    `modelos/palabras.json` al recalibrar con `resultados/p5_no_se_pagina.json`.
@@ -217,6 +219,22 @@ elegir nada.
   `src/lsm/palabras/experimentos/p9_prueba_final.py`, pero las personas reservadas 10/11 de
   UAEMex y 18/20 de D1 se evalúan una sola vez, tras congelar la receta. El script exige
   `--ejecutar-final` y se niega a sobrescribir el resultado.
+
+### B6: criterio para cerrar la evaluación del segmentador
+
+La regla candidata `subirEnUnCuadro: 0.5` ya está en `web/segmentador.js`. La simulación
+con puntos extraídos (`resultados/segmentador_seleccion_validacion.json`) la eligió con
+01–04 y la evaluó sin reajuste en 05–06; no ejecutó MediaPipe ni Chrome. En 05–06 obtuvo
+78.2 % de cobertura, 23 eventos extra en 486 señas (4.7 %) y error mediano de bordes de
+3 cuadros; el comparador anterior obtuvo 76.7 %, 20 eventos (4.1 %) y 3 cuadros.
+
+Antes de cerrar B6, repetir ambas reglas por la cámara falsa de Chrome sobre clips originales
+de 01–06, sin retocar la regla durante la corrida. Criterio operativo propuesto: en 05–06, la
+cobertura debe superar al comparador por al menos 1 punto porcentual, los eventos extra deben
+ser ≤5 por cada 100 señas y el error mediano de bordes ≤3 cuadros. Se fija después de conocer
+la simulación de puntos; por eso la corrida de cámara verifica la integración y no cuenta como
+confirmación independiente. Los puntos ya cumplen los umbrales, pero no sustituyen la corrida
+de Chrome: hasta tenerla, B6 sigue pendiente de validación con cámara.
 
 ### Comparación con trabajos publicados
 
