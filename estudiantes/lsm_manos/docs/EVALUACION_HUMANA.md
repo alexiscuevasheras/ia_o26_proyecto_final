@@ -43,7 +43,9 @@ PYTHONPATH=src .venv/bin/python -m lsm.palabras.analizar_vivo \
   datos/evaluaciones/evaluacion_*.json --salida resultados/humana_senas.json
 ```
 
-El script informa top-1, top-3 y «no sé» por alias y fase; en el total cada persona pesa igual.
+El script informa top-1, top-3, «no sé», cobertura y exactitud entre las respuestas emitidas
+por alias y fase; en el total cada persona pesa igual. Si una persona no obtiene ninguna
+respuesta, su exactitud entre las respondidas queda sin valor, no en cero.
 El intervalo Wilson por intentos es descriptivo porque las señas de una persona pueden estar
 correlacionadas. No generes un resultado con datos ficticios para presentarlo como prueba humana.
 

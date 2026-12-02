@@ -92,7 +92,8 @@ PYTHONPATH=src .venv/bin/python -m lsm.palabras.analizar_vivo \
   datos/evaluaciones/evaluacion_*.json --salida resultados/humana_senas.json
 ```
 
-El resumen informa top-1, top-3 y frecuencia de «no sé» antes y después de corregir,
+El resumen informa top-1, top-3, cobertura (fracción respondida), exactitud entre las
+respondidas y frecuencia de «no sé» antes y después de corregir,
 por alias; en la media cada persona pesa igual. Revisa los registros antes de versionar
 el resultado: todavía no hay sesiones humanas publicadas en `resultados/`.
 
@@ -128,6 +129,13 @@ make publicar-demo   # = PYTHONPATH=src .venv/bin/python -m lsm.publicar_demo (u
 
 Publica lo que haya en tu carpeta, con o sin commit (el mensaje del repo de la demo dice de qué
 commit salió). `--solo-armar carpeta/` arma el sitio sin subirlo.
+
+**B3, pendiente de publicación y medición humana:** el 2026-12-02 se comprobó que el modelo
+local recalibrado guarda `umbral: 0.3`, mientras el JSON de la demo pública aún guarda `0.0`;
+los demás campos coinciden. La página aplica 0.3 como respaldo, pero Alexis debe publicar el
+modelo recalibrado para que el archivo público refleje la decisión. Nadia debe entregar las
+sesiones N4 de `web/evaluar.html`; con ellas se reportarán cobertura y exactitud entre las
+respuestas, sin escoger un nuevo umbral a partir de los mismos intentos.
 
 **Estado de entrega al curso:** `proyecto.toml` ya identifica los tres logins del equipo,
 pero conserva `estado = "propuesta"` y `demo = ""`. Antes del PR de entrega hay que cambiar
