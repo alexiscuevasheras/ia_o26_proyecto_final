@@ -1,4 +1,4 @@
-# Reparto del trabajo (actualizado el 2026-11-30; ajústenlo entre los tres)
+# Reparto del trabajo (actualizado el 2026-12-01; ajústenlo entre los tres)
 
 ## Cómo se evalúa
 

@@ -129,3 +129,20 @@ de MediaPipe, no imágenes ni video:
 de una glosa; `cuadros` conserva el orden temporal. Las dos entradas de `manos` y `manos3d`
 corresponden a los lados izquierdo y derecho del cuerpo. `importar_propios.py` lee esos cuatro
 campos por cuadro y el aspecto, y convierte las muestras a las matrices del dataset propio.
+
+## Calibración y diagnóstico de cámara (2026-12-01)
+
+`exportar recalibrar entrada salida --no-se resultados/p5_no_se_pagina.json` actualiza
+solo `temperatura` y `umbral`. Para el resultado P5 de la página, el operativo es 0.30;
+los pesos compactos se conservan. Recalibrar una copia local no actualiza la demo pública
+ni las huellas de descarga: su publicación debe coordinarse con Alexis.
+
+La simulación del navegador agrega `decisionesRecortes`, un mapa por motivo con
+`cuadros` y `busquedas`. Permite distinguir el reposo de una mano ausente durante
+la seña. El segmentador inicia con dos cuadros por encima de la línea 1.1 o uno
+por encima de 0.5; termina tras cuatro cuadros bajo 1.25. Todas las alturas son
+relativas al marco corporal. `cuadrosFuertes` permite comparar persistencia del inicio.
+
+`segmentador_seleccion_validacion.json` contiene un diagnóstico con puntos extraídos
+y marco fijo. 01–04 elige y 05–06 comprueba; estas últimas ya se usaron antes, por lo
+que no constituye una evaluación independiente ni mide exactitud en cámara.
