@@ -59,9 +59,10 @@ export function cuadroDe(rManos, rCuerpo) {
  * imagen completa, luego las nuevas. Cuesta hasta 6 detecciones más, así que solo se
  * busca cuando falta una mano cuya muñeca sí se ve (ver faltaManoVisible).
  */
-function manosConRecortes(detector, video, rManos, cuadro, lienzo, enSena, alDecidirRecortes) {
+function manosConRecortes(detector, video, rManos, cuadro, lienzo, enSena, alDecidirRecortes,
+  decidirRecortes) {
   const completas = rManos.landmarks.map(aArreglos);
-  const decision = decisionRecortes(cuadro, enSena, video.videoWidth / video.videoHeight);
+  const decision = decidirRecortes(cuadro, enSena, video.videoWidth / video.videoHeight);
   alDecidirRecortes?.(decision);
   if (!decision.buscar) return cuadro.manos;
   const [ancho, alto] = [video.videoWidth, video.videoHeight];
@@ -85,7 +86,7 @@ export async function encenderCamara(video, lienzo) {
  * igual que las fotos y videos del entrenamiento; el espejo es solo CSS.
  */
 export function cicloDeVideo(video, [detectorManos, detectorCuerpo, detectorRecortes], alCuadro, alError,
-  { enSena = () => false, alDecidirRecortes = null } = {}) {
+  { enSena = () => false, alDecidirRecortes = null, decidirRecortes = decisionRecortes } = {}) {
   let ultimoTiempo = -1;
   const lienzoRecorte = detectorRecortes ? document.createElement("canvas") : null;
   const paso = () => {
@@ -97,7 +98,7 @@ export function cicloDeVideo(video, [detectorManos, detectorCuerpo, detectorReco
         const cuadro = cuadroDe(rManos, detectorCuerpo.detectForVideo(video, t));
         if (detectorRecortes) {
           cuadro.manosRecortes = manosConRecortes(detectorRecortes, video, rManos, cuadro, lienzoRecorte,
-            enSena(), alDecidirRecortes);
+            enSena(), alDecidirRecortes, decidirRecortes);
         }
         alCuadro(cuadro);
       } catch (error) { // un cuadro con error no debe detener la página
