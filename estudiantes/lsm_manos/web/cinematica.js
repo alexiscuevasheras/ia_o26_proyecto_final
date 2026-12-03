@@ -280,3 +280,78 @@ export function limitarMuneca(mano, codo, muneca, maximo = MUNECA_MAXIMA) {
   const enMuneca = (p) => sumar(mano.puntos[0], girar(restar(p, mano.puntos[0]), giro, exceso));
   return { ...mano, puntos: mano.puntos.map(enMuneca), palmares: mano.palmares.map((n) => girar(n, giro, exceso)) };
 }
+
+// ---------- Contacto entre manos ----------
+
+// Distancia mínima entre el esqueleto de una mano y el de la otra: un dedo del avatar mide
+// hasta 0.13 palmas de radio y la palma 0.13 de medio grosor (palma de 0.105), así que un
+// dedo toca la otra palma a ~0.028; con poco más quedan juntas sin atravesarse.
+export const DISTANCIA_ENTRE_MANOS = 0.03;
+const HUESOS = [0, 5, 9, 13, 17].flatMap((base) => {
+  const dedo = base === 0 ? [0, 1, 2, 3, 4] : [0, base, base + 1, base + 2, base + 3];
+  return dedo.slice(1).map((b, i) => [dedo[i], b]);
+});
+
+const BORDE_PALMA = [0, 1, 5, 9, 13, 17];
+
+/**
+ * Los puntos de la mano, el medio de cada hueso y el interior de la palma: con solo las
+ * articulaciones, un dedo de la otra mano cruzaba entre dos o se hundía en la palma.
+ */
+function muestrasDeMano(puntos) {
+  const centro = escalar(BORDE_PALMA.map((i) => puntos[i]).reduce(sumar, [0, 0, 0]), 1 / BORDE_PALMA.length);
+  const palma = BORDE_PALMA.flatMap((i) => [centro, mezclar(centro, puntos[i], 0.5)]);
+  return [...puntos, ...HUESOS.map(([a, b]) => medio(puntos[a], puntos[b])), ...palma];
+}
+
+function distanciaMinima(a, b) {
+  let minimo = Infinity;
+  for (const p of a) for (const q of b) minimo = Math.min(minimo, norma(restar(p, q)));
+  return minimo;
+}
+
+const centroDe = (puntos) => escalar(puntos.reduce(sumar, [0, 0, 0]), 1 / puntos.length);
+
+/**
+ * Desplazamientos [da, db] que separan dos manos (21 puntos cada una) hasta que queden a
+ * `minimo`: MediaPipe casi no mide profundidad y, cuando las manos se tocan en la seña
+ * (AYUDAR, juntar palmas), el avatar las dibujaba una dentro de la otra. Cada mano se mueve
+ * la mitad, sobre la recta entre sus centros (en profundidad si coinciden), así se siguen
+ * tocando pero sin atravesarse. Manos ya separadas no se mueven.
+ */
+export function separarManos(a, b, minimo = DISTANCIA_ENTRE_MANOS) {
+  const [ma, mb] = [muestrasDeMano(a), muestrasDeMano(b)];
+  const entreCentros = restar(centroDe(a), centroDe(b));
+  const direccion = norma(entreCentros) > 1e-6 ? unitario(entreCentros) : [0, 0, 1];
+  let empuje = 0;
+  for (let paso = 0; paso < 12; paso++) {
+    const mover = escalar(direccion, empuje / 2);
+    const falta = minimo - distanciaMinima(ma.map((p) => sumar(p, mover)), mb.map((q) => restar(q, mover)));
+    if (falta <= 1e-4) break;
+    empuje += falta;
+  }
+  return [escalar(direccion, empuje / 2), escalar(direccion, -empuje / 2)];
+}
+
+/**
+ * Desplazamiento que saca una mano (21 puntos) de un elipsoide ({centro, ejes, radios}, ejes
+ * unitarios): con la profundidad de MediaPipe, en COMER o ESCUCHAR la mano del avatar se
+ * hundía en la cara. La mano se aparta del centro hacia donde ya está, lo justo para quedar
+ * a `margen` de la superficie: sigue tocando la boca o la oreja, por fuera.
+ */
+export function fueraDeElipsoide(puntos, { centro, ejes, radios }, margen = DISTANCIA_ENTRE_MANOS / 2) {
+  const muestras = muestrasDeMano(puntos);
+  const r = radios.map((v) => v + margen);
+  // Qué tan adentro: < 1 si el punto está dentro del elipsoide agrandado.
+  const alcance = (q) => Math.hypot(...ejes.map((e, i) => punto(restar(q, centro), e) / r[i]));
+  const desde = restar(centroDe(puntos), centro);
+  const direccion = norma(desde) > 1e-6 ? unitario(desde) : ejes[2];
+  let empuje = 0;
+  for (let paso = 0; paso < 12; paso++) {
+    const mover = escalar(direccion, empuje);
+    const adentro = 1 - Math.min(...muestras.map((q) => alcance(sumar(q, mover))));
+    if (adentro <= 1e-3) break;
+    empuje += adentro * Math.min(...r);
+  }
+  return escalar(direccion, empuje);
+}

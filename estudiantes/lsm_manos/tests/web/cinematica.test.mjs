@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   FALANGES, MUNECA_MAXIMA, anatomizar, codoNatural, cruz, espejo, limitarMuneca, manoRelajada, norma, punto,
-  repartirFlexion, restar, unitario,
+  repartirFlexion, restar, fueraDeElipsoide, separarManos, sumar, unitario, DISTANCIA_ENTRE_MANOS,
 } from "../../web/cinematica.js";
 
 const cerca = (a, b, tolerancia = 1e-6) => Math.abs(a - b) < tolerancia;
@@ -99,4 +99,27 @@ test("la muñeca no se dobla más del límite y la forma de la mano no cambia", 
   // Dentro del límite no se toca.
   const codoAlineado = restar(muneca, eje.map((v) => 0.25 * v));
   assert.equal(limitarMuneca(mano, codoAlineado, muneca), mano);
+});
+
+test("separarManos aparta dos manos encimadas hasta que solo se tocan, y no mueve las separadas", () => {
+  const mano = anatomizar(manoRelajada(0.105), { derecha: true, palma: 0.105 }).puntos;
+  const otra = mano.map((p) => sumar(p, [0.01, 0.005, 0])); // casi la misma posición: se atraviesan
+  const [da, db] = separarManos(mano, otra);
+  const distancia = (a, b) => Math.min(...a.flatMap((p) => b.map((q) => norma(restar(p, q)))));
+  const separada = distancia(mano.map((p) => sumar(p, da)), otra.map((q) => sumar(q, db)));
+  assert.ok(separada >= DISTANCIA_ENTRE_MANOS - 1e-3, `quedaron a ${separada}`);
+  assert.ok(separada < DISTANCIA_ENTRE_MANOS + 0.02, "se apartan lo justo, no de más");
+  assert.ok(cerca(norma(da), norma(db)), "cada mano se mueve la mitad");
+  const lejos = mano.map((p) => sumar(p, [0.5, 0, 0]));
+  assert.ok(separarManos(mano, lejos).every((d) => norma(d) === 0));
+});
+
+test("fueraDeElipsoide saca la mano hundida en la cara y deja en paz la que está afuera", () => {
+  const mano = anatomizar(manoRelajada(0.105), { derecha: true, palma: 0.105 }).puntos;
+  const centroMano = mano.reduce((s, p) => sumar(s, p), [0, 0, 0]).map((v) => v / mano.length);
+  const cara = { centro: sumar(centroMano, [0, 0, -0.06]), ejes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], radios: [0.09, 0.11, 0.1] };
+  const d = fueraDeElipsoide(mano, cara);
+  assert.ok(d[2] > 0.05, "sale hacia adelante, por donde ya estaba");
+  const lejos = { ...cara, centro: sumar(centroMano, [0, 0, -1]) };
+  assert.equal(norma(fueraDeElipsoide(mano, lejos)), 0);
 });

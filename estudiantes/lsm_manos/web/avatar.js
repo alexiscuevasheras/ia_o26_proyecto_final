@@ -9,7 +9,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 import {
   DEDOS, anatomizar, codoNatural, cruz, escalar, espejo, limitarMuneca, manoRelajada, marcoMano, medio, mezclar,
-  norma, perpendicular, punto, restar, sumar, unitario,
+  norma, perpendicular, punto, restar, fueraDeElipsoide, separarManos, sumar, unitario,
 } from "./cinematica.js";
 
 // Largo de la palma (muñeca → nudillo del medio) con que se dibuja toda mano. Las
@@ -410,7 +410,7 @@ function actualizarCabeza(cabeza, p) {
   cabeza.position.set(...sumar(orejas, escalar(arriba, 0.1 * radio)));
   cabeza.scale.setScalar(radio);
   orientarObjeto(cabeza, x, arriba, cruz(x, arriba));
-  return { centro: cabeza.position.toArray(), arriba, radio };
+  return { centro: cabeza.position.toArray(), x, arriba, adelante: cruz(x, arriba), radio };
 }
 
 function actualizarCuerpo(partes, pose, esqueleto) {
@@ -432,8 +432,7 @@ function actualizarCuerpo(partes, pose, esqueleto) {
   partes.pantalon.quaternion.copy(partes.torso.quaternion);
   partes.pantalon.scale.copy(partes.torso.scale);
 
-  Object.entries(esqueleto.brazos).forEach(([lado, br], i) => {
-    const piezas = partes.brazos[i];
+  const brazos = Object.entries(esqueleto.brazos).map(([lado, br], i) => {
     const [hombro, codoDatos, muneca] = [br.hombro, br.codo, br.muneca].map((j) => pose.cuerpo[j]);
     let mano = pose.manos[br.mano] && anatomizar(pose.manos[br.mano], { derecha: lado === "der", palma: PALMA_AVATAR });
     let codo = codoDatos;
@@ -447,6 +446,25 @@ function actualizarCuerpo(partes, pose, esqueleto) {
       partes.alfasCodo[i] = elegido.alfa;
       mano = limitarMuneca(mano, codo, muneca);
     }
+    return { lado, br, hombro, codo, muneca, mano };
+  });
+  // Al final, ya con la muñeca limitada: una mano que toca la cara o la otra mano se aparta
+  // con su muñeca unos centímetros; el codo se queda (el antebrazo cambia de largo imperceptiblemente).
+  const mover = (b, d) => {
+    b.muneca = sumar(b.muneca, d);
+    b.mano = { ...b.mano, puntos: b.mano.puntos.map((q) => sumar(q, d)) };
+  };
+  const cara = {
+    centro: cabeza.centro, ejes: [cabeza.x, cabeza.arriba, cabeza.adelante],
+    radios: [0.86, 1.08, 1.05].map((v) => v * cabeza.radio), // cráneo de crearCabeza, con la nariz
+  };
+  for (const b of brazos) if (b.mano) mover(b, fueraDeElipsoide(b.mano.puntos, cara));
+  if (brazos.every((b) => b.mano)) {
+    separarManos(brazos[0].mano.puntos, brazos[1].mano.puntos).forEach((d, i) => mover(brazos[i], d));
+  }
+
+  brazos.forEach(({ lado, br, hombro, codo, muneca, mano }, i) => {
+    const piezas = partes.brazos[i];
     actualizarMano(partes.manos[br.mano], mano, lado === "izq");
     const hacia = unitario(restar(hombro, hombros));
     const articulacion = sumar(hombro, escalar(hacia, -0.03 * k)); // adentro: el hombro redondea el torso
