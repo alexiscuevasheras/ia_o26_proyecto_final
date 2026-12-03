@@ -26,9 +26,8 @@ const sesion = { version: 1, alias: "", inicio: new Date().toISOString(), aspect
 let cola = []; // glosas pendientes, con repetición
 let segmentador = new Segmentador();
 let esperarReposo = false; // tras saltar o descartar, no escuchar hasta que bajen las manos
-let hombrosVistos = false; // con hombros creíbles una vez, el centro guardado ya sirve
 let recientes = [];
-let centro = null;
+let centro = null; // último centro medido en hombros creíbles (respaldo), o null
 let grabando = false;
 let guardada = true; // ¿ya se descargó todo lo grabado?
 let temporizadorAviso = null;
@@ -94,9 +93,11 @@ function alCuadro(cuadro) {
   if (!grabando) return;
   recientes = [...recientes, cuadro].slice(-MARCO_VENTANA);
   const marco = marcoEnVivo(recientes, aspecto, centro);
-  centro = marco.centro;
-  hombrosVistos ||= Boolean(marco.hombros);
-  if (!hombrosVistos && faltanHombros(recientes, marco)) avisar(AVISO_SIN_HOMBROS);
+  // Igual que en en_vivo.js: solo los hombros cuentan como centro bueno. La estimación sin
+  // cuerpo de una ventana sin manos es [0.5, 0.5] y, guardada como respaldo, desplazaba las
+  // señas siguientes. Con un centro bueno ya guardado no hace falta avisar.
+  centro = marco.hombros ?? centro;
+  if (!centro && faltanHombros(recientes, marco)) avisar(AVISO_SIN_HOMBROS);
   if (esperarReposo) {
     // Si se saltó o descartó a media seña, su final no debe empezar la siguiente.
     if (!alturas(cuadro, marco).every((y) => y > BAJAR)) return;
