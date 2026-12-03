@@ -163,5 +163,147 @@
       }
     },
     "mas_robusto": true
+  },
+  "robustez": {
+    "por_que": "la selección califica con cortes a mano y no puede mostrar si el aumento ayuda con los cortes de la página; esta medición se agregó después de ver la selección, con la regla fijada antes de correrla, y no cambia el resultado de la selección",
+    "cortes_de_prueba": [
+      "inicio-2",
+      "inicio-1",
+      "inicio+1",
+      "inicio+2",
+      "fin-2",
+      "fin-1",
+      "fin+1",
+      "fin+2"
+    ],
+    "regla": "más robusto si el top-1 medio de los 8 cortes sube ≥ 0.005 y mejoran ≥ 4 de 6 (01–06)",
+    "pliegues": [
+      "uaemex-01",
+      "uaemex-02",
+      "uaemex-03",
+      "uaemex-04",
+      "uaemex-05",
+      "uaemex-06"
+    ],
+    "top1_por_corte": {
+      "p9": {
+        "exacto": 0.4054,
+        "inicio-2": 0.3775,
+        "inicio-1": 0.3843,
+        "inicio+1": 0.4006,
+        "inicio+2": 0.3924,
+        "fin-2": 0.3843,
+        "fin-1": 0.4,
+        "fin+1": 0.3945,
+        "fin+2": 0.3932
+      },
+      "cortes_corridos": {
+        "exacto": 0.4062,
+        "inicio-2": 0.3898,
+        "inicio-1": 0.3946,
+        "inicio+1": 0.4069,
+        "inicio+2": 0.4061,
+        "fin-2": 0.396,
+        "fin-1": 0.4048,
+        "fin+1": 0.4034,
+        "fin+2": 0.3946
+      }
+    },
+    "p9_media_de_cortes": {
+      "resumen": {
+        "top1": 0.39085458388410493,
+        "top5": 0.6475303917354548,
+        "f1_macro": 0.320155672343854
+      },
+      "por_persona": {
+        "uaemex-01": {
+          "top1": 0.4400614754098361,
+          "top5": 0.7279713114754098,
+          "f1_macro": 0.3625243438255733
+        },
+        "uaemex-02": {
+          "top1": 0.2253024193548387,
+          "top5": 0.4571572580645161,
+          "f1_macro": 0.1634300595238095
+        },
+        "uaemex-03": {
+          "top1": 0.39856557377049184,
+          "top5": 0.6731557377049181,
+          "f1_macro": 0.3387321918989051
+        },
+        "uaemex-04": {
+          "top1": 0.39693877551020407,
+          "top5": 0.6693877551020408,
+          "f1_macro": 0.31424967606090054
+        },
+        "uaemex-05": {
+          "top1": 0.44907407407407407,
+          "top5": 0.6862139917695473,
+          "f1_macro": 0.36982902214383695
+        },
+        "uaemex-06": {
+          "top1": 0.43518518518518523,
+          "top5": 0.6712962962962963,
+          "f1_macro": 0.37216874061009864
+        }
+      }
+    },
+    "cortes_corridos_media_de_cortes": {
+      "resumen": {
+        "top1": 0.3995299938014085,
+        "top5": 0.654529682237825,
+        "f1_macro": 0.326586961476883
+      },
+      "por_persona": {
+        "uaemex-01": {
+          "top1": 0.44313524590163933,
+          "top5": 0.7336065573770492,
+          "f1_macro": 0.362219879988827
+        },
+        "uaemex-02": {
+          "top1": 0.21471774193548387,
+          "top5": 0.4556451612903226,
+          "f1_macro": 0.15095239941510102
+        },
+        "uaemex-03": {
+          "top1": 0.41854508196721313,
+          "top5": 0.6782786885245902,
+          "f1_macro": 0.3568100440852211
+        },
+        "uaemex-04": {
+          "top1": 0.4,
+          "top5": 0.6903061224489796,
+          "f1_macro": 0.3119837220602526
+        },
+        "uaemex-05": {
+          "top1": 0.46141975308641975,
+          "top5": 0.6934156378600824,
+          "f1_macro": 0.38201099026716306
+        },
+        "uaemex-06": {
+          "top1": 0.4593621399176955,
+          "top5": 0.6759259259259259,
+          "f1_macro": 0.39554473304473303
+        }
+      },
+      "contra_p9": {
+        "diferencia_top1_media": 0.008675409917303598,
+        "personas_que_mejoran": 5,
+        "personas": 6,
+        "p_wilcoxon": 0.15625,
+        "p_signos": 0.21875,
+        "diferencia_top5_media": 0.00699929050237023,
+        "diferencias_top1": {
+          "uaemex-01": 0.0031,
+          "uaemex-02": -0.0106,
+          "uaemex-03": 0.02,
+          "uaemex-04": 0.0031,
+          "uaemex-05": 0.0123,
+          "uaemex-06": 0.0242
+        }
+      }
+    },
+    "mas_robusto": true,
+    "nota_reproduccion": "P9 y P9 con cortes corridos se entrenaron los dos en la misma compu (cada miembro da lo mismo al repetirse). Contra el caché de P9 (otra compu) la lineal y las TCN coinciden hasta la precisión de float16, pero algunas GRU difieren (hasta ~1.6 % de predicciones por miembro), por el orden de las operaciones en cada máquina. Por eso esta comparación es pareada dentro de una misma máquina; la de la selección mezcla las dos."
   }
 }
