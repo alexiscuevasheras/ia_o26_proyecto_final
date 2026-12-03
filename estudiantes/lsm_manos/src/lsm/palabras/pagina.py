@@ -116,12 +116,18 @@ def _resumen(modelo, X):
     return np.hstack(partes)
 
 
-def logits(modelo, X):
+def resumen(modelo, X):
     """modelo: palabras.json (compacto o no); X: (n, E, T, D), una x por extracción.
-    Como adelanteExtracciones en web/gru.js, promedia los resúmenes de las E extracciones."""
+    Como adelanteExtracciones en web/gru.js, promedia los resúmenes de las E extracciones:
+    es lo que lee la capa de salida y lo que adapta la página."""
     modelo = descompactar(modelo)
-    resumen = np.mean([_resumen(modelo, X[:, e]) for e in range(X.shape[1])], axis=0)
-    return resumen @ modelo["params"]["V"].T + modelo["params"]["c"]
+    return np.mean([_resumen(modelo, X[:, e]) for e in range(X.shape[1])], axis=0)
+
+
+def logits(modelo, X):
+    """Como `resumen`; devuelve V·resumen + c, sin dividir entre la temperatura."""
+    p = descompactar(modelo)["params"]
+    return resumen(modelo, X) @ p["V"].T + p["c"]
 
 
 def probabilidades(modelo, X):
