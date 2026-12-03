@@ -451,7 +451,8 @@ def primera_respuesta(vivo, indice):
 
 
 def lista_de_grabar():
-    """Las 50 glosas que propone web/grabar.js: elegidas por utilidad, antes de ver resultados."""
+    """La lista que propone web/grabar.js. Hasta el 2026-12-03 eran 50 glosas cotidianas
+    (resultados/simulacion_vivo_vocabulario.json); ahora es la lista del equipo de T5."""
     codigo = Path("web/grabar.js").read_text()
     return codigo.split("PREDETERMINADAS = `")[1].split("`")[0].split()
 

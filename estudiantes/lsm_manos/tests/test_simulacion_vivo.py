@@ -76,5 +76,10 @@ def test_vocabulario_reducido_elige_solo_entre_las_glosas_permitidas():
     assert top1_en_vocabulario(P, y, [0, 1, 2]) == pytest.approx(1 / 4)
 
 
-def test_la_lista_de_grabar_tiene_50_glosas():
-    assert len(lista_de_grabar()) == 50
+def test_la_lista_de_grabar_es_la_de_t5_y_todas_existen():
+    import json
+    from pathlib import Path
+    lista = lista_de_grabar()
+    assert len(lista) == len(set(lista)) == 39
+    vocabulario = json.loads((Path(__file__).resolve().parent.parent / "web" / "vocabulario.json").read_text())
+    assert set(lista) <= set(vocabulario["glosas"]), "el grabador rechaza las que no están en el vocabulario"
