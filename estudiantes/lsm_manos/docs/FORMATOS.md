@@ -6,6 +6,14 @@ Python genera estos archivos y la página web los lee. Los que van en `modelos/`
 
 Python (`lsm.palabras.animaciones`) elige, para cada glosa, la repetición más representativa: el medoide, es decir, la grabación más parecida en promedio a las demás de esa glosa. No se promedian grabaciones porque el promedio emborrona la seña. Primero se busca en nuestras grabaciones de webcam (`propio`, pasadas de 30 a 15 fps), luego en los videos de ITESO y al final en las fotos de UAEMex, que se estiran a 30 cuadros; al estirarlas, el giro de la mano se interpola con slerp y la forma en su propio marco, para que la mano no se encoja.
 
+`revisar_animaciones.py` reporta `clips_por_origen` y
+`duracion_mediana_cuadros_por_origen` en su JSON y en la terminal. Tras generar
+el avatar con sesiones propias, comprueba que `clips_por_origen.propio` sea
+positivo y corresponda a las glosas disponibles: un archivo antiguo puede
+seguir conteniendo solo `uaemex` e `iteso` aunque el código ya dé prioridad a
+`propio`. La duración propia conserva la variación de las grabaciones al pasar
+de 30 a 15 fps; solo UAEMex usa 30 cuadros fijos.
+
 ```json
 {
   "fps": 15,
