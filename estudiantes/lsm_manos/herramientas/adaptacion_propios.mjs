@@ -3,7 +3,9 @@
 // Para cada persona: top-1 del modelo tal cual (k = 0) y después de adaptar su capa de salida
 // con k repeticiones por glosa, con la misma función que usa la página (adaptarSalida). Se
 // evalúa en las repeticiones restantes de esa persona; se repite con varias semillas.
-// Solo cuentan las glosas que el modelo conoce.
+// Solo cuentan las glosas que el modelo conoce. Como la adaptación solo ve las glosas de la
+// persona, se reporta también el top-1 compitiendo solo entre ellas (la referencia justa).
+// Además, entre personas: adaptar con una y evaluar a otra en las glosas comunes.
 //
 // Uso (desde estudiantes/lsm_manos):
 //   node herramientas/adaptacion_propios.mjs modelos/palabras.json salida.json sesion1.json ... \
@@ -57,8 +59,10 @@ export function representar(modelo, muestras, dominante) {
 
 const top = (p, k, n) => p.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, n).some(([, i]) => i === k);
 
-function exactitud(params, tau, ejemplos, n) {
-  const aciertos = ejemplos.filter((e) => top(salida(params.V, params.c, e.resumen, tau), e.k, n));
+/** Proporción de aciertos en el top-n; con `glosas`, solo compiten esas clases. */
+function exactitud(params, tau, ejemplos, n, glosas = null) {
+  const recortar = (p) => (glosas ? p.map((v, i) => (glosas.has(i) ? v : -1)) : p);
+  const aciertos = ejemplos.filter((e) => top(recortar(salida(params.V, params.c, e.resumen, tau)), e.k, n));
   return ejemplos.length ? aciertos.length / ejemplos.length : null;
 }
 
@@ -67,6 +71,9 @@ export function curvaDeAdaptacion(modelo, ejemplos, { ks = KS, semillas = SEMILL
   const porGlosa = new Map();
   for (const e of ejemplos) porGlosa.set(e.k, [...(porGlosa.get(e.k) ?? []), e]);
   const tau = modelo.temperatura ?? 1;
+  // Adaptar solo con las glosas de la persona las favorece frente a las demás; la referencia
+  // justa es el modelo sin adaptar compitiendo únicamente entre esas mismas glosas.
+  const suyas = new Set(porGlosa.keys());
   const curva = {};
   for (const k of ks) {
     const corridas = [];
@@ -81,12 +88,41 @@ export function curvaDeAdaptacion(modelo, ejemplos, { ks = KS, semillas = SEMILL
         evaluar.push(...orden.slice(k));
       }
       const params = k === 0 ? modelo.params : adaptarSalida(modelo, adaptar);
-      corridas.push({ top1: exactitud(params, tau, evaluar, 1), top5: exactitud(params, tau, evaluar, 5), n: evaluar.length });
+      corridas.push({
+        top1: exactitud(params, tau, evaluar, 1),
+        top5: exactitud(params, tau, evaluar, 5),
+        top1_solo_sus_glosas: exactitud(params, tau, evaluar, 1, suyas),
+        n: evaluar.length,
+      });
     }
     const media = (campo) => corridas.reduce((s, c) => s + c[campo], 0) / corridas.length;
-    curva[k] = { top1: media("top1"), top5: media("top5"), senas_evaluadas: media("n"), semillas: corridas.length };
+    curva[k] = {
+      top1: media("top1"), top5: media("top5"), top1_solo_sus_glosas: media("top1_solo_sus_glosas"),
+      senas_evaluadas: media("n"), semillas: corridas.length,
+    };
   }
   return curva;
+}
+
+/**
+ * Adapta con todas las muestras de una persona y evalúa a otra en las glosas que ambas
+ * grabaron: mide si lo aprendido de una webcam le sirve a alguien más (brecha de dominio
+ * fotos de UAEMex → webcam) y no solo a quien lo grabó.
+ */
+export function transferencia(modelo, deQuien, aQuien) {
+  const suyas = new Set(deQuien.map((e) => e.k));
+  const evaluar = aQuien.filter((e) => suyas.has(e.k));
+  if (!evaluar.length) return null;
+  const tau = modelo.temperatura ?? 1;
+  const params = adaptarSalida(modelo, deQuien);
+  return {
+    glosas_comunes: new Set(evaluar.map((e) => e.k)).size,
+    senas_evaluadas: evaluar.length,
+    top1_sin_adaptar: exactitud(modelo.params, tau, evaluar, 1),
+    top1_adaptado: exactitud(params, tau, evaluar, 1),
+    top1_sin_adaptar_solo_glosas_adaptadas: exactitud(modelo.params, tau, evaluar, 1, suyas),
+    top1_adaptado_solo_glosas_adaptadas: exactitud(params, tau, evaluar, 1, suyas),
+  };
 }
 
 function leerArgumentos(argv) {
@@ -123,8 +159,10 @@ function principal() {
     glosas_fuera_del_modelo: [...fuera].sort(),
     por_persona: {},
   };
+  const representados = new Map();
   for (const [persona, muestras] of porPersona) {
     const ejemplos = representar(modelo, muestras, dominanteDe(muestras));
+    representados.set(persona, ejemplos);
     resultado.por_persona[persona] = {
       muestras: ejemplos.length,
       glosas: new Set(ejemplos.map((e) => e.glosa)).size,
@@ -132,6 +170,15 @@ function principal() {
     };
     console.log(persona, JSON.stringify(resultado.por_persona[persona]));
   }
+  resultado.entre_personas = {};
+  for (const [a, deQuien] of representados) {
+    for (const [b, aQuien] of representados) {
+      if (a === b) continue;
+      const t = transferencia(modelo, deQuien, aQuien);
+      if (t) resultado.entre_personas[`${a}->${b}`] = t;
+    }
+  }
+  console.log(JSON.stringify(resultado.entre_personas));
   writeFileSync(salidaRuta, JSON.stringify(resultado, null, 2));
 }
 
