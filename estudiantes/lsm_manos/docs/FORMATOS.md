@@ -4,7 +4,7 @@ Python genera estos archivos y la página web los lee. Los que van en `modelos/`
 
 ## `modelos/animaciones.json`: de las glosas a las manos del avatar
 
-Python (`lsm.palabras.animaciones`) elige, para cada glosa, la repetición más representativa: el medoide, es decir, la grabación más parecida en promedio a las demás de esa glosa. No se promedian grabaciones porque el promedio emborrona la seña.
+Python (`lsm.palabras.animaciones`) elige, para cada glosa, la repetición más representativa: el medoide, es decir, la grabación más parecida en promedio a las demás de esa glosa. No se promedian grabaciones porque el promedio emborrona la seña. Primero se busca en nuestras grabaciones de webcam (`propio`, pasadas de 30 a 15 fps), luego en los videos de ITESO y al final en las fotos de UAEMex, que se estiran a 30 cuadros; al estirarlas, el giro de la mano se interpola con slerp y la forma en su propio marco, para que la mano no se encoja.
 
 ```json
 {

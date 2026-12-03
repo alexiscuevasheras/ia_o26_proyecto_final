@@ -64,8 +64,10 @@ export PYTHONPATH=src
 # Si ya tienes el modelo compacto, actualiza temperatura y umbral sin reentrenarlo:
 .venv/bin/python -m lsm.palabras.exportar recalibrar modelos/palabras.json modelos/palabras.json \
     --no-se resultados/p5_no_se_pagina.json
-.venv/bin/python -m lsm.palabras.animaciones modelos/animaciones.json \
-    --secuencias datos/secuencias_uaemex.npz datos/secuencias_iteso.npz --letras datos/landmarks_d1.csv
+# Avatar: las sesiones de grabar.html (carpeta «propios» del Drive) en datos/propios/
+.venv/bin/python -m lsm.palabras.importar_propios datos/propios/*.json --salida datos/secuencias_propias.npz
+.venv/bin/python -m lsm.palabras.animaciones modelos/animaciones.json --letras datos/landmarks_d1.csv \
+    --secuencias datos/secuencias_uaemex.npz datos/secuencias_iteso.npz datos/secuencias_propias.npz
 .venv/bin/python -m lsm.exportar pesos modelos/pesos.json   # letras (ver docs/DATOS.md para D1)
 ```
 

@@ -92,7 +92,8 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
     33e66becc4242915  modelos/palabras.json            6,371,766 bytes (el mismo con umbral 0.0, antes del 2026-12-02)
     14c39d20441e0ba9  modelos/palabras.json           24,611,714 bytes (P9 original, si se reentrena)
     08413a9dc836f1be  modelos/palabras_solo_uaemex.json 23,318,145 bytes (P9 sin ITESO, 2026-11-29)
-    57f7a5d79c761933  modelos/animaciones.json         8,765,359 bytes (manos derechas, 2026-11-28)
+    d081e13767e4d78e  modelos/animaciones.json         8,655,669 bytes (grabaciones propias y slerp, 2026-12-03)
+    57f7a5d79c761933  modelos/animaciones.json         8,765,359 bytes (la anterior, 2026-11-28)
     b04b3006304726b0  modelos/pesos.json               1,045,360 bytes
     e4c1cc90f57c77c2  datos/landmarks_d1.csv         367,010,582 bytes
     fbc2a30080c3c557  modelos/hand_landmarker.task     7,819,105 bytes
