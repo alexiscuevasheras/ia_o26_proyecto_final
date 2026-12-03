@@ -36,3 +36,10 @@ test("adaptar con una persona se evalúa en la otra solo en las glosas comunes",
   assert.ok(t.top1_adaptado >= t.top1_sin_adaptar);
   assert.equal(transferencia(modelo, ejemplosDe(modelo, [0]), ejemplosDe(modelo, [4])), null);
 });
+
+test("sin repeticiones de sobra para evaluar, ese k queda sin dato y no en cero", () => {
+  const modelo = paridad.modelo;
+  const curva = curvaDeAdaptacion(modelo, ejemplosDe(modelo, [0, 1]), { ks: [0, 6], semillas: 1 });
+  assert.equal(curva[6], null);
+  assert.equal(curva[0].senas_evaluadas, 12);
+});
