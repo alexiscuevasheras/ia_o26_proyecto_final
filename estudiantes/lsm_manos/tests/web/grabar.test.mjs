@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
-import { Segmentador } from "../../web/segmentador.js";
+import { BAJAR, Segmentador, alturas } from "../../web/segmentador.js";
 import { leerGlosas } from "../../web/lista_glosas.js";
 
 // Ejecuta la página con DOM y cámara simulados; conserva el segmentador real.
@@ -11,7 +11,7 @@ import { leerGlosas } from "../../web/lista_glosas.js";
 const codigo = readFileSync(new URL("../../web/grabar.js", import.meta.url), "utf8")
   .replace(/^import .*;$/gm, "");
 
-async function pagina(repeticiones = 1) {
+async function pagina(repeticiones = 1, lista = "HOLA") {
   const elementos = new Map();
   const eventos = {};
   let cuadro;
@@ -34,7 +34,7 @@ async function pagina(repeticiones = 1) {
     document: { getElementById: $, createElement: () => ({ click() {} }) },
     window: { addEventListener: (tipo, fn) => { eventos[tipo] = fn; },
       confirm() { confirmaciones++; return confirmar; } },
-    fetch: async () => ({ json: async () => ({ glosas: { HOLA: {} } }) }),
+    fetch: async () => ({ json: async () => ({ glosas: { HOLA: {}, ADIOS: {} } }) }),
     cargarDetectores: async () => [],
     encenderCamara: async () => { aperturas++; },
     cicloDeVideo: (_video, _detectores, fn) => { cuadro = fn; },
@@ -43,10 +43,10 @@ async function pagina(repeticiones = 1) {
     marcoEnVivo: () => ({ centro: [0.5, 0.3], escala: 0.2, hombros: [0.5, 0.3] }),
     AVISO_SIN_HOMBROS: "aléjate",
     faltanHombros: () => false,
-    Segmentador, leerGlosas, Blob,
+    Segmentador, alturas, BAJAR, leerGlosas, Blob,
     URL: { createObjectURL: (blob) => { archivo = blob; return "blob:sesion"; }, revokeObjectURL() {} },
   });
-  $("lista").value = "HOLA";
+  $("lista").value = lista;
   await $("empezar").eventos.click();
   return {
     $, aperturas: () => aperturas,
@@ -120,4 +120,31 @@ test("muestra avance por glosa y avisa antes de descargar una sesión incompleta
   assert.match(p.$("resumen-glosas").textContent, /HOLA: 2\/2 · lista/);
   await p.descargar();
   assert.equal(p.confirmaciones(), 1, "una sesión completa no necesita aviso");
+});
+
+test("saltar a media seña no guarda ese pedazo con la palabra siguiente", async () => {
+  const p = await pagina(1, "HOLA ADIOS");
+  p.cuadros([1.5, 1.5, 1.5, 1.5, 0.5, 0.4], 0.9); // empieza HOLA…
+  p.$("saltar").eventos.click(); // …y a la mitad salta a ADIOS
+  assert.equal(p.$("indicacion").textContent, "ADIOS  (1/1)");
+  p.cuadros([0.2, 0.3, 1.5, 1.5, 1.5, 1.5, 1.5], 0.9); // termina el HOLA y baja las manos
+  assert.equal(p.$("progreso").textContent, "0 grabadas · faltan 1", "el final del HOLA no cuenta como ADIOS");
+  p.cuadros(sena, 0.7); // ahora sí, ADIOS
+  const sesion = await p.descargar();
+  assert.equal(sesion.muestras.length, 1);
+  assert.equal(sesion.muestras[0].glosa, "ADIOS");
+  assert.ok(sesion.muestras[0].cuadros.every((c) => c.manos[1][0][0] === 0.7));
+});
+
+test("descartar con las manos todavía arriba tampoco empieza otra seña con ese final", async () => {
+  const p = await pagina(2);
+  p.cuadros(sena);
+  p.cuadros([1.5, 1.5, 0.5, 0.4], 0.9); // segunda repetición a medias…
+  p.$("descartar").eventos.click(); // …se descarta la primera mientras sigue la seña
+  p.cuadros([0.2, 0.3, 1.5, 1.5, 1.5, 1.5, 1.5], 0.9);
+  assert.equal((await p.descargar()).muestras.length, 0, "el final de la seña a medias no se guarda");
+  p.cuadros(sena, 0.7);
+  const sesion = await p.descargar();
+  assert.equal(sesion.muestras.length, 1);
+  assert.ok(sesion.muestras[0].cuadros.every((c) => c.manos[1][0][0] === 0.7));
 });

@@ -6,7 +6,7 @@ import { cargarDetectores, cicloDeVideo, encenderCamara, HandLandmarker } from "
 import { dibujarEscena } from "./dibujo.js";
 import { leerGlosas } from "./lista_glosas.js";
 import { AVISO_SIN_HOMBROS, faltanHombros, marcoEnVivo } from "./secuencias.js";
-import { Segmentador } from "./segmentador.js";
+import { BAJAR, Segmentador, alturas } from "./segmentador.js";
 
 const PREDETERMINADAS = `BUENOS-DIAS BUENAS-TARDES BUENAS-NOCHES GRACIAS POR-FAVOR NOS-VEMOS ADIOS
 YO TU EL ELLA NOSOTROS USTEDES ELLOS
@@ -25,6 +25,7 @@ const estado = $("estado");
 const sesion = { version: 1, alias: "", inicio: new Date().toISOString(), aspecto: 4 / 3, muestras: [] };
 let cola = []; // glosas pendientes, con repetición
 let segmentador = new Segmentador();
+let esperarReposo = false; // tras saltar o descartar, no escuchar hasta que bajen las manos
 let hombrosVistos = false; // con hombros creíbles una vez, el centro guardado ya sirve
 let recientes = [];
 let centro = null;
@@ -92,6 +93,11 @@ function alCuadro(cuadro) {
   centro = marco.centro;
   hombrosVistos ||= Boolean(marco.hombros);
   if (!hombrosVistos && faltanHombros(recientes, marco)) avisar(AVISO_SIN_HOMBROS);
+  if (esperarReposo) {
+    // Si se saltó o descartó a media seña, su final no debe empezar la siguiente.
+    if (!alturas(cuadro, marco).every((y) => y > BAJAR)) return;
+    esperarReposo = false;
+  }
   const sena = segmentador.agregar(cuadro, marco);
   $("indicacion").dataset.fase = segmentador.enSena ? "activa" : "reposo";
   if (!sena) return;
@@ -120,16 +126,23 @@ function descartarUltima() {
   cola.unshift(ultima.glosa);
   // El ciclo de cámara sigue activo aunque la cola haya terminado. Reanudarlo
   // desde una seña nueva evita mezclar cuadros de la palabra que se estaba haciendo.
-  segmentador = new Segmentador();
+  reiniciarSegmentador();
   grabando = true;
   guardada = false;
   $("descartar").disabled = !sesion.muestras.length;
   mostrarProgreso();
 }
 
+/** Olvida la seña en curso y espera a que bajen las manos para escuchar la siguiente. */
+function reiniciarSegmentador() {
+  segmentador = new Segmentador();
+  esperarReposo = true;
+}
+
 function saltar() {
   const glosa = cola[0];
   cola = cola.filter((g) => g !== glosa);
+  reiniciarSegmentador();
   mostrarProgreso();
 }
 
