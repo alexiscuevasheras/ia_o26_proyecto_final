@@ -26,7 +26,8 @@ la regla se fijó y se guardó en git antes de correrla):
 - Qué: en los mismos pliegues 01–06, P9 y P9 con cortes corridos (reentrenados igual, con
   las mismas semillas) se califican con las señas de la persona escondida cortadas a mano y
   con CORTES_DE_PRUEBA: el inicio o el fin corridos 1 o 2 cuadros hacia afuera o hacia
-  adentro (8 cortes; aumento.recortar_sena). La medida es el top-1 medio de esos 8.
+  adentro (8 cortes; aumento.recortar, como remuestrea la página: sin redondear la
+  presencia, así el corte exacto da la seña idéntica). La medida es el top-1 medio de esos 8.
 - Regla (la misma de la selección): el aumento es más robusto si ese top-1 sube al menos
   MEJORA_MINIMA y mejoran al menos 4 de 6. No se confirma en 07–09: es una pregunta de
   diagnóstico, no cambia el modelo de la página por sí sola.
@@ -53,7 +54,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..aumento import recortar_sena
+from ..aumento import recortar
 from ..conjunto import EXTRACCIONES
 from ..modelos import ModeloExtracciones, softmax_filas
 from . import p9_confirmacion as p9
@@ -153,7 +154,7 @@ def _pliegue_robustez(tarea):
     salida = {}
     for corte in ((0.0, 0.0),) + CORTES_DE_PRUEBA:
         for k, e in enumerate(EXTRACCIONES):
-            Xc = np.stack([recortar_sena(x, *corte) for x in X[fuera, k]])
+            Xc = np.stack([recortar(x, *corte) for x in X[fuera, k]])
             salida[f"{e}|{clave(corte)}"] = log_seguro(envoltura.modelo.probabilidades(Xc)).astype(np.float16)
     return archivo_robustez(nombre, persona), salida, time.time() - inicio
 

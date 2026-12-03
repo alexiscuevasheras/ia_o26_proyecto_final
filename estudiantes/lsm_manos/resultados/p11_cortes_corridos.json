@@ -119,5 +119,49 @@
   "entorno": {
     "python": "3.13.9",
     "numpy": "2.5.5"
+  },
+  "robustez_descartada": {
+    "por_que": "error de medición: recortar_sena redondeaba la presencia de cada mano a 0 o 1 al calificar, y las señas originales tienen presencia intermedia en el 4.3 % de los cuadros (por el remuestreo), así que cambiaba la entrada incluso con el corte exacto (control: P9 0.4061 contra 0.4054 del caché de P9). Se corrigió (se usa aumento.recortar, que con el corte exacto da la seña idéntica) y se volvió a correr con la misma regla. Estos números no se usan.",
+    "top1_por_corte": {
+      "p9": {
+        "exacto": 0.4061,
+        "inicio-2": 0.3809,
+        "inicio-1": 0.3857,
+        "inicio+1": 0.4007,
+        "inicio+2": 0.3979,
+        "fin-2": 0.387,
+        "fin-1": 0.3993,
+        "fin+1": 0.3925,
+        "fin+2": 0.3945
+      },
+      "cortes_corridos": {
+        "exacto": 0.4062,
+        "inicio-2": 0.3905,
+        "inicio-1": 0.3946,
+        "inicio+1": 0.4082,
+        "inicio+2": 0.4075,
+        "fin-2": 0.3926,
+        "fin-1": 0.4055,
+        "fin+1": 0.4035,
+        "fin+2": 0.3953
+      }
+    },
+    "contra_p9": {
+      "diferencia_top1_media": 0.007388069748598509,
+      "personas_que_mejoran": 5,
+      "personas": 6,
+      "p_wilcoxon": 0.15625,
+      "p_signos": 0.21875,
+      "diferencia_top5_media": 0.006744862862133068,
+      "diferencias_top1": {
+        "uaemex-01": 0.0026,
+        "uaemex-02": -0.0091,
+        "uaemex-03": 0.019,
+        "uaemex-04": 0.001,
+        "uaemex-05": 0.0113,
+        "uaemex-06": 0.0195
+      }
+    },
+    "mas_robusto": true
   }
 }

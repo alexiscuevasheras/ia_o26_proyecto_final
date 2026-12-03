@@ -50,14 +50,10 @@ def test_sin_corrimiento_el_aumento_es_el_de_antes():
     assert not np.allclose(a, c)
 
 
-def test_al_calificar_la_presencia_queda_en_0_o_1():
-    """Al correr el corte, una mano que aparece a mitad de la seña queda con presencia entre
-    0 y 1 por la interpolación; recortar_sena la redondea y apaga lo ausente."""
-    from lsm.palabras.aumento import recortar_sena
-    x = np.zeros((T, D))
-    x[T // 2:, :POR_MANO - 1] = 1.0  # la mano dominante aparece a la mitad
-    x[T // 2:, POR_MANO - 1] = 1.0
-    y = recortar_sena(x, 0.1, 0.0)
-    presencia = y[:, POR_MANO - 1]
-    assert set(np.unique(presencia)) <= {0.0, 1.0}
-    assert (y[presencia == 0, :POR_MANO] == 0).all()
+def test_el_corte_exacto_deja_la_sena_identica():
+    """El control de la robustez: sin correr nada, la seña que se califica es la original,
+    también en la presencia intermedia que deja el remuestreo (la primera corrida la
+    redondeaba y por eso se descartó)."""
+    x = np.random.default_rng(3).standard_normal((T, D))
+    x[:, POR_MANO - 1] = np.linspace(0, 1, T)  # presencia intermedia, como al remuestrear
+    np.testing.assert_array_equal(recortar(x, 0.0, 0.0), x)

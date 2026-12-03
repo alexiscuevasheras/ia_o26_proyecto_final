@@ -59,19 +59,6 @@ def recortar(X, inicio, fin):
     return X[i] * (1 - f) + X[i + 1] * f
 
 
-def recortar_sena(x, inicio, fin):
-    """recortar para calificar (sin ningún otro aumento): como al interpolar la presencia
-    queda entre 0 y 1, una mano cuenta como presente si pasa de 0.5 y si no se pone en
-    ceros, igual que aumentar_una."""
-    x = recortar(x, inicio, fin)
-    for mano in range(2):
-        b = mano * POR_MANO
-        presente = x[:, b + 62] > 0.5
-        x[~presente, b:b + POR_MANO] = 0
-        x[presente, b + 62] = 1
-    return x
-
-
 def correr_cortes(X, rng, maximo):
     """recortar con inicio y fin al azar, cada uno uniforme en [−maximo, maximo]."""
     inicio, fin = rng.uniform(-maximo, maximo, 2)
