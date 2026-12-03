@@ -117,7 +117,8 @@ de MediaPipe, no imágenes ni video:
           "cuerpo": [[x, y, z, visibilidad], ... 33 puntos],
           "manos": [ [[x, y, z], ... 21 puntos] o null, mano derecha o null ],
           "cuerpo3d": [[x, y, z], ... 33 puntos],
-          "manos3d": [ [[x, y, z], ... 21 puntos] o null, mano derecha o null ]
+          "manos3d": [ [[x, y, z], ... 21 puntos] o null, mano derecha o null ],
+          "t": 0
         }
       ]
     }
@@ -129,6 +130,12 @@ de MediaPipe, no imágenes ni video:
 de una glosa; `cuadros` conserva el orden temporal. Las dos entradas de `manos` y `manos3d`
 corresponden a los lados izquierdo y derecho del cuerpo. `importar_propios.py` lee esos cuatro
 campos por cuadro y el aspecto, y convierte las muestras a las matrices del dataset propio.
+
+`t` (desde el 2026-12-03, N10) son los milisegundos desde el primer cuadro de la muestra, redondeados:
+el primero vale 0. La cámara no entrega exactamente 30 cuadros por segundo (a veces se salta
+alguno), así que `t` da el ritmo real de la seña; sirve, por ejemplo, para que el avatar mueva una
+grabación propia a su velocidad verdadera en vez de suponer 30 fps. Las sesiones anteriores no lo
+traen, y `importar_propios.py` no lo usa.
 
 ## Calibración y diagnóstico de cámara (2026-12-01)
 

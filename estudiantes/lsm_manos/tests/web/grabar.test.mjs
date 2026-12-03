@@ -53,11 +53,12 @@ async function pagina(repeticiones = 1, lista = "HOLA") {
     confirmar: (valor) => { confirmar = valor; },
     confirmaciones: () => confirmaciones,
     archivo: () => archivo,
-    cuadros(alturas, x = 0.4) {
-      for (const y of alturas) cuadro({
+    cuadros(alturas, x = 0.4, tiempos = null) {
+      alturas.forEach((y, i) => cuadro({
         cuerpo: null, cuerpo3d: null, manos3d: [null, null],
         manos: [null, Array.from({ length: 21 }, () => [x, 0.3 + y * 0.2, 0])],
-      });
+        ...(tiempos ? { t: tiempos[i] } : {}),
+      }));
     },
     async descargar() {
       $("descargar").eventos.click();
@@ -147,4 +148,24 @@ test("descartar con las manos todavía arriba tampoco empieza otra seña con ese
   const sesion = await p.descargar();
   assert.equal(sesion.muestras.length, 1);
   assert.ok(sesion.muestras[0].cuadros.every((c) => c.manos[1][0][0] === 0.7));
+});
+
+test("cada cuadro guarda su tiempo en ms desde el inicio de la muestra", async () => {
+  const p = await pagina();
+  // Una cámara irregular: casi siempre 33 ms entre cuadros, pero con un salto de 100 ms.
+  const tiempos = [];
+  sena.forEach((_, i) => tiempos.push(5000.4 + 33.3 * i + (i >= 6 ? 66.7 : 0)));
+  p.cuadros(sena, 0.4, tiempos);
+  const [muestra] = (await p.descargar()).muestras;
+  const t = muestra.cuadros.map((c) => c.t);
+  assert.equal(t[0], 0);
+  assert.ok(t.every((v, i) => Number.isInteger(v) && (i === 0 || v > t[i - 1])));
+  assert.ok(t.some((v, i) => i > 0 && v - t[i - 1] >= 99), "el salto de la cámara se nota en t");
+});
+
+test("sin tiempo de la cámara la muestra se guarda igual, sin t", async () => {
+  const p = await pagina();
+  p.cuadros(sena);
+  const [muestra] = (await p.descargar()).muestras;
+  assert.ok(muestra.cuadros.every((c) => !("t" in c)));
 });

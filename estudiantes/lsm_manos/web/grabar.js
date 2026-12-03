@@ -36,6 +36,10 @@ let metas = new Map(); // glosa → repeticiones elegidas al empezar
 
 const redondear = (filas) => filas && filas.map((p) => p.map((v) => Math.round(v * 1e5) / 1e5));
 
+/** { t }: ms desde el primer cuadro de la muestra (para el ritmo real), o nada si no hay tiempo. */
+const tiempoDesde = (primero, cuadro) =>
+  (Number.isFinite(cuadro.t) && Number.isFinite(primero.t) ? { t: Math.round(cuadro.t - primero.t) } : {});
+
 /** Las glosas de la lista, o null (y el porqué en pantalla) si hay que corregirla. */
 function leerLista(glosasValidas) {
   const { validas, desconocidas } = leerGlosas($("lista").value, glosasValidas);
@@ -112,6 +116,7 @@ function alCuadro(cuadro) {
     cuadros: sena.map((c) => ({
       cuerpo: redondear(c.cuerpo), manos: c.manos.map(redondear),
       cuerpo3d: redondear(c.cuerpo3d), manos3d: c.manos3d.map(redondear),
+      ...tiempoDesde(sena[0], c),
     })),
   });
   guardada = false;
