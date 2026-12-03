@@ -4,7 +4,8 @@ Cuenta los clips con la muñeca más arriba que la coronilla, con algún punto
 de la mano dentro de la cabeza, con una mano que casi no se ve (menos de
 30 % de los cuadros) o con una mano espejada (forma de mano izquierda en el
 brazo derecho o al revés), y lista los peores con la grabación de la que
-salen. También revisa que las letras sean manos derechas y, como prueba que
+salen. Cuenta también los cuadros con una mano encogida (palma de menos de
+ENCOGIDA por la mediana de su clip). También revisa que las letras sean manos derechas y, como prueba que
 no depende de la quiralidad, que las manos en reposo tengan la palma hacia el
 muslo, como una mano que cuelga relajada.
 Sirve para comprobar que un cambio en animaciones.py no rompe el avatar
@@ -26,6 +27,20 @@ import numpy as np
 from .animaciones import CABEZA_CENTRO, CABEZA_RADIOS, CORONILLA, QUIRALIDAD_DUDOSA, quiralidad
 
 POCA_PRESENCIA = 0.3
+ENCOGIDA = 0.8  # palma (muñeca → nudillo del medio) más corta que esto por la mediana de su clip
+
+
+def encogidas(clip):
+    """Cuadros con una mano encogida: promediar puntos de una mano que gira la achica, y
+    el largo de la palma de una persona no cambia en dos segundos."""
+    total = 0
+    for brazo in (0, 1):
+        manos = [np.array(c["manos"][brazo]) for c in clip["cuadros"] if c["manos"][brazo] is not None]
+        if not manos:
+            continue
+        palmas = np.array([np.linalg.norm(m[9] - m[0]) for m in manos])
+        total += int((palmas < ENCOGIDA * np.median(palmas)).sum())
+    return total
 
 
 def espejada(mano, derecha):
@@ -64,7 +79,7 @@ def revisar(clips, indices):
             "mano_en_la_cabeza": bool(en_cabeza),
             "mano_casi_no_vista": bool(presencia.min() < POCA_PRESENCIA and presencia.max() > 0),
             "mano_espejada": espejadas > 0,
-            "cuadros_mano": len(puntos), "cuadros_espejados": int(espejadas),
+            "cuadros_mano": len(puntos), "cuadros_espejados": int(espejadas), "cuadros_encogidos": encogidas(clip),
             "cuadros_en_reposo": len(colgando),
             "reposo_palma_al_cuerpo": sum(palma_hacia_el_cuerpo(m, brazo) for brazo, m in colgando),
             "altura_maxima": round(altura, 3),
@@ -81,6 +96,9 @@ def resumen(datos, problemas, ruta):
         "clips_con": {clave: sum(p[clave] for p in problemas) for clave in claves},
         "cuadros_mano": sum(p["cuadros_mano"] for p in problemas),
         "cuadros_espejados": sum(p["cuadros_espejados"] for p in problemas),
+        "cuadros_encogidos": sum(p["cuadros_encogidos"] for p in problemas),
+        "cuadros_encogidos_por_origen": dict(Counter(
+            p["origen"].split("-")[0] for p in problemas for _ in range(p["cuadros_encogidos"]))),
         "cuadros_en_reposo": sum(p["cuadros_en_reposo"] for p in problemas),
         "reposo_palma_al_cuerpo": sum(p["reposo_palma_al_cuerpo"] for p in problemas),
         "letras": len(datos["letras"]),
@@ -105,6 +123,8 @@ def main():
             print(f"   {p['glosa']:<14} {p['origen']}  muñeca hasta {p['altura_maxima']} m")
     total = resumen(datos, problemas, args.animaciones)
     print(f"cuadros con la mano espejada: {total['cuadros_espejados']} de {total['cuadros_mano']}")
+    print(f"cuadros con la mano encogida: {total['cuadros_encogidos']} de {total['cuadros_mano']} "
+          f"{total['cuadros_encogidos_por_origen']}")
     print(f"manos en reposo con la palma hacia el cuerpo: {total['reposo_palma_al_cuerpo']} de {total['cuadros_en_reposo']}")
     print(f"letras con forma de mano izquierda: {len(total['letras_izquierdas'])} de {total['letras']} "
           f"{total['letras_izquierdas']}")

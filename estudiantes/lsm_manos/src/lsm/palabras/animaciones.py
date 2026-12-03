@@ -3,8 +3,10 @@
 Por glosa se elige el medoide: la repetición cuya secuencia de features
 está, en promedio, más cerca de las demás de esa glosa. No se promedian
 repeticiones porque el promedio de dos movimientos emborrona los dos. Se
-prefiere ITESO (video continuo a 15 fps) sobre UAEMex (~14 fotos sueltas
-por seña) y ambos sobre el dataset propio.
+prefiere el dataset propio (webcam continua, grabado con web/grabar.html),
+luego ITESO (video continuo a 15 fps) y al final UAEMex (~14 fotos sueltas
+por seña, estiradas a 2 s: el avatar inventa el movimiento entre fotos y
+se ve amorfo).
 
 Cómo se arma cada cuadro. La pose 3D del cuerpo que da MediaPipe en estos
 videos es poco confiable (en UAEMex, ropa negra sobre fondo negro), pero las
@@ -43,7 +45,7 @@ alejándose, así que se multiplican por (1, −1, −1).
 
 Uso:
     python -m lsm.palabras.animaciones modelos/animaciones.json \
-        --secuencias datos/secuencias_uaemex.npz datos/secuencias_iteso.npz \
+        --secuencias datos/secuencias_uaemex.npz datos/secuencias_iteso.npz datos/secuencias_propias.npz \
         --letras datos/landmarks_d1.csv
 """
 
@@ -64,11 +66,15 @@ FPS = 15
 CUERPO_INDICES = [0, 2, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 23, 24]
 PALMA_METROS = 0.09
 CUADROS_UAEMEX = 30  # sus ~14 fotos no tienen tiempo real; 30 cuadros a 15 fps = 2 s (con 1.2 s se veía apresurado)
+# Las sesiones de grabar.html no traen marcas de tiempo: la página procesa cada cuadro nuevo
+# de la cámara (640×480, 30 fps) y una repetición dura ~58 cuadros, unos 2 s a 30 fps.
+FPS_PROPIO = 30
 LETRAS_CON_MOVIMIENTO = ["J", "K", "Ñ", "Q", "X", "Z"]
 EJES = np.array([1.0, -1.0, -1.0])
-# Video continuo de señantes primero; el dataset propio (estudiantes que aprenden LSM)
-# solo para glosas que no estén en los otros.
-PRIORIDAD = {"iteso": 2, "uaemex": 1, "propio": 0}
+# Movimiento continuo primero. Lo propio va antes que ITESO: con la misma cámara y encuadre
+# que la página (y a quien practica le sirve imitar a alguien como él); ITESO antes que las
+# fotos de UAEMex. Entre las del mismo origen decide el medoide.
+PRIORIDAD = {"propio": 3, "iteso": 2, "uaemex": 1}
 # En UAEMex el detector pierde la mano justo cuando sube frente a la cara (caras
 # pixeladas y fotos movidas): una repetición sirve para el avatar solo si la mano
 # dominante se vio levantada (sobre ARRIBA anchos de hombro) en varios cuadros.
@@ -134,6 +140,55 @@ def remuestrear_en_tiempo(a, n):
     nuevo = np.linspace(0, 1, n)
     plano = a.reshape(len(a), -1)
     return np.stack([np.interp(nuevo, t, plano[:, j]) for j in range(plano.shape[1])], 1).reshape((n,) + a.shape[1:])
+
+
+def marco_de_mano(forma):
+    """Rotación de una mano relativa a su muñeca (columnas: ejes x, y, z): y hacia el
+    nudillo del medio, x de meñique a índice, z = x × y."""
+    y = forma[9] - forma[0]
+    y = y / max(np.linalg.norm(y), 1e-9)
+    x = forma[5] - forma[17]
+    x = x - np.dot(x, y) * y
+    x = x / max(np.linalg.norm(x), 1e-9)
+    return np.stack([x, y, np.cross(x, y)], axis=1)
+
+
+def _girar(R0, R1, a):
+    """La rotación a una fracción `a` del camino más corto de R0 a R1 (equivale a slerp)."""
+    relativa = R0.T @ R1
+    angulo = np.arccos(np.clip((np.trace(relativa) - 1) / 2, -1, 1))
+    if angulo < 1e-6:
+        return R0
+    eje = np.array([relativa[2, 1] - relativa[1, 2], relativa[0, 2] - relativa[2, 0], relativa[1, 0] - relativa[0, 1]])
+    if np.linalg.norm(eje) < 1e-6:  # giro de ~180°: el eje es la columna dominante de (R + I) / 2
+        simetrica = (relativa + np.eye(3)) / 2
+        eje = simetrica[:, np.argmax(np.diag(simetrica))]
+    eje = eje / np.linalg.norm(eje)
+    K = np.array([[0, -eje[2], eje[1]], [eje[2], 0, -eje[0]], [-eje[1], eje[0], 0]])
+    t = a * angulo
+    return R0 @ (np.eye(3) + np.sin(t) * K + (1 - np.cos(t)) * K @ K)
+
+
+def remuestrear_manos(formas, n):
+    """Como remuestrear_en_tiempo para formas de mano (T, 2, 21, 3) relativas a la muñeca,
+    pero interpolando el giro de la mano (slerp) y, aparte, la forma en su propio marco:
+    promediar los puntos de una mano que gira entre dos fotos de UAEMex (~31° de una a otra)
+    la encogía y el avatar sacaba de ahí una mano amorfa."""
+    salida = remuestrear_en_tiempo(formas, n)
+    tiempos = np.linspace(0, len(formas) - 1, n)
+    for brazo in (0, 1):
+        serie = formas[:, brazo]
+        if not np.isfinite(serie).all():
+            continue  # una mano que nunca se vio se queda como la da la interpolación lineal
+        marcos = [marco_de_mano(f) for f in serie]
+        locales = [f @ R for f, R in zip(serie, marcos)]
+        for k, t in enumerate(tiempos):
+            i = min(int(t), len(formas) - 2) if len(formas) > 1 else 0
+            a = t - i if len(formas) > 1 else 0.0
+            j = min(i + 1, len(formas) - 1)
+            local = (1 - a) * locales[i] + a * locales[j]
+            salida[k, brazo] = local @ _girar(marcos[i], marcos[j], a).T
+    return salida
 
 
 def reposo(brazo):
@@ -328,10 +383,21 @@ def sin_reposo_largo(manos, centro, escala, margen=3):
     return max(0, activos[0] - margen), min(len(manos), activos[-1] + 1 + margen)
 
 
-def clip_de_muestra(manos, manos_3d, centro, escala, espejo, n_cuadros=None):
+def cuadros_del_clip(dataset, n):
+    """Cuántos cuadros (a FPS) tiene el clip de una seña de `n` cuadros: las fotos de UAEMex
+    se estiran a CUADROS_UAEMEX; el video propio se pasa de FPS_PROPIO a FPS; ITESO ya está a FPS."""
+    if dataset == "uaemex":
+        return CUADROS_UAEMEX
+    if dataset == "propio":
+        return max(2, round(n * FPS / FPS_PROPIO))
+    return None
+
+
+def clip_de_muestra(manos, manos_3d, centro, escala, espejo, dataset):
     """Lista de cuadros {cuerpo, manos} en el sistema del avatar (ver el docstring)."""
     inicio, fin = sin_reposo_largo(manos, centro, escala)
     manos, manos_3d = manos[inicio:fin], manos_3d[inicio:fin]
+    n_cuadros = cuadros_del_clip(dataset, len(manos))
     munecas, presente = munecas_desde_imagen(manos, centro, escala, espejo)
     munecas = suavizar(munecas)
     formas = np.full_like(manos_3d, np.nan)
@@ -342,7 +408,7 @@ def clip_de_muestra(manos, manos_3d, centro, escala, espejo, n_cuadros=None):
     presente &= np.isfinite(formas[:, :, 0, 0])
     formas = interpolar_faltantes(formas)
     if n_cuadros:
-        munecas, formas = remuestrear_en_tiempo(munecas, n_cuadros), remuestrear_en_tiempo(formas, n_cuadros)
+        munecas, formas = remuestrear_en_tiempo(munecas, n_cuadros), remuestrear_manos(formas, n_cuadros)
         presente = remuestrear_en_tiempo(presente.astype(float), n_cuadros) > 0.5
     cuadros = []
     for muneca, forma, visto in zip(munecas, formas, presente):
@@ -378,7 +444,6 @@ def animaciones_de_glosas(rutas):
         personas = personas_de(z)
         respaldo = centros_por_persona(z, personas)
         dominante = dominancia_por_persona(z, personas, respaldo)
-        es_iteso = z["dataset"][0] == "iteso"
         for i, (a, b) in enumerate(cortes(z)):
             p = personas[i]
             aspecto = float(z["aspecto"][i])
@@ -389,7 +454,7 @@ def animaciones_de_glosas(rutas):
             X = secuencia(z["cuerpo"][a:b], z["manos"][a:b], aspecto, dominante[p], 16, respaldo.get(p))
             manos_3d = reordenar(z["manos_3d"][a:b], origen)  # mismas manos por brazo que en las features
             manos, manos_3d = descruzar(manos, manos_3d)
-            datos = (manos, manos_3d, centro, escala, dominante[p] == 0, None if es_iteso else CUADROS_UAEMEX)
+            datos = (manos, manos_3d, centro, escala, dominante[p] == 0, str(z["dataset"][i]))
             glosa = glosa_de(vocabulario, z["dataset"][i], z["clase"][i])
             afuera = fuera_del_espacio(manos, centro, escala, dominante[p] == 0)
             reposo_ok = extremos_en_reposo(manos, centro, escala, dominante[p])

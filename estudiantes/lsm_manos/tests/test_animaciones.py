@@ -2,6 +2,8 @@
 
 import numpy as np
 
+from lsm.palabras import animaciones as an
+
 from lsm.palabras.animaciones import (CABEZA_CENTRO, CORONILLA, adelante_para_no_atravesar, con_quiralidad, con_rampas_al_reposo, descruzar,
                                       en_espacio_de_senas, extremos_en_reposo, reposo, sin_rachas_cortas,
                                       profundidad, quiralidad, sin_saltos)
@@ -88,3 +90,29 @@ def test_descruza_las_manos_que_el_seguimiento_intercambio():
     assert np.array_equal(m3[0, 1], derecha_img) and m[0, 1, 0, 0] == 0.4
     manos[0, 0, 0, 0], manos[0, 1, 0, 0] = 0.6, 0.4  # sin cruzarse en la imagen no se toca
     assert np.array_equal(descruzar(manos, manos_3d)[1], manos_3d)
+
+
+def test_el_video_propio_pasa_a_15_fps_y_solo_las_fotos_de_uaemex_se_estiran():
+    assert an.cuadros_del_clip("uaemex", 14) == an.CUADROS_UAEMEX
+    assert an.cuadros_del_clip("propio", 60) == 30  # 2 s a 30 fps → 2 s a 15 fps
+    assert an.cuadros_del_clip("iteso", 40) is None
+
+
+def test_lo_propio_se_prefiere_sobre_iteso_y_uaemex():
+    assert an.PRIORIDAD["propio"] > an.PRIORIDAD["iteso"] > an.PRIORIDAD["uaemex"]
+
+
+def test_remuestrear_manos_gira_la_mano_sin_encogerla():
+    rng = np.random.default_rng(0)
+    mano = rng.normal(size=(21, 3)) * 0.03
+    mano[0] = 0
+    mano[9] = [0, 0.09, 0]
+    giro = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]], float)  # 90° en y, luego 90° en x
+    giro = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float) @ giro
+    formas = np.stack([np.stack([mano, mano]), np.stack([mano @ giro.T, mano @ giro.T])])
+    medio = an.remuestrear_manos(formas, 3)[1, 0]
+    lineal = an.remuestrear_en_tiempo(formas, 3)[1, 0]
+    largo = np.linalg.norm(mano[9] - mano[0])
+    assert abs(np.linalg.norm(medio[9] - medio[0]) - largo) < 1e-6  # el slerp conserva la mano
+    assert np.linalg.norm(lineal[9] - lineal[0]) < 0.9 * largo  # el promedio la encogía
+    np.testing.assert_allclose(an.remuestrear_manos(formas, 3)[[0, 2]], formas, atol=1e-9)  # los extremos no cambian
