@@ -97,6 +97,7 @@ Todavía no cuentan como entrenamiento ni completan las 50 glosas previstas.
 | T1 | Diapositivas (8–10, sin código), guion con tiempos para 8 y 12 min, y cada quien presenta una parte | +0.6 |
 | T2 | Video de respaldo de la demo y ensayo completo en la computadora con la que se presenta | incluido en T1 |
 | T3 | Cada quien contesta por escrito las preguntas de `NOTAS_ESTUDIO.md`. El profe va a preguntar sin código, p. ej. «deriva ∂L/∂h_{t−1} en la GRU» o «¿por qué en vivo da 0.193 y sin la página 0.309?» | defensa |
+| T5 | Cada quien graba las 43 palabras de `resultados/simulacion_vivo_vocabulario.json` con `grabar.html`, 5 repeticiones, en 4 tandas de ~11 (una sesión por tanda), y sube los `.json` a la carpeta «propios» del Drive (no al repo). Una fila de bitácora por tanda. Por qué: en `resultados/p4_ensamble_propios.json` adaptar con la webcam de una persona sube a otra de 0.10 a 0.75–0.78 de top-1 en las glosas comunes; el límite es fotos→webcam, y con las 43 de los tres se puede reentrenar y medir dejando una persona fuera | modelo |
 | T4 | PR de entrega al repo del curso: `estado = "entrega"`, `demo = "https://alexiscuevasheras.github.io/lsm-manos-demo/"`, `revisar.py` en ✅ y Docker construyendo | requisito |
 
 Alexis revisa los PRs y publica la demo (`make publicar-demo`) cuando se mergea algo.
