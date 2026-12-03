@@ -95,6 +95,7 @@ export function curvaDeAdaptacion(modelo, ejemplos, { ks = KS, semillas = SEMILL
         n: evaluar.length,
       });
     }
+    if (!corridas[0].n) { curva[k] = null; continue; } // nadie tiene más de k repeticiones
     const media = (campo) => corridas.reduce((s, c) => s + c[campo], 0) / corridas.length;
     curva[k] = {
       top1: media("top1"), top5: media("top5"), top1_solo_sus_glosas: media("top1_solo_sus_glosas"),
