@@ -1,0 +1,142 @@
+{
+  "que_es": "Para cada glosa de CONADIS, el avatar con el clip de UAEMex y con el de CONADIS, medido como lo dibuja la página (herramientas/medir_avatar.mjs, código de N12). Se usa CONADIS donde la suma muñeca_limitada_70 + seg_giro_450 es menor.",
+  "nota": "El costo de Python (costo_de_clip) coincide en 5 de 8: penaliza la mano ausente, y en CONADIS la franja de la plantilla tapa las manos en reposo, aunque al dibujar se rellenan. Por eso la lista se fijó con lo dibujado.",
+  "glosas": {
+    "BUENAS-TARDES": {
+      "uaemex": {
+        "origen": "uaemex-10/10002",
+        "muneca_limitada_70": 0.062,
+        "seg_giro_450": 0,
+        "giro_max_grados_s": 311.0,
+        "muneca_max_m_s": 0.41
+      },
+      "conadis": {
+        "origen": "conadis-A/xuiXiwjaYxs",
+        "muneca_limitada_70": 0.516,
+        "seg_giro_450": 0.6,
+        "giro_max_grados_s": 3212.0,
+        "muneca_max_m_s": 2.27
+      },
+      "se_usa": "uaemex"
+    },
+    "POR-FAVOR": {
+      "uaemex": {
+        "origen": "uaemex-01/01005",
+        "muneca_limitada_70": 0,
+        "seg_giro_450": 0.067,
+        "giro_max_grados_s": 490.0,
+        "muneca_max_m_s": 1.15
+      },
+      "conadis": {
+        "origen": "conadis-A/wn_es6SVV40",
+        "muneca_limitada_70": 0.022,
+        "seg_giro_450": 0,
+        "giro_max_grados_s": 226.0,
+        "muneca_max_m_s": 1.31
+      },
+      "se_usa": "conadis"
+    },
+    "NOS-VEMOS": {
+      "uaemex": {
+        "origen": "uaemex-01/01006",
+        "muneca_limitada_70": 0,
+        "seg_giro_450": 0,
+        "giro_max_grados_s": 289.0,
+        "muneca_max_m_s": 1.17
+      },
+      "conadis": {
+        "origen": "conadis-A/XpYXcc2p6F4",
+        "muneca_limitada_70": 0.112,
+        "seg_giro_450": 0.133,
+        "giro_max_grados_s": 501.0,
+        "muneca_max_m_s": 1.55
+      },
+      "se_usa": "uaemex"
+    },
+    "BUENAS-NOCHES": {
+      "uaemex": {
+        "origen": "uaemex-01/01003",
+        "muneca_limitada_70": 0.133,
+        "seg_giro_450": 0,
+        "giro_max_grados_s": 305.0,
+        "muneca_max_m_s": 0.9
+      },
+      "conadis": {
+        "origen": "conadis-A/REA_OswY_rI",
+        "muneca_limitada_70": 0.626,
+        "seg_giro_450": 0.167,
+        "giro_max_grados_s": 977.0,
+        "muneca_max_m_s": 2.2
+      },
+      "se_usa": "uaemex"
+    },
+    "BUENOS-DIAS": {
+      "uaemex": {
+        "origen": "uaemex-01/01001",
+        "muneca_limitada_70": 0.059,
+        "seg_giro_450": 0.667,
+        "giro_max_grados_s": 933.0,
+        "muneca_max_m_s": 1.88
+      },
+      "conadis": {
+        "origen": "conadis-A/Fk4c9AECOL0",
+        "muneca_limitada_70": 0.237,
+        "seg_giro_450": 0.4,
+        "giro_max_grados_s": 888.0,
+        "muneca_max_m_s": 3.72
+      },
+      "se_usa": "conadis"
+    },
+    "GRACIAS": {
+      "uaemex": {
+        "origen": "uaemex-01/01004",
+        "muneca_limitada_70": 0,
+        "seg_giro_450": 0.467,
+        "giro_max_grados_s": 650.0,
+        "muneca_max_m_s": 1.05
+      },
+      "conadis": {
+        "origen": "conadis-A/29l0oSJ5DtQ",
+        "muneca_limitada_70": 0.148,
+        "seg_giro_450": 0.267,
+        "giro_max_grados_s": 744.0,
+        "muneca_max_m_s": 1.44
+      },
+      "se_usa": "conadis"
+    },
+    "POLICIA": {
+      "uaemex": {
+        "origen": "uaemex-02/02211",
+        "muneca_limitada_70": 0,
+        "seg_giro_450": 0.4,
+        "giro_max_grados_s": 1010.0,
+        "muneca_max_m_s": 1.06
+      },
+      "conadis": {
+        "origen": "conadis-A/CTGA_cejjZs",
+        "muneca_limitada_70": 0,
+        "seg_giro_450": 0.133,
+        "giro_max_grados_s": 644.0,
+        "muneca_max_m_s": 2.3
+      },
+      "se_usa": "conadis"
+    },
+    "BOMBERO": {
+      "uaemex": {
+        "origen": "uaemex-03/03207",
+        "muneca_limitada_70": 0.139,
+        "seg_giro_450": 1.267,
+        "giro_max_grados_s": 5302.0,
+        "muneca_max_m_s": 2.81
+      },
+      "conadis": {
+        "origen": "conadis-A/VF7A3jmFGUc",
+        "muneca_limitada_70": 0.194,
+        "seg_giro_450": 0.333,
+        "giro_max_grados_s": 811.0,
+        "muneca_max_m_s": 2.24
+      },
+      "se_usa": "conadis"
+    }
+  }
+}

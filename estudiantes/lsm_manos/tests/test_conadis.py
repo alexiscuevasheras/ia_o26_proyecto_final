@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 
 from lsm.palabras import extraer
-from lsm.palabras.animaciones import PRIORIDAD
+from lsm.palabras.animaciones import CONADIS_EN_AVATAR, PRIORIDAD
 from lsm.palabras.conjunto import glosa_de
 
 
@@ -54,3 +54,8 @@ def test_procesar_lee_solo_el_tramo_y_recorta(tmp_path, monkeypatch):
 def test_en_conadis_la_clase_ya_es_la_glosa_y_el_avatar_la_prefiere_a_uaemex():
     assert glosa_de({}, "conadis", "GRACIAS") == "GRACIAS"
     assert PRIORIDAD["conadis"] > PRIORIDAD["uaemex"]
+
+
+def test_conadis_solo_entra_al_avatar_en_las_glosas_donde_se_ve_mejor():
+    assert CONADIS_EN_AVATAR == {"POR-FAVOR", "BUENOS-DIAS", "GRACIAS", "POLICIA", "BOMBERO"}
+    assert not CONADIS_EN_AVATAR & {"BUENAS-TARDES", "BUENAS-NOCHES", "NOS-VEMOS"}

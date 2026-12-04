@@ -77,6 +77,11 @@ EJES = np.array([1.0, -1.0, -1.0])
 # fotos de UAEMex. Entre las del mismo origen decide el medoide.
 # CONADIS: video continuo de intérpretes, como ITESO (no fotos sueltas como UAEMex).
 PRIORIDAD = {"propio": 3, "iteso": 2, "conadis": 2, "uaemex": 1}
+# Solo en estas glosas el clip de CONADIS se ve mejor que el de UAEMex, medido como lo dibuja la
+# página (herramientas/medir_avatar.mjs; resultados/conadis_avatar.json). En BUENAS-TARDES,
+# BUENAS-NOCHES y NOS-VEMOS se ve peor (los brazos se cruzan o la mano aparece ya frente a la
+# cara por la franja de la plantilla), así que ahí se queda UAEMex.
+CONADIS_EN_AVATAR = {"POR-FAVOR", "BUENOS-DIAS", "GRACIAS", "POLICIA", "BOMBERO"}
 # En UAEMex el detector pierde la mano justo cuando sube frente a la cara (caras
 # pixeladas y fotos movidas): una repetición sirve para el avatar solo si la mano
 # dominante se vio levantada (sobre ARRIBA anchos de hombro) en varios cuadros.
@@ -473,6 +478,8 @@ def animaciones_de_glosas(rutas):
             manos, manos_3d = descruzar(manos, manos_3d)
             datos = (manos, manos_3d, centro, escala, d == 0, str(z["dataset"][i]))
             glosa = glosa_de(vocabulario, z["dataset"][i], z["clase"][i])
+            if z["dataset"][i] == "conadis" and glosa not in CONADIS_EN_AVATAR:
+                continue
             afuera = fuera_del_espacio(manos, centro, escala, d == 0)
             reposo_ok = extremos_en_reposo(manos, centro, escala, d)
             candidatos.setdefault(glosa, []).append(
