@@ -14,6 +14,14 @@ seguir conteniendo solo `uaemex` e `iteso` aunque el código ya dé prioridad a
 `propio`. La duración propia conserva la variación de las grabaciones al pasar
 de 30 a 15 fps; solo UAEMex usa 30 cuadros fijos.
 
+La regeneración local con once sesiones está documentada en
+`resultados/b12_sesiones_595.json` (nombres, alias, recuentos y huellas, sin
+puntos corporales) y `resultados/revisar_animaciones_b12_595.json` (huella del
+modelo y métricas). Produjo 36 glosas de origen propio sobre 263. La versión
+publicada anteriormente usa 485 repeticiones y tiene otra huella; para publicar
+la nueva hay que distribuir su `animaciones.json` y actualizar la huella de
+`lsm.descargar_modelos` en el mismo cambio.
+
 ```json
 {
   "fps": 15,
