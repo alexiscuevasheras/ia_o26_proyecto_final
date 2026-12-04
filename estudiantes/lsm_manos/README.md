@@ -138,10 +138,15 @@ que en local. Para volver a publicar cuando cambien los modelos o la página:
 
 ```bash
 make publicar-demo   # = PYTHONPATH=src .venv/bin/python -m lsm.publicar_demo (usa gh)
+make revisar-demo    # comprueba páginas y modelos publicados; guarda resultados/revision_demo_publica.json
 ```
 
 Publica lo que haya en tu carpeta, con o sin commit (el mensaje del repo de la demo dice de qué
 commit salió). `--solo-armar carpeta/` arma el sitio sin subirlo.
+Corre `make revisar-demo` después de cada publicación, cuando GitHub Pages termine de actualizarse,
+y antes del PR de entrega T4. La revisión pide las seis páginas HTML y los cinco modelos; comprueba
+el tamaño y SHA-256 de los modelos contra `HUELLAS` en `lsm.descargar_modelos`. Si publicas modelos
+nuevos, actualiza esas huellas verificadas antes de revisar la nueva versión.
 
 **B3, pendiente de medición humana:** desde el 2026-12-02 el modelo de la demo pública guarda
 `umbral: 0.3` (antes `0.0`; el resto del JSON es idéntico). Falta que Nadia entregue las sesiones
