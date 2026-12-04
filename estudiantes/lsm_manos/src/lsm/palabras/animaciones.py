@@ -61,7 +61,7 @@ from ..entrenar import cargar_landmarks
 from ..features import normalizar
 from .conjunto import (centros_por_persona, cortes, dominancia_por_persona, glosa_de, leer_secuencias,
                        leer_vocabulario, personas_de)
-from .secuencias import preparar_sena, reordenar, secuencia
+from .secuencias import mano_que_mas_se_mueve, preparar_sena, reordenar, secuencia
 
 FPS = 15
 CUERPO_INDICES = [0, 2, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 23, 24]
@@ -461,16 +461,20 @@ def animaciones_de_glosas(rutas):
             p = personas[i]
             aspecto = float(z["aspecto"][i])
             manos, centro, escala, origen = preparar_sena(z["cuerpo"][a:b], z["manos"][a:b], aspecto, respaldo.get(p))
-            altura = (manos[:, dominante[p], 0, 1] - centro[1]) / escala
+            # CONADIS: las franjas de la plantilla tapan las manos en reposo y la mano aparece ya
+            # frente a la cara, así que a veces queda en el brazo equivocado (BUENAS-NOCHES,
+            # BOMBERO). En videos cortos de una sola seña manda la mano que más se mueve.
+            d = mano_que_mas_se_mueve(manos) if z["dataset"][i] == "conadis" else dominante[p]
+            altura = (manos[:, d, 0, 1] - centro[1]) / escala
             if np.mean(altura < ARRIBA) < MINIMO_ARRIBA:  # NaN cuenta como no vista
                 continue
-            X = secuencia(z["cuerpo"][a:b], z["manos"][a:b], aspecto, dominante[p], 16, respaldo.get(p))
+            X = secuencia(z["cuerpo"][a:b], z["manos"][a:b], aspecto, d, 16, respaldo.get(p))
             manos_3d = reordenar(z["manos_3d"][a:b], origen)  # mismas manos por brazo que en las features
             manos, manos_3d = descruzar(manos, manos_3d)
-            datos = (manos, manos_3d, centro, escala, dominante[p] == 0, str(z["dataset"][i]))
+            datos = (manos, manos_3d, centro, escala, d == 0, str(z["dataset"][i]))
             glosa = glosa_de(vocabulario, z["dataset"][i], z["clase"][i])
-            afuera = fuera_del_espacio(manos, centro, escala, dominante[p] == 0)
-            reposo_ok = extremos_en_reposo(manos, centro, escala, dominante[p])
+            afuera = fuera_del_espacio(manos, centro, escala, d == 0)
+            reposo_ok = extremos_en_reposo(manos, centro, escala, d)
             candidatos.setdefault(glosa, []).append(
                 (PRIORIDAD[z["dataset"][i]], X, datos, f"{p}/{z['ident'][i]}", afuera, reposo_ok))
     glosas = {}
