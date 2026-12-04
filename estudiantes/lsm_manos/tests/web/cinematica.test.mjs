@@ -5,7 +5,7 @@ import {
   FALANGES, MUNECA_MAXIMA, anatomizar, codoNatural, cruz, espejo, limitarMuneca, manoRelajada, norma, punto,
   repartirFlexion, restar, fueraDeElipsoide, separarManos, sumar, unitario, DISTANCIA_ENTRE_MANOS,
 } from "../../web/cinematica.js";
-import { cuaternionDeMarco, marcoDeCuaternion, marcoMano as marcoDe, mezclarMano, promediarManos, slerp } from "../../web/cinematica.js";
+import { CONVERGENCIA_MAXIMA, cuaternionDeMarco, marcoDeCuaternion, marcoMano as marcoDe, mezclarMano, promediarManos, sinDedosCruzados, slerp } from "../../web/cinematica.js";
 
 const cerca = (a, b, tolerancia = 1e-6) => Math.abs(a - b) < tolerancia;
 
@@ -182,4 +182,14 @@ test("promediarManos no aplasta tres cuadros que giran y sin giro es el promedio
   assert.ok(cercaManos(promediarManos([null, movidas[1], movidas[2]], [1, 1, 1]),
     MANO_N12.map((p) => [p[0] + 0.015, p[1], p[2]]), 1e-12), "una mano faltante no cuenta");
   assert.equal(promediarManos([null, null], [1, 1]), null);
+});
+
+test("los dedos vecinos no convergen más que CONVERGENCIA_MAXIMA, pero la mano abierta se queda abierta", () => {
+  const g = (d) => (d * Math.PI) / 180;
+  const juntos = { 5: [0, g(-20), 0, 0], 9: [0, g(15), 0, 0], 13: [0, 0, 0, 0], 17: [0, g(25), 0, 0] };
+  sinDedosCruzados(juntos);
+  for (const [r, c] of [[5, 9], [9, 13], [13, 17]]) assert.ok(juntos[c][1] - juntos[r][1] <= CONVERGENCIA_MAXIMA + 1e-12);
+  const abierta = { 5: [0, g(25), 0, 0], 9: [0, g(8), 0, 0], 13: [0, g(-8), 0, 0], 17: [0, g(-25), 0, 0] };
+  const copia = JSON.parse(JSON.stringify(abierta));
+  assert.deepEqual(sinDedosCruzados(abierta), copia, "abrir los dedos (divergir) no se toca");
 });

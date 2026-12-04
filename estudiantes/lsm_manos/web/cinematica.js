@@ -241,6 +241,32 @@ function angulosDeDedo(P, b, f, n) {
   return [n1, acotar(abduccion, ...rango("abduccion")), n2, acoplada];
 }
 
+// Cuánto puede un dedo largo inclinarse hacia su vecino más que el vecino hacia él (N12). Los
+// nudillos vecinos están a ~17 mm y los dedos dibujados miden 11-14 mm de radio: ya se tocan
+// rectos, y si convergen más de ~10° uno atraviesa al otro. Con ±25° de abducción cada uno
+// (para que la mano abierta no parezca mitón) hace falta este tope relativo.
+export const CONVERGENCIA_MAXIMA = grados(10);
+
+/**
+ * Acota la abducción relativa de cada par de dedos vecinos (índice–medio, medio–anular,
+ * anular–meñique): si el del lado del pulgar se inclina hacia el meñique y el otro hacia el
+ * pulgar más de CONVERGENCIA_MAXIMA, se reparte el exceso entre los dos. Modifica `angulos`.
+ */
+export function sinDedosCruzados(angulos, maximo = CONVERGENCIA_MAXIMA) {
+  const pares = [[5, 9], [9, 13], [13, 17]];
+  for (let pasada = 0; pasada < 3; pasada++) {
+    for (const [radial, cubital] of pares) {
+      // abducción positiva = hacia el pulgar (lado = f × n apunta del meñique al índice)
+      const exceso = angulos[cubital][1] - angulos[radial][1] - maximo;
+      if (exceso > 0) {
+        angulos[radial][1] += exceso / 2;
+        angulos[cubital][1] -= exceso / 2;
+      }
+    }
+  }
+  return angulos;
+}
+
 /** Mano derecha reconstruida en el marco `ejes`, con la muñeca en `origen` y la palma de `palma` metros. */
 function construirMano(origen, ejes, palma, angulos, metacarpianoPulgar) {
   const lugar = (v) => sumar(origen, escalar(enMundo(ejes, v), palma));
@@ -282,6 +308,7 @@ export function anatomizar(datos, { derecha, palma }) {
     const f = unitario(enMundo(ejes, NUDILLOS[b]));
     angulos[b] = angulosDeDedo(P, b, f, perpendicular(z, f, ejes[1]));
   }
+  sinDedosCruzados(angulos);
   const neutro = enMundo(ejes, PULGAR_NEUTRO);
   const metacarpiano = enCono(unitario(restar(P[2], P[1])), neutro, grados(LIMITES.pulgarCono));
   const n = perpendicular(restar(enMundo(ejes, CENTRO_PALMA), enMundo(ejes, BASE_PULGAR)), metacarpiano, z);
