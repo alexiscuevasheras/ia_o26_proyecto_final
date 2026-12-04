@@ -1,97 +1,100 @@
 {
-  "que_es": "N12: animaciones generadas con el código anterior y con el nuevo (sin volteos, huecos cortos rellenados girando), con los mismos datos y la misma elección de clips. Medidas de revisar_animaciones.",
-  "datos": "secuencias_uaemex.npz, secuencias_iteso.npz y secuencias_propias.npz de esta compu (p1 y p2: 27 clips propios). No es el animaciones.json publicado, que además usa sesiones de p4 (36 clips propios); el publicado hay que regenerarlo con todas las sesiones.",
-  "giros_bruscos_como_los_ve_la_pagina": {
-    "antes": 1002,
-    "despues": 736,
-    "nota": "Contando los cuadros sin mano como la última forma vista (rellenarManos en web/avatar.js): ese salto al terminar un hueco también se ve. Por dataset: uaemex 671→410, propio 63→60, iteso 268→266. La mayoría de los que quedan son de UAEMex, donde 14 fotos se estiran a 30 cuadros."
-  },
-  "antes": {
-    "clips": 263,
-    "clips_con": {
-      "sobre_la_coronilla": 7,
-      "mano_en_la_cabeza": 0,
-      "mano_casi_no_vista": 45,
-      "mano_espejada": 0
+  "que_es": "N12: el avatar antes (código de main) y después (rama nadia/n12-avatar), con los mismos datos de esta compu. «como_se_dibuja» sale de herramientas/medir_avatar.mjs (réplica del navegador a 60 fps); «datos» de lsm.palabras.revisar_animaciones.",
+  "datos": "secuencias_uaemex.npz, secuencias_iteso.npz y secuencias_propias.npz de esta compu (p1 y p2: 27 glosas propias; faltan las sesiones de p4, así que NO es el animaciones.json publicado, que hay que regenerar con todas las sesiones).",
+  "como_reproducir": "Generar animaciones.json con el animaciones.py de cada versión (las mismas --secuencias) y correr node herramientas/medir_avatar.mjs <carpeta lsm_manos de esa versión> <animaciones.json> salida.json.",
+  "como_se_dibuja": {
+    "main": {
+      "glosas": 263,
+      "frac_doblez70_media": 0.08961606384799811,
+      "glosas_con_doblez70_mas_10pct": 78,
+      "seg_rot_450_total": 132.26666666666668,
+      "rot_vel_max_p50": 789.0353014370086,
+      "rot_vel_max_p95": 6167.128484088762,
+      "brazos_codo_mas_3ms": 72,
+      "codo_vel_max_p95": 6.783140779359647
     },
+    "n12": {
+      "glosas": 263,
+      "frac_doblez70_media": 0.049132480859580115,
+      "glosas_con_doblez70_mas_10pct": 41,
+      "seg_rot_450_total": 88.91666666666673,
+      "rot_vel_max_p50": 474.4078639568726,
+      "rot_vel_max_p95": 1081.0476405941843,
+      "brazos_codo_mas_3ms": 1,
+      "codo_vel_max_p95": 1.7368245914087663
+    },
+    "HACER": {
+      "main": {
+        "izq": {
+          "rot_vel_max": 7782.67906253369,
+          "seg_rot_450": 0.6,
+          "codo_vel_max": 21.338054543310392,
+          "muneca_vel_max": 1.2993553209188005
+        },
+        "der": {
+          "rot_vel_max": 1197.453559183497,
+          "seg_rot_450": 0.8666666666666667,
+          "codo_vel_max": 6.849319586184207,
+          "muneca_vel_max": 1.2363139771109917
+        },
+        "frac_doblez70": 0.24382716049382716
+      },
+      "n12": {
+        "izq": {
+          "rot_vel_max": 420.5023651795412,
+          "seg_rot_450": 0,
+          "codo_vel_max": 0.5122034250544923,
+          "muneca_vel_max": 0.7812336398287044
+        },
+        "der": {
+          "rot_vel_max": 289.53618500222507,
+          "seg_rot_450": 0,
+          "codo_vel_max": 0.46934822896754336,
+          "muneca_vel_max": 0.8011421534284654
+        },
+        "frac_doblez70": 0
+      }
+    },
+    "nota": "frac_doblez70: cuadros con la muñeca doblada >70° antes de limitarla («mano caída»); seg_rot_450: segundos con la mano girando a más de 450 °/s; brazos_codo_mas_3ms: brazos cuyo codo pasa de 3 m/s (saltos)."
+  },
+  "datos_main": {
     "cuadros_mano": 11809,
     "cuadros_espejados": 0,
     "cuadros_encogidos": 648,
-    "cuadros_encogidos_por_origen": {
-      "uaemex": 546,
-      "propio": 14,
-      "iteso": 88
-    },
     "cuadros_en_reposo": 5048,
+    "reposo_palma_al_cuerpo": 4395,
     "n12": {
       "giros_bruscos": 722,
       "volteos": 37,
       "cuadros_sin_mano": 4623,
       "cuadros_en_huecos_cortos": 1009
     },
-    "n12_por_origen": {
-      "giros_bruscos": {
-        "iteso": 183,
-        "propio": 58,
-        "uaemex": 481
-      },
-      "volteos": {
-        "iteso": 13,
-        "propio": 12,
-        "uaemex": 12
-      },
-      "cuadros_en_huecos_cortos": {
-        "iteso": 240,
-        "propio": 12,
-        "uaemex": 757
-      }
-    },
-    "reposo_palma_al_cuerpo": 4395,
-    "letras": 21,
-    "letras_izquierdas": []
-  },
-  "despues": {
-    "clips": 263,
     "clips_con": {
       "sobre_la_coronilla": 7,
       "mano_en_la_cabeza": 0,
-      "mano_casi_no_vista": 41,
+      "mano_casi_no_vista": 45,
       "mano_espejada": 0
-    },
-    "cuadros_mano": 13137,
+    }
+  },
+  "datos_n12": {
+    "cuadros_mano": 13494,
     "cuadros_espejados": 0,
-    "cuadros_encogidos": 648,
-    "cuadros_encogidos_por_origen": {
-      "uaemex": 540,
-      "propio": 13,
-      "iteso": 95
-    },
-    "cuadros_en_reposo": 5400,
+    "cuadros_encogidos": 667,
+    "cuadros_en_reposo": 5740,
+    "reposo_palma_al_cuerpo": 4819,
     "n12": {
-      "giros_bruscos": 727,
-      "volteos": 21,
-      "cuadros_sin_mano": 3295,
+      "giros_bruscos": 518,
+      "volteos": 18,
+      "cuadros_sin_mano": 2938,
       "cuadros_en_huecos_cortos": 3
     },
-    "n12_por_origen": {
-      "giros_bruscos": {
-        "iteso": 261,
-        "propio": 58,
-        "uaemex": 408
-      },
-      "volteos": {
-        "iteso": 9,
-        "propio": 10,
-        "uaemex": 2
-      },
-      "cuadros_en_huecos_cortos": {
-        "iteso": 0,
-        "propio": 3,
-        "uaemex": 0
-      }
-    },
-    "reposo_palma_al_cuerpo": 4643,
-    "letras": 21,
-    "letras_izquierdas": []
-  }
+    "clips_con": {
+      "sobre_la_coronilla": 7,
+      "mano_en_la_cabeza": 0,
+      "mano_casi_no_vista": 38,
+      "mano_espejada": 0
+    }
+  },
+  "elegidas_distintas": "32 glosas de UAEMex cambian de repetición (más creíble entre las más típicas); HACER pasa de uaemex-06/06201 a uaemex-01/01201.",
+  "choques_entre_manos": "Con la simulación del diagnóstico (no incluida en el repo; mallas con su grosor, 263 glosas a 60 fps): mano dentro del antebrazo ajeno >5 mm de 1439 a 258 cuadros, palmas encimadas >2 mm de 192 a 64, saltos de la separación >1 m/s de 122 a 94; dedos largos cruzados >8 mm de 16 077 (±25° sin tope relativo) a 6 511."
 }
