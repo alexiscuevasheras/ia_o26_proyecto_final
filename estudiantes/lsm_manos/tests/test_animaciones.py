@@ -100,6 +100,21 @@ def test_el_video_propio_pasa_a_15_fps_y_solo_las_fotos_de_uaemex_se_estiran():
 
 def test_lo_propio_se_prefiere_sobre_iteso_y_uaemex():
     assert an.PRIORIDAD["propio"] > an.PRIORIDAD["iteso"] > an.PRIORIDAD["uaemex"]
+    X = np.zeros((16, 3))
+    candidatos = [(an.PRIORIDAD["uaemex"], X, None, "uaemex-01/clip", 0, 2),
+                  (an.PRIORIDAD["propio"], X, None, "propio-p1/sesion", 1, 0)]
+    assert an.elegir_candidato(candidatos)[3] == "propio-p1/sesion"
+    assert an.elegir_candidato(candidatos[::-1])[3] == "propio-p1/sesion"
+
+
+def test_no_exporta_si_faltan_grabaciones_propias():
+    glosas = {"YO": {"origen": "propio-p1/sesion/1"},
+              "COMER": {"origen": "uaemex-02/clip/3"}}
+    assert an.contar_origenes(glosas) == {"propio": 1, "uaemex": 1}
+    an.exigir_cobertura_propia(glosas, 1)
+    import pytest
+    with pytest.raises(ValueError, match="propias: 1; se requieren 2"):
+        an.exigir_cobertura_propia(glosas, 2)
 
 
 def test_remuestrear_manos_gira_la_mano_sin_encogerla():
