@@ -17,7 +17,15 @@
         "giro_max_grados_s": 903.0,
         "muneca_max_m_s": 1.39
       },
-      "se_usa": "uaemex"
+      "se_usa": "uaemex fijada: uaemex-06/06002 (REPETICION_FIJA)",
+      "uaemex_fijada": {
+        "origen": "uaemex-06/06002",
+        "muneca_limitada_70": 0,
+        "seg_giro_450": 0.067,
+        "giro_max_grados_s": 534.0,
+        "muneca_max_m_s": 2.19,
+        "por_que": "La regla automática eligió uaemex-10/10002, que casi no se mueve (MediaPipe no vio la mano en la barbilla ni la izquierda en TARDE): se ve fluido pero no se parece a la seña. 06002 es la repetición de UAEMex más parecida al video de CONADIS (DTW de las muñecas 0.47 contra 1.52, medido en el diagnóstico). Se mueve más (muñeca hasta 2.19 m/s) porque sí hace la seña."
+      }
     },
     "POR-FAVOR": {
       "uaemex": {

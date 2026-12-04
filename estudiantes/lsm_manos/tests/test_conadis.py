@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 
 from lsm.palabras import extraer
-from lsm.palabras.animaciones import CONADIS_EN_AVATAR, PRIORIDAD, sin_mano_ajena
+from lsm.palabras.animaciones import CONADIS_EN_AVATAR, PRIORIDAD, REPETICION_FIJA, sin_mano_ajena
 from lsm.palabras.conjunto import glosa_de
 
 
@@ -73,3 +73,7 @@ def test_se_quita_la_mano_puesta_en_el_brazo_ajeno_y_se_quedan_dos_manos_juntas(
     cuerpo[1, 15, :2] = [0.36, 0.52]  # cuadro 1: las dos muñecas del cuerpo juntas (manos juntas de verdad)
     manos[1, 1, :, :2], manos[1, 0, :, :2] = [0.31, 0.49], [0.35, 0.51]
     assert np.isfinite(sin_mano_ajena(cuerpo, manos)[1]).all()
+
+
+def test_buenas_tardes_usa_la_repeticion_de_uaemex_mas_parecida_a_la_sena():
+    assert REPETICION_FIJA == {"BUENAS-TARDES": "uaemex-06/06002"}
