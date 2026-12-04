@@ -9,13 +9,14 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 import {
   DEDOS, anatomizar, codoNatural, cruz, escalar, espejo, limitarMuneca, manoRelajada, marcoMano, medio, mezclar,
-  mezclarMano, norma, perpendicular, promediarManos, punto, restar, fueraDeElipsoide, separarManos, sumar, unitario,
+  mezclarMano, norma, perpendicular, promediarManos, punto, restar, fueraDeCapsula, fueraDeElipsoide, separarManos, sumar, unitario,
 } from "./cinematica.js";
 
 // Largo de la palma (muñeca → nudillo del medio) con que se dibuja toda mano. Las
 // grabaciones miden distinto; un poco más grande que la real (~0.09 m) para que la
 // forma se lea a la distancia de la cámara, como en otros avatares de señas.
 const PALMA_AVATAR = 0.105;
+const RADIO_ANTEBRAZO = 0.041; // m, con hombros de 0.36 m (se escala con k)
 // Radio de cada dedo en fracciones de la palma, en su base y en la punta (pulgar a
 // meñique). Entre las dos el dedo se afina igual en cada falange (FINO).
 const RADIO_DEDO = [[0.13, 0.085], [0.105, 0.072], [0.108, 0.074], [0.1, 0.07], [0.088, 0.062]];
@@ -404,6 +405,7 @@ function crearCuerpo(escena) {
     })),
     manos: [crearMano(escena, materiales), crearMano(escena, materiales)],
     alfasCodo: [null, null], // el codo de cada brazo en el cuadro anterior, para que no salte
+    direccionManos: null, // hacia dónde se separaban las manos en el cuadro anterior
   };
 }
 
@@ -465,7 +467,17 @@ function actualizarCuerpo(partes, pose, esqueleto) {
   };
   for (const b of brazos) if (b.mano) mover(b, fueraDeElipsoide(b.mano.puntos, cara));
   if (brazos.every((b) => b.mano)) {
-    separarManos(brazos[0].mano.puntos, brazos[1].mano.puntos).forEach((d, i) => mover(brazos[i], d));
+    // Primero cada mano fuera del antebrazo del otro brazo y luego las manos entre sí,
+    // recordando hacia dónde se empujaba en el cuadro anterior (N12).
+    brazos.forEach((b, i) => {
+      const otro = brazos[1 - i];
+      mover(b, fueraDeCapsula(b.mano.puntos, otro.codo, otro.muneca, RADIO_ANTEBRAZO * k));
+    });
+    const separacion = separarManos(brazos[0].mano.puntos, brazos[1].mano.puntos, undefined, partes.direccionManos);
+    partes.direccionManos = separacion.direccion;
+    separacion.forEach((d, i) => mover(brazos[i], d));
+  } else {
+    partes.direccionManos = null;
   }
 
   brazos.forEach(({ lado, br, hombro, codo, muneca, mano }, i) => {
@@ -476,7 +488,7 @@ function actualizarCuerpo(partes, pose, esqueleto) {
     colocarEsfera(piezas.hombro, sumar(articulacion, [0, -0.01 * k, 0]), 0.05 * k);
     colocarSegmento(piezas.brazo, articulacion, codo, 0.048 * k);
     colocarEsfera(piezas.codo, codo, 0.046 * k);
-    colocarSegmento(piezas.antebrazo, codo, muneca, 0.041 * k);
+    colocarSegmento(piezas.antebrazo, codo, muneca, RADIO_ANTEBRAZO * k);
     colocarEsfera(piezas.muneca, muneca, 0.041 * FINO * k);
     // Puño de la manga a medio antebrazo: la manga es corta, el resto es piel.
     colocarSegmento(piezas.puno, codo, mezclar(codo, muneca, 0.18), 0.043 * k);

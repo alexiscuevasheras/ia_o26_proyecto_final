@@ -455,10 +455,15 @@ const centroDe = (puntos) => escalar(puntos.reduce(sumar, [0, 0, 0]), 1 / puntos
  * la mitad, sobre la recta entre sus centros (en profundidad si coinciden), así se siguen
  * tocando pero sin atravesarse. Manos ya separadas no se mueven.
  */
-export function separarManos(a, b, minimo = DISTANCIA_ENTRE_MANOS) {
+export function separarManos(a, b, minimo = DISTANCIA_ENTRE_MANOS, anterior = null) {
   const [ma, mb] = [muestrasDeMano(a), muestrasDeMano(b)];
   const entreCentros = restar(centroDe(a), centroDe(b));
-  const direccion = norma(entreCentros) > 1e-6 ? unitario(entreCentros) : [0, 0, 1];
+  // Con los centros casi encimados la recta entre ellos es ruido: de un cuadro al siguiente
+  // podía girar más de 90° y el empuje de 8-11 cm cambiaba de lado, así que una mano
+  // atravesaba a la otra en 1/60 s (TAXI, BORRAR, AYUDAR). Ahí se sigue empujando hacia
+  // donde se empujaba en el cuadro anterior (`anterior`), para que cada mano se quede de su lado (N12).
+  let direccion = norma(entreCentros) > 1e-6 ? unitario(entreCentros) : [0, 0, 1];
+  if (anterior && norma(entreCentros) < CENTROS_ENCIMADOS) direccion = anterior;
   let empuje = 0;
   for (let paso = 0; paso < 12; paso++) {
     const mover = escalar(direccion, empuje / 2);
@@ -466,7 +471,44 @@ export function separarManos(a, b, minimo = DISTANCIA_ENTRE_MANOS) {
     if (falta <= 1e-4) break;
     empuje += falta;
   }
-  return [escalar(direccion, empuje / 2), escalar(direccion, -empuje / 2)];
+  // La dirección también se devuelve (resultado.direccion) para pasarla como `anterior` al cuadro siguiente.
+  return Object.assign([escalar(direccion, empuje / 2), escalar(direccion, -empuje / 2)], { direccion });
+}
+
+// Distancia entre los centros de las dos manos por debajo de la cual su dirección no es confiable.
+export const CENTROS_ENCIMADOS = 0.05;
+
+/** El punto del segmento a–b más cercano a p. */
+function cercanoEnSegmento(p, a, b) {
+  const ab = restar(b, a);
+  const t = acotar(punto(restar(p, a), ab) / Math.max(punto(ab, ab), 1e-12), 0, 1);
+  return sumar(a, escalar(ab, t));
+}
+
+/**
+ * Desplazamiento que saca una mano (21 puntos) de una cápsula (el antebrazo de la OTRA mano,
+ * del codo `a` a la muñeca `b`, con `radio`): separarManos solo comparaba mano con mano, y una
+ * mano se metía en el antebrazo ajeno hasta 5 cm en el 4 % de los cuadros (N12). Empuja desde
+ * el eje del antebrazo hacia la mano; una mano que ya está afuera no se mueve.
+ */
+export function fueraDeCapsula(puntos, a, b, radio, margen = DISTANCIA_ENTRE_MANOS / 2) {
+  const muestras = muestrasDeMano(puntos);
+  const centro = centroDe(puntos);
+  const desde = restar(centro, cercanoEnSegmento(centro, a, b));
+  const eje = unitario(restar(b, a));
+  const direccion = norma(desde) > 1e-6 ? unitario(desde) : perpendicular([0, 0, 1], eje, [1, 0, 0]);
+  const minimo = radio + margen;
+  let empuje = 0;
+  for (let paso = 0; paso < 12; paso++) {
+    const mover = escalar(direccion, empuje);
+    const falta = minimo - Math.min(...muestras.map((q) => {
+      const p = sumar(q, mover);
+      return norma(restar(p, cercanoEnSegmento(p, a, b)));
+    }));
+    if (falta <= 1e-4) break;
+    empuje += falta;
+  }
+  return escalar(direccion, empuje);
 }
 
 /**

@@ -5,7 +5,7 @@ import {
   FALANGES, MUNECA_MAXIMA, anatomizar, codoNatural, cruz, espejo, limitarMuneca, manoRelajada, norma, punto,
   repartirFlexion, restar, fueraDeElipsoide, separarManos, sumar, unitario, DISTANCIA_ENTRE_MANOS,
 } from "../../web/cinematica.js";
-import { CONVERGENCIA_MAXIMA, MAX_PASO_CODO, cuaternionDeMarco, marcoDeCuaternion, marcoMano as marcoDe, mezclarMano, promediarManos, sinDedosCruzados, slerp } from "../../web/cinematica.js";
+import { CENTROS_ENCIMADOS, CONVERGENCIA_MAXIMA, MAX_PASO_CODO, cuaternionDeMarco, fueraDeCapsula, marcoDeCuaternion, marcoMano as marcoDe, mezclarMano, promediarManos, sinDedosCruzados, slerp } from "../../web/cinematica.js";
 
 const cerca = (a, b, tolerancia = 1e-6) => Math.abs(a - b) < tolerancia;
 
@@ -208,4 +208,31 @@ test("con el codo anterior conocido, el codo no salta: se desliza hasta el mejor
     pasos++;
   }
   assert.ok(pasos < 30, `llegó en ${pasos} cuadros`);
+});
+
+test("fueraDeCapsula saca la mano del antebrazo ajeno y no mueve la que está afuera", () => {
+  const mano = anatomizar(manoRelajada(0.105), { derecha: true, palma: 0.105 }).puntos;
+  const [codo, muneca] = [[-0.3, 0, 0], [0.3, 0, 0]]; // antebrazo horizontal a lo largo de x
+  const dentro = mano.map((p) => sumar(p, [0, 0.01, 0]));
+  const d = fueraDeCapsula(dentro, codo, muneca, 0.041);
+  const movida = dentro.map((p) => sumar(p, d));
+  const alEje = (p) => Math.hypot(p[1], p[2]); // distancia al eje x (el segmento cubre las x de la mano)
+  assert.ok(Math.min(...movida.map(alEje)) >= 0.041 + DISTANCIA_ENTRE_MANOS / 2 - 2e-3);
+  const afuera = mano.map((p) => sumar(p, [0, 0.4, 0]));
+  assert.equal(norma(fueraDeCapsula(afuera, codo, muneca, 0.041)), 0);
+});
+
+test("con las manos encimadas, separarManos sigue empujando hacia el mismo lado que antes", () => {
+  const mano = anatomizar(manoRelajada(0.105), { derecha: true, palma: 0.105 }).puntos;
+  const anterior = [1, 0, 0];
+  // Los centros quedan 1 cm separados pero hacia −x: sin memoria empujaría al revés que antes.
+  const otra = mano.map((p) => sumar(p, [0.01, 0, 0]));
+  const sinMemoria = separarManos(mano, otra);
+  const conMemoria = separarManos(mano, otra, undefined, anterior);
+  assert.ok(punto(sinMemoria.direccion, anterior) < 0, "la recta entre centros apunta al otro lado");
+  assert.deepEqual(conMemoria.direccion, anterior);
+  assert.ok(punto(conMemoria[0], anterior) > 0, "la primera mano se queda de su lado");
+  // Lejos de encimarse, manda la recta entre centros aunque el cuadro anterior dijera otra cosa.
+  const lejos = mano.map((p) => sumar(p, [CENTROS_ENCIMADOS + 0.05, 0, 0]));
+  assert.ok(punto(separarManos(mano, lejos, undefined, anterior).direccion, anterior) < 0);
 });
