@@ -284,11 +284,14 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
   src/lsm/palabras/exportar.py     modelo para la web y casos de paridad Python↔JS
   src/lsm/palabras/animaciones.py  clips del avatar: esqueleto fijo, muñecas desde la mano 2D,
                                    codo por cinemática inversa, forma de la mano en 3D; limpieza
-                                   (sin detecciones sueltas, filtro de Hampel, reposo si la mano
-                                   casi no se ve, sin atravesar cabeza/torso)
+                                   (sin detecciones sueltas, filtro de Hampel, sin volteos de
+                                   MediaPipe, huecos cortos rellenados girando la mano, reposo si
+                                   la mano casi no se ve, sin atravesar cabeza/torso); en UAEMex,
+                                   la repetición más creíble entre las más típicas (N12)
   src/lsm/palabras/extraer.py      MediaPipe sobre fotos/videos → npz; umbral de manos 0.1
                                    (debe coincidir con web/camara.js)
   src/lsm/palabras/revisar_animaciones.py  cuenta poses imposibles en animaciones.json
+  herramientas/medir_avatar.mjs   el avatar como lo dibuja la página (muñeca caída, giros, saltos)
   src/lsm/palabras/importar_propios.py  JSON de grabar.html → npz del dataset propio
   src/lsm/palabras/experimentos/   P1–P10 (ver sección 5); comun.py tiene la validación, las
                                    pruebas pareadas y el entrenamiento en procesos
@@ -398,7 +401,8 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
   mejorar la extracción (no la red) subió la GRU de 0.107 a 0.146.
 
   Avatar: animaciones.json elige por glosa una repetición que empiece y termine en reposo, que no
-  se salga del espacio de señas, y luego el medoide (263 glosas). Quiralidad (2026-11-28;
+  se salga del espacio de señas, y luego el medoide (263 glosas); en UAEMex, la más creíble de las
+  más típicas (N12, resultados/revisar_animaciones_n12.json). Quiralidad (2026-11-28;
   resultados/revisar_animaciones_antes.json → revisar_animaciones.json): 19 de 21 letras y 1,807
   de 12,172 cuadros con mano tenían forma de mano izquierda en el brazo derecho (o al revés); ahora
   0, pero ese 0 sale por construcción (el arreglo usa la misma medida). La prueba independiente,

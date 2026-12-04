@@ -4,7 +4,7 @@ Python genera estos archivos y la página web los lee. Los que van en `modelos/`
 
 ## `modelos/animaciones.json`: de las glosas a las manos del avatar
 
-Python (`lsm.palabras.animaciones`) elige, para cada glosa, la repetición más representativa: el medoide, es decir, la grabación más parecida en promedio a las demás de esa glosa. No se promedian grabaciones porque el promedio emborrona la seña. Primero se busca en nuestras grabaciones de webcam (`propio`, pasadas de 30 a 15 fps), luego en los videos de ITESO y al final en las fotos de UAEMex, que se estiran a 30 cuadros; al estirarlas, el giro de la mano se interpola con slerp y la forma en su propio marco, para que la mano no se encoja.
+Python (`lsm.palabras.animaciones`) elige, para cada glosa, la repetición más representativa: el medoide, es decir, la grabación más parecida en promedio a las demás de esa glosa. En UAEMex (fotos sueltas, donde MediaPipe a veces voltea la mano) se elige, entre el medoide y las repeticiones casi igual de típicas que sí se mueven, la más creíble: la de menos giros bruscos, muñeca doblada más de 70° y mano ausente (`mas_plausible`, N12). No se promedian grabaciones porque el promedio emborrona la seña. Primero se busca en nuestras grabaciones de webcam (`propio`, pasadas de 30 a 15 fps), luego en los videos de ITESO y al final en las fotos de UAEMex, que se estiran a 30 cuadros; al estirarlas, el giro de la mano se interpola con slerp y la forma en su propio marco, para que la mano no se encoja.
 
 ```json
 {
@@ -39,7 +39,7 @@ Python (`lsm.palabras.animaciones`) elige, para cada glosa, la repetición más 
 - En MediaPipe, los índices impares son el lado izquierdo de la persona.
 
 **`manos`:**
-- `manos[0]` es la mano del brazo izquierdo y `manos[1]` la del derecho. Vale `null` en los cuadros donde no se vio.
+- `manos[0]` es la mano del brazo izquierdo y `manos[1]` la del derecho. Vale `null` en los cuadros donde no se vio y no se pudo rellenar: los huecos de hasta 6 cuadros con mano a los dos lados y los volteos de MediaPipe (hasta 3 cuadros que giran más de 60° y regresan) se rellenan girando la mano de un lado al otro (N12).
 - Los 21 puntos siguen el orden de MediaPipe Hands.
 
 **`letras`:** forma estática de la mano dominante para el deletreo.
