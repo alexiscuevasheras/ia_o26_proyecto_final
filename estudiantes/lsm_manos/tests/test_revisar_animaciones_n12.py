@@ -116,3 +116,44 @@ def test_sin_volteos_quita_volteos_de_dos_y_tres_cuadros_aunque_haya_un_hueco():
     presente[7] = False  # un hueco dentro del segundo volteo
     limpio = sin_volteos(formas, presente)
     assert limpio.tolist() == [True, True, False, False, True, True, False, False, False, True, True]
+
+
+# ---------- Que las piezas estén conectadas en clip_de_muestra y elegir_candidato ----------
+
+def _girar_x(mano, grados):
+    """Gira una mano (ejes del avatar) alrededor del eje x: los dedos van de arriba hacia la
+    cámara, así que mezclar puntos en línea recta acortaría la palma."""
+    a = np.radians(grados)
+    R = np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]])
+    return mano @ R.T
+
+
+def test_clip_de_muestra_quita_el_volteo_y_rellena_el_hueco_girando():
+    from test_animaciones import puno_derecho
+    F = 20
+    angulos = [3.0 * t for t in range(12)] + [None, None, None] + [33 + 100 + 3.0 * (t - 15) for t in range(15, F)]
+    angulos[8] = angulos[7] + 170  # volteo de un cuadro
+    manos = np.full((F, 2, 21, 3), np.nan)
+    manos[:, 1] = [0.4, 0.45, 0.0]  # mano derecha a la altura del pecho en la imagen
+    manos_3d = np.full((F, 2, 21, 3), np.nan)
+    for t, g in enumerate(angulos):
+        if g is not None:
+            manos_3d[t, 1] = _girar_x(puno_derecho(), g) * A.EJES  # a ejes «world» de MediaPipe
+    cuadros = A.clip_de_muestra(manos, manos_3d, np.array([0.5, 0.4]), 0.2, False, "iteso")
+    derecha = [np.array(c["manos"][1]) if c["manos"][1] is not None else None for c in cuadros]
+    assert len(cuadros) == F and all(m is not None for m in derecha), "el hueco de 3 cuadros se rellena"
+    marcos = [A.marco_de_mano(m - m[0]) for m in derecha]
+    assert A.angulo_entre(marcos[7], marcos[8]) < 20, "el volteo se quitó"
+    largo = lambda m: np.linalg.norm(m[9] - m[0])
+    assert abs(largo(derecha[13]) - largo(derecha[11])) < 0.05 * largo(derecha[11]), "girando, la palma no se aplasta"
+
+
+def test_elegir_candidato_usa_la_regla_creible_solo_en_uaemex(monkeypatch):
+    llamadas = []
+    monkeypatch.setattr(A, "mas_plausible", lambda lista: (llamadas.append(len(lista)) or (1, None)))
+    X = np.zeros((16, 3))
+    uaemex = [(1, X, None, "uaemex-06/a", 0, 2), (1, X + 1, None, "uaemex-01/b", 0, 2)]
+    assert A.elegir_candidato(uaemex)[3] == "uaemex-01/b" and llamadas == [2]
+    iteso = [(2, X, None, "iteso-0/a", 0, 2), (2, X + 1, None, "iteso-0/b", 0, 2)]
+    A.elegir_candidato(iteso)
+    assert llamadas == [2], "en ITESO (video) sigue el medoide"
