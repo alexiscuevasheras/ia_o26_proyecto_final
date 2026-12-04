@@ -60,3 +60,51 @@ def test_interpolar_manos_gira_en_el_hueco_sin_aplastar():
     for t, g in zip(range(5), (0, 30, 60, 90, 120)):
         np.testing.assert_allclose(lleno[t, 1], girada(g), atol=1e-9)
     assert np.isnan(lleno[:, 0]).all()  # la mano que nunca se vio sigue sin forma
+
+
+# ---------- Elegir la repetición más creíble de UAEMex ----------
+
+from lsm.palabras import animaciones as A
+
+
+def clip_simple(giros, sin_mano=(), doblada=()):
+    """Clip de la mano derecha que gira `giros` grados por cuadro (acumulados); en `doblada`
+    la mano apunta hacia atrás del antebrazo."""
+    cuadros, g = [], 0
+    for k, paso in enumerate(giros):
+        g += paso
+        cuerpo = [[0.0, 0.0, 0.0] for _ in A.CUERPO_INDICES]
+        cuerpo[A._CODO], cuerpo[A._MUNECA] = [0, -0.3, 0], [0.0, -0.3 + 0.01 * k, 0.25]
+        mano = np.array(girada(g)) @ np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]]).T  # dedos hacia +z (adelante)
+        if k in doblada:
+            mano = mano * [1, 1, -1]  # dedos hacia atrás: 180° de doblez
+        mano = (mano + cuerpo[A._MUNECA]).tolist()
+        cuadros.append({"cuerpo": cuerpo, "manos": [None, None if k in sin_mano else mano]})
+    return cuadros
+
+
+def test_el_costo_sube_con_giros_rapidos_mano_doblada_y_mano_ausente():
+    tranquilo = A.costo_de_clip(clip_simple([5] * 10))
+    assert tranquilo < 0.01
+    assert A.costo_de_clip(clip_simple([5, 40, 5, 40, 5, 40, 5, 5, 5, 5])) > tranquilo
+    assert A.costo_de_clip(clip_simple([5] * 10, doblada={3, 4, 5})) > tranquilo
+    assert A.costo_de_clip(clip_simple([5] * 10, sin_mano={3, 4, 5})) > tranquilo
+
+
+def test_gana_la_alternativa_creible_si_es_casi_igual_de_tipica(monkeypatch):
+    malo = clip_simple([5, 40] * 5)
+    clips = {"medoide": malo, "limpia": clip_simple([5] * 10), "otra1": malo, "otra2": malo, "otra3": malo}
+    monkeypatch.setattr(A, "clip_de_muestra", lambda *datos: clips[datos[0]])
+    # Features: el medoide en el centro de un anillo; "limpia" pegada a él (casi igual de típica).
+    angulos = np.radians([90, 210, 330])
+    X = np.vstack([[0, 0], [0.02, 0], np.c_[np.cos(angulos), np.sin(angulos)]])
+    nombres = ["medoide", "limpia", "otra1", "otra2", "otra3"]
+    lista = [(1, x, (n,), n, 0, 2) for x, n in zip(X, nombres)]
+    assert A.medoide(X) == 0
+    k, _ = A.mas_plausible(lista)
+    assert lista[k][3] == "limpia"
+    # Si la limpia casi no se moviera, no podría ganar: se queda el medoide.
+    quieta = [dict(c, cuerpo=clips["limpia"][0]["cuerpo"]) for c in clips["limpia"]]
+    clips["limpia"] = quieta
+    k, _ = A.mas_plausible(lista)
+    assert lista[k][3] == "medoide"

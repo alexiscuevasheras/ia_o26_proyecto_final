@@ -502,21 +502,92 @@ def clip_de_muestra(manos, manos_3d, centro, escala, espejo, dataset):
     return cuadros
 
 
-def medoide(X):
+def distancias_al_resto(X):
+    """Suma de distancias de cada repetición a las demás (features estandarizadas)."""
     plano = X.reshape(len(X), -1)
     plano = (plano - plano.mean(0)) / (plano.std(0) + 1e-6)
-    d = np.linalg.norm(plano[:, None] - plano[None], axis=-1)
-    return int(d.sum(axis=1).argmin())
+    return np.linalg.norm(plano[:, None] - plano[None], axis=-1).sum(axis=1)
+
+
+def medoide(X):
+    return int(distancias_al_resto(X).argmin())
+
+
+# Elegir entre repeticiones de UAEMex (N12). El medoide solo mira qué tan típica es una
+# repetición, no si se ve creíble, y en fotos sueltas MediaPipe a veces da la mano volteada:
+# en HACER el medoide (06201) giraba la mano a más de 450 °/s la mitad de la seña y 01201,
+# casi igual de típica, no tiene ningún defecto. Regla (medida con una réplica del navegador
+# sobre las 206 glosas de UAEMex: los clips que se ven mal bajan de 85 a 68):
+CERCA_DEL_MEDOIDE = 1.15  # una alternativa debe ser casi igual de típica: suma de distancias ≤ 1.15 × la del medoide
+MOVIMIENTO_MINIMO = 0.6  # y mover la muñeca al menos 0.6 × la mediana (que no gane la que casi no se movió)
+MARGEN_PLAUSIBLE = 0.15  # entre las de costo ≤ mínimo + margen, la más típica
+GIRO_RAPIDO = 30  # grados entre dos cuadros (450 °/s a 15 fps)
+DOBLEZ_IMPOSIBLE = 70  # grados entre el antebrazo y la mano, como MUNECA_MAXIMA en web/cinematica.js
+_CODO, _MUNECA = CUERPO_INDICES.index(14), CUERPO_INDICES.index(16)  # brazo derecho: el que seña
+
+
+def costo_de_clip(cuadros):
+    """Qué tan poco creíble se ve un clip: fracción de pasos con la mano girando más de
+    GIRO_RAPIDO (las dos manos) + la mitad de la fracción de cuadros con la muñeca derecha
+    doblada más de DOBLEZ_IMPOSIBLE + la mitad de la fracción de cuadros sin mano derecha."""
+    pasos = rapidos = 0
+    for brazo in (0, 1):
+        manos = [c["manos"][brazo] for c in cuadros]
+        for a, b in zip(manos, manos[1:]):
+            pasos += 1
+            if a is not None and b is not None:
+                Ra, Rb = marco_de_mano(np.array(a) - a[0]), marco_de_mano(np.array(b) - b[0])
+                rapidos += angulo_entre(Ra, Rb) > GIRO_RAPIDO
+    dobleces, vistas = [], 0
+    for c in cuadros:
+        mano = c["manos"][1]
+        if mano is None:
+            continue
+        vistas += 1
+        antebrazo = np.array(c["cuerpo"][_MUNECA]) - c["cuerpo"][_CODO]
+        eje = np.array(mano[9]) - mano[0]
+        coseno = antebrazo @ eje / max(np.linalg.norm(antebrazo) * np.linalg.norm(eje), 1e-9)
+        dobleces.append(np.degrees(np.arccos(np.clip(coseno, -1, 1))) > DOBLEZ_IMPOSIBLE)
+    doblez = float(np.mean(dobleces)) if dobleces else 0.0
+    return rapidos / max(pasos, 1) + 0.5 * doblez + 0.5 * (1 - vistas / max(len(cuadros), 1))
+
+
+def recorrido_de_muneca(cuadros):
+    """Metros que recorre la muñeca derecha en el clip."""
+    w = np.array([c["cuerpo"][_MUNECA] for c in cuadros])
+    return float(np.linalg.norm(np.diff(w, axis=0), axis=1).sum())
+
+
+def mas_plausible(lista):
+    """(índice, cuadros) de la repetición elegida entre `lista` (candidatos que ya pasaron los
+    filtros): el medoide siempre compite; otra solo si es casi igual de típica y se mueve."""
+    distancias = distancias_al_resto(np.stack([c[1] for c in lista]))
+    base = int(distancias.argmin())
+    clips = [clip_de_muestra(*c[2]) for c in lista]
+    if len(lista) == 1:
+        return 0, clips[0]
+    recorridos = [recorrido_de_muneca(c) for c in clips]
+    minimo_mov = MOVIMIENTO_MINIMO * float(np.median(recorridos))
+    elegibles = [base] + [i for i in range(len(lista)) if i != base
+                          and distancias[i] <= CERCA_DEL_MEDOIDE * distancias[base] and recorridos[i] >= minimo_mov]
+    costos = {i: costo_de_clip(clips[i]) for i in elegibles}
+    mejor = min(costos.values())
+    k = min((i for i in elegibles if costos[i] <= mejor + MARGEN_PLAUSIBLE), key=lambda i: distancias[i])
+    return k, clips[k]
 
 
 def elegir_candidato(lista):
-    """Prioridad del dataset, reposo, encuadre y por último medoide de la misma fuente."""
+    """Prioridad del dataset, reposo, encuadre y por último medoide de la misma fuente. En
+    UAEMex (fotos sueltas), en vez del medoide, la más creíble entre las más típicas
+    (mas_plausible, N12)."""
     mejor = max(c[0] for c in lista)
     lista = [c for c in lista if c[0] == mejor]
     mas_reposo = max(c[5] for c in lista)
     lista = [c for c in lista if c[5] == mas_reposo]
     menos_afuera = min(c[4] for c in lista)
     lista = [c for c in lista if c[4] == menos_afuera]
+    if all(c[3].startswith("uaemex-") for c in lista):  # origen = "uaemex-NN/ident"
+        return lista[mas_plausible(lista)[0]]
     return lista[medoide(np.stack([c[1] for c in lista]))]
 
 
