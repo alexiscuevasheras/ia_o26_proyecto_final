@@ -5,7 +5,7 @@ import {
   FALANGES, MUNECA_MAXIMA, anatomizar, codoNatural, cruz, espejo, limitarMuneca, manoRelajada, norma, punto,
   repartirFlexion, restar, fueraDeElipsoide, separarManos, sumar, unitario, DISTANCIA_ENTRE_MANOS,
 } from "../../web/cinematica.js";
-import { CONVERGENCIA_MAXIMA, cuaternionDeMarco, marcoDeCuaternion, marcoMano as marcoDe, mezclarMano, promediarManos, sinDedosCruzados, slerp } from "../../web/cinematica.js";
+import { CONVERGENCIA_MAXIMA, MAX_PASO_CODO, cuaternionDeMarco, marcoDeCuaternion, marcoMano as marcoDe, mezclarMano, promediarManos, sinDedosCruzados, slerp } from "../../web/cinematica.js";
 
 const cerca = (a, b, tolerancia = 1e-6) => Math.abs(a - b) < tolerancia;
 
@@ -192,4 +192,20 @@ test("los dedos vecinos no convergen más que CONVERGENCIA_MAXIMA, pero la mano 
   const abierta = { 5: [0, g(25), 0, 0], 9: [0, g(8), 0, 0], 13: [0, g(-8), 0, 0], 17: [0, g(-25), 0, 0] };
   const copia = JSON.parse(JSON.stringify(abierta));
   assert.deepEqual(sinDedosCruzados(abierta), copia, "abrir los dedos (divergir) no se toca");
+});
+
+test("con el codo anterior conocido, el codo no salta: se desliza hasta el mejor lugar", () => {
+  const entrada = { hombro: [-0.18, 0, 0], muneca: [-0.1, -0.05, 0.3], brazo: 0.28, antebrazo: 0.25,
+    polo: [-0.4, -1, -0.2], ejeMano: unitario([0.3, 0.9, 0.3]) };
+  const mejor = codoNatural(entrada); // sin codo anterior: búsqueda en todo el círculo
+  let alfa = mejor.alfa + 2; // empezar lejos (~115°)
+  let pasos = 0;
+  while (Math.abs(Math.atan2(Math.sin(alfa - mejor.alfa), Math.cos(alfa - mejor.alfa))) > MAX_PASO_CODO && pasos < 100) {
+    const siguiente = codoNatural({ ...entrada, alfaAnterior: alfa });
+    const paso = Math.abs(Math.atan2(Math.sin(siguiente.alfa - alfa), Math.cos(siguiente.alfa - alfa)));
+    assert.ok(paso <= MAX_PASO_CODO + 1e-9, `paso de ${paso} rad`);
+    alfa = siguiente.alfa;
+    pasos++;
+  }
+  assert.ok(pasos < 30, `llegó en ${pasos} cuadros`);
 });

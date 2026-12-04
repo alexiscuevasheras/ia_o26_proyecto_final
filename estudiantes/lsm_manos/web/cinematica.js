@@ -334,6 +334,13 @@ export function manoRelajada(palma) {
 // ---------- Codo ----------
 
 const MUESTRAS_CODO = 48;
+// Cuánto puede girar el codo alrededor del eje hombro–muñeca de un cuadro dibujado al
+// siguiente (~360°/s a 60 fps). El costo de abajo tiene varios valles y, buscando en todo el
+// círculo en cada cuadro, el codo brincaba de uno a otro (11 cm en 1/60 s al final de HACER).
+// Con el codo anterior conocido se busca solo cerca de él: si el mejor está lejos, llega
+// deslizándose en unos cuadros en vez de saltar (N12).
+export const MAX_PASO_CODO = grados(6);
+const MUESTRAS_PASO_CODO = 25;
 const DOBLEZ_LIBRE = grados(45); // la muñeca se dobla esto sin que se note forzada
 const CODO_AFUERA = 0.12; // m: más cerca del centro del pecho, el codo se ve encogido
 
@@ -368,13 +375,16 @@ export function codoNatural({ hombro, muneca, ejeMano, brazo, antebrazo, polo, a
     }
     return costo;
   };
-  let mejor = 0;
+  const candidatos = alfaAnterior === null
+    ? Array.from({ length: MUESTRAS_CODO }, (_, i) => -Math.PI + (2 * Math.PI * i) / MUESTRAS_CODO)
+    : Array.from({ length: MUESTRAS_PASO_CODO }, (_, i) => alfaAnterior + MAX_PASO_CODO * (2 * i / (MUESTRAS_PASO_CODO - 1) - 1));
+  let mejor = candidatos[0];
   let menor = Infinity;
-  for (let i = 0; i < MUESTRAS_CODO; i++) {
-    const alfa = -Math.PI + (2 * Math.PI * i) / MUESTRAS_CODO;
+  for (const alfa of candidatos) {
     const costo = puntaje(alfa);
     if (costo < menor) [mejor, menor] = [alfa, costo];
   }
+  mejor = Math.atan2(Math.sin(mejor), Math.cos(mejor)); // de vuelta a (−π, π]
   return { codo: enCirculo(mejor), alfa: mejor };
 }
 
