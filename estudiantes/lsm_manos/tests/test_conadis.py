@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 
 from lsm.palabras import extraer
-from lsm.palabras.animaciones import CONADIS_EN_AVATAR, PRIORIDAD
+from lsm.palabras.animaciones import CONADIS_EN_AVATAR, PRIORIDAD, sin_mano_ajena
 from lsm.palabras.conjunto import glosa_de
 
 
@@ -57,5 +57,19 @@ def test_en_conadis_la_clase_ya_es_la_glosa_y_el_avatar_la_prefiere_a_uaemex():
 
 
 def test_conadis_solo_entra_al_avatar_en_las_glosas_donde_se_ve_mejor():
-    assert CONADIS_EN_AVATAR == {"POR-FAVOR", "BUENOS-DIAS", "GRACIAS", "POLICIA", "BOMBERO"}
-    assert not CONADIS_EN_AVATAR & {"BUENAS-TARDES", "BUENAS-NOCHES", "NOS-VEMOS"}
+    assert CONADIS_EN_AVATAR == {"POR-FAVOR", "BUENAS-NOCHES", "BUENOS-DIAS", "GRACIAS", "POLICIA", "BOMBERO"}
+    assert not CONADIS_EN_AVATAR & {"BUENAS-TARDES", "NOS-VEMOS"}
+
+
+def test_se_quita_la_mano_puesta_en_el_brazo_ajeno_y_se_quedan_dos_manos_juntas():
+    cuerpo = np.full((2, 33, 4), np.nan)
+    cuerpo[:, 15, :2], cuerpo[:, 16, :2] = [0.7, 0.8], [0.3, 0.5]  # muñeca izquierda abajo, derecha arriba
+    manos = np.full((2, 2, 21, 3), np.nan)
+    manos[:, :, :, 2] = 0.0
+    manos[0, 1, :, :2] = [0.31, 0.49]  # la mano derecha, en su brazo
+    manos[0, 0, :, :2] = [0.33, 0.50]  # su copia, puesta en el brazo izquierdo (muñeca a 0.5)
+    limpia = sin_mano_ajena(cuerpo, manos)
+    assert np.isnan(limpia[0, 0]).all() and np.isfinite(limpia[0, 1]).all()
+    cuerpo[1, 15, :2] = [0.36, 0.52]  # cuadro 1: las dos muñecas del cuerpo juntas (manos juntas de verdad)
+    manos[1, 1, :, :2], manos[1, 0, :, :2] = [0.31, 0.49], [0.35, 0.51]
+    assert np.isfinite(sin_mano_ajena(cuerpo, manos)[1]).all()

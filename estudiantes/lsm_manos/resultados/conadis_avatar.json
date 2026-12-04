@@ -1,6 +1,6 @@
 {
-  "que_es": "Para cada glosa de CONADIS, el avatar con el clip de UAEMex y con el de CONADIS, medido como lo dibuja la página (herramientas/medir_avatar.mjs, código de N12). Se usa CONADIS donde la suma muñeca_limitada_70 + seg_giro_450 es menor.",
-  "nota": "El costo de Python (costo_de_clip) coincide en 5 de 8: penaliza la mano ausente, y en CONADIS la franja de la plantilla tapa las manos en reposo, aunque al dibujar se rellenan. Por eso la lista se fijó con lo dibujado.",
+  "que_es": "Para cada glosa de CONADIS, el avatar con el clip de UAEMex y con el de CONADIS (ya sin la mano duplicada), medido como lo dibuja la página (herramientas/medir_avatar.mjs, código de N12). Se usa CONADIS donde muneca_limitada_70 + seg_giro_450 es menor, o igual y más fiel a la seña (BUENAS-NOCHES: UAEMex no llega a la frente).",
+  "nota": "Antes de quitar la mano duplicada (sin_mano_ajena), BUENOS-DIAS cruzaba un brazo a través del otro, BOMBERO salía en espejo y BUENAS-NOCHES se veía peor. El costo de Python (costo_de_clip) no decide aquí: penaliza la mano ausente que provoca la franja de la plantilla, aunque al dibujar se rellena.",
   "glosas": {
     "BUENAS-TARDES": {
       "uaemex": {
@@ -12,10 +12,10 @@
       },
       "conadis": {
         "origen": "conadis-A/xuiXiwjaYxs",
-        "muneca_limitada_70": 0.516,
-        "seg_giro_450": 0.6,
-        "giro_max_grados_s": 3212.0,
-        "muneca_max_m_s": 2.27
+        "muneca_limitada_70": 0.182,
+        "seg_giro_450": 0.467,
+        "giro_max_grados_s": 903.0,
+        "muneca_max_m_s": 1.39
       },
       "se_usa": "uaemex"
     },
@@ -63,12 +63,12 @@
       },
       "conadis": {
         "origen": "conadis-A/REA_OswY_rI",
-        "muneca_limitada_70": 0.626,
-        "seg_giro_450": 0.167,
-        "giro_max_grados_s": 977.0,
-        "muneca_max_m_s": 2.2
+        "muneca_limitada_70": 0,
+        "seg_giro_450": 0.133,
+        "giro_max_grados_s": 492.0,
+        "muneca_max_m_s": 1.37
       },
-      "se_usa": "uaemex"
+      "se_usa": "conadis"
     },
     "BUENOS-DIAS": {
       "uaemex": {
@@ -80,10 +80,10 @@
       },
       "conadis": {
         "origen": "conadis-A/Fk4c9AECOL0",
-        "muneca_limitada_70": 0.237,
-        "seg_giro_450": 0.4,
-        "giro_max_grados_s": 888.0,
-        "muneca_max_m_s": 3.72
+        "muneca_limitada_70": 0,
+        "seg_giro_450": 0.267,
+        "giro_max_grados_s": 787.0,
+        "muneca_max_m_s": 1.18
       },
       "se_usa": "conadis"
     },
@@ -131,10 +131,10 @@
       },
       "conadis": {
         "origen": "conadis-A/VF7A3jmFGUc",
-        "muneca_limitada_70": 0.194,
-        "seg_giro_450": 0.333,
-        "giro_max_grados_s": 811.0,
-        "muneca_max_m_s": 2.24
+        "muneca_limitada_70": 0,
+        "seg_giro_450": 0.267,
+        "giro_max_grados_s": 880.0,
+        "muneca_max_m_s": 2.5
       },
       "se_usa": "conadis"
     }
