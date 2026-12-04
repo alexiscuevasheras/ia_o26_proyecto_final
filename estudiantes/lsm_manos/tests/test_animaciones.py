@@ -66,12 +66,27 @@ def test_la_quiralidad_distingue_derecha_de_izquierda():
     assert quiralidad(derecha * [-1, 1, 1]) < -0.1  # su espejo es una mano izquierda
 
 
-def test_refleja_la_profundidad_de_una_mano_del_lado_equivocado():
+def test_corrige_una_mano_del_lado_equivocado_sin_mover_la_palma():
     izquierda = puno_derecho() * [-1, 1, 1]
     corregida = con_quiralidad(izquierda, derecha=True)
     assert quiralidad(corregida) > 0.1
-    assert np.allclose(corregida[:, :2], izquierda[:, :2])  # vista desde la cámara no cambia
+    np.testing.assert_allclose(corregida[[0, 5, 17]], izquierda[[0, 5, 17]], atol=1e-12)  # la palma se queda
     assert np.array_equal(con_quiralidad(izquierda, derecha=False), izquierda)
+
+
+def test_una_mano_que_apunta_a_la_camara_sigue_apuntando_a_la_camara():
+    """N12: reflejar z la dejaba apuntando al pecho (HACER, «mano caída»)."""
+    izquierda = puno_derecho() * [-1, 1, 1]
+    # Girarla para que los nudillos apunten a la cámara (+z en ejes del avatar).
+    a = np.radians(80)
+    R = np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]])
+    hacia_camara = izquierda @ R.T
+    eje = hacia_camara[9] - hacia_camara[0]
+    assert eje[2] > 0.5 * np.linalg.norm(eje)
+    corregida = con_quiralidad(hacia_camara, derecha=True)
+    nuevo = corregida[9] - corregida[0]
+    assert quiralidad(corregida) > 0.1
+    assert np.dot(nuevo, eje) / (np.linalg.norm(nuevo) * np.linalg.norm(eje)) > 0.9
 
 
 def test_la_mano_a_la_altura_de_la_cara_queda_cerca_de_ella():

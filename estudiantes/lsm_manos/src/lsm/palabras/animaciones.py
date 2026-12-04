@@ -396,13 +396,22 @@ def quiralidad(mano):
 
 def con_quiralidad(forma, derecha):
     """La profundidad de una sola cámara es ambigua: a veces MediaPipe da la mano
-    reflejada en z (o el seguimiento le pasa al brazo la forma de la otra mano), y
-    sale una mano izquierda en el brazo derecho, imposible de hacer. Reflejar z
-    respecto a la muñeca la deja con la quiralidad de su brazo y con la misma
-    imagen vista desde la cámara."""
+    reflejada (o el seguimiento le pasa al brazo la forma de la otra mano), y sale una
+    mano izquierda en el brazo derecho, imposible de hacer. Se refleja a través del
+    plano de la palma (muñeca, nudillo del índice y del meñique): la palma se queda
+    donde está y apunta adonde apuntaba, y solo los dedos pasan a doblarse hacia el
+    otro lado, que es lo que distingue una mano derecha de una izquierda.
+
+    Antes se reflejaba z respecto a la muñeca. En una mano que apunta a la cámara eso
+    dejaba los dedos apuntando al pecho (la muñeca tendría que doblarse 80-90°: la
+    «mano caída» de HACER), y como la decisión depende de una quiralidad ruidosa, unas
+    fotos se reflejaban y otras no y la mano daba volteos de 150-165° (N12)."""
     q = quiralidad(forma)
     if abs(q) > QUIRALIDAD_DUDOSA and (q > 0) != derecha:
-        return forma * np.array([1.0, 1.0, -1.0])
+        n = np.cross(forma[5] - forma[0], forma[17] - forma[0])
+        n = n / max(np.linalg.norm(n), 1e-9)
+        relativa = forma - forma[0]
+        return forma[0] + relativa - 2 * np.outer(relativa @ n, n)
     return forma
 
 
