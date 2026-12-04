@@ -230,3 +230,14 @@ test("el empuje fuera del antebrazo ajeno está acotado y no cambia de golpe ent
   assert.ok(norma(restar(siguiente, grande)) <= EMPUJE_CAPSULA_PASO + 1e-12);
   assert.deepEqual(suavizarEmpuje([0, 0.004, 0], [0, 0.002, 0]), [0, 0.004, 0], "un cambio chico pasa igual");
 });
+
+test("el codo no se queda atorado en un valle malo si hay uno mucho mejor lejos", () => {
+  // Con la muñeca y la mano fijas, el codo arranca metido en el torso (alfa lejos del óptimo).
+  const entrada = { hombro: [-0.18, 0, 0], muneca: [-0.05, -0.25, 0.2], brazo: 0.28, antebrazo: 0.25,
+    polo: [-0.4, -1, -0.2], ejeMano: unitario([0.2, 0.3, 0.9]), torso: { ancho: 0.19, frente: 0.13, abajo: -0.56 } };
+  const optimo = codoNatural(entrada);
+  let alfa = optimo.alfa + Math.PI * 0.8;
+  for (let i = 0; i < 60; i++) alfa = codoNatural({ ...entrada, alfaAnterior: alfa }).alfa;
+  const lejos = Math.abs(Math.atan2(Math.sin(alfa - optimo.alfa), Math.cos(alfa - optimo.alfa)));
+  assert.ok(lejos <= MAX_PASO_CODO + 1e-9, `quedó a ${lejos} rad del óptimo`);
+});

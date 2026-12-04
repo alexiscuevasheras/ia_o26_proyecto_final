@@ -341,6 +341,7 @@ const MUESTRAS_CODO = 48;
 // deslizándose en unos cuadros en vez de saltar (N12).
 export const MAX_PASO_CODO = grados(6);
 const MUESTRAS_PASO_CODO = 25;
+const MEJORA_PARA_DESLIZAR = 1; // cuánto más barato debe ser un valle lejano para ir hacia él
 const DOBLEZ_LIBRE = grados(45); // la muñeca se dobla esto sin que se note forzada
 const CODO_AFUERA = 0.12; // m: más cerca del centro del pecho, el codo se ve encogido
 
@@ -375,14 +376,23 @@ export function codoNatural({ hombro, muneca, ejeMano, brazo, antebrazo, polo, a
     }
     return costo;
   };
-  const candidatos = alfaAnterior === null
-    ? Array.from({ length: MUESTRAS_CODO }, (_, i) => -Math.PI + (2 * Math.PI * i) / MUESTRAS_CODO)
-    : Array.from({ length: MUESTRAS_PASO_CODO }, (_, i) => alfaAnterior + MAX_PASO_CODO * (2 * i / (MUESTRAS_PASO_CODO - 1) - 1));
-  let mejor = candidatos[0];
-  let menor = Infinity;
-  for (const alfa of candidatos) {
+  const buscar = (candidatos) => candidatos.reduce((m, alfa) => {
     const costo = puntaje(alfa);
-    if (costo < menor) [mejor, menor] = [alfa, costo];
+    return costo < m.costo ? { alfa, costo } : m;
+  }, { alfa: candidatos[0], costo: Infinity });
+  const global = buscar(Array.from({ length: MUESTRAS_CODO }, (_, i) => -Math.PI + (2 * Math.PI * i) / MUESTRAS_CODO));
+  let mejor = global.alfa;
+  if (alfaAnterior !== null) {
+    const local = buscar(Array.from({ length: MUESTRAS_PASO_CODO },
+      (_, i) => alfaAnterior + MAX_PASO_CODO * (2 * i / (MUESTRAS_PASO_CODO - 1) - 1)));
+    mejor = local.alfa;
+    // Si cerca solo hay un valle malo (p. ej. con el codo dentro del torso, cuyo costo es un
+    // escalón sin pendiente) y lejos uno mucho mejor, el codo se desliza hacia él a MAX_PASO_CODO
+    // por cuadro en vez de quedarse atorado (revisión de N12: hasta 300 cuadros atorado en CERRAR).
+    if (global.costo < local.costo - MEJORA_PARA_DESLIZAR) {
+      const hacia = Math.atan2(Math.sin(global.alfa - alfaAnterior), Math.cos(global.alfa - alfaAnterior));
+      mejor = alfaAnterior + Math.sign(hacia) * Math.min(Math.abs(hacia), MAX_PASO_CODO);
+    }
   }
   mejor = Math.atan2(Math.sin(mejor), Math.cos(mejor)); // de vuelta a (−π, π]
   return { codo: enCirculo(mejor), alfa: mejor };

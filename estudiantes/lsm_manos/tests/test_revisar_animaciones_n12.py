@@ -108,3 +108,11 @@ def test_gana_la_alternativa_creible_si_es_casi_igual_de_tipica(monkeypatch):
     clips["limpia"] = quieta
     k, _ = A.mas_plausible(lista)
     assert lista[k][3] == "medoide"
+
+
+def test_sin_volteos_quita_volteos_de_dos_y_tres_cuadros_aunque_haya_un_hueco():
+    formas = np.array([girada(g) for g in (0, 5, 170, 165, 10, 15, 175, 170, 168, 20, 25)])
+    presente = np.ones(len(formas), bool)
+    presente[7] = False  # un hueco dentro del segundo volteo
+    limpio = sin_volteos(formas, presente)
+    assert limpio.tolist() == [True, True, False, False, True, True, False, False, False, True, True]

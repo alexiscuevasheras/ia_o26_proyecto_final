@@ -29,7 +29,7 @@ from pathlib import Path
 import numpy as np
 
 from .animaciones import (CABEZA_CENTRO, CABEZA_RADIOS, CORONILLA, GIRO_VOLTEO, HUECO_CORTO, QUIRALIDAD_DUDOSA,
-                          REGRESA, angulo_entre, marco_de_mano, quiralidad)
+                          REGRESA, angulo_entre, marco_de_mano, quiralidad, sin_volteos)
 
 POCA_PRESENCIA = 0.3
 ENCOGIDA = 0.8  # palma (muñeca → nudillo del medio) más corta que esto por la mediana de su clip
@@ -66,6 +66,19 @@ def giros_y_volteos(clip):
                 if siguiente is not None and angulo_entre(marcos[i - 1], siguiente) < REGRESA:
                     volteos += 1
     return giros, volteos
+
+
+def cuadros_volteados(clip):
+    """Cuadros que sin_volteos quitaría (volteos de hasta 3 cuadros que regresan)."""
+    total = 0
+    for brazo in (0, 1):
+        manos = [c["manos"][brazo] for c in clip["cuadros"]]
+        presente = np.array([m is not None for m in manos])
+        if presente.sum() < 3:
+            continue
+        formas = np.array([np.array(m) - m[0] if m is not None else np.zeros((21, 3)) for m in manos])
+        total += int((presente & ~sin_volteos(formas, presente)).sum())
+    return total
 
 
 def huecos(clip):
@@ -114,7 +127,7 @@ def revisar(clips, indices):
         sin_mano, en_huecos_cortos = huecos(clip)
         problemas.append({
             "glosa": glosa, "origen": clip["origen"],
-            "giros_bruscos": giros, "volteos": volteos,
+            "giros_bruscos": giros, "volteos": volteos, "cuadros_volteados": cuadros_volteados(clip),
             "cuadros_sin_mano": sin_mano, "cuadros_en_huecos_cortos": en_huecos_cortos,
             "sobre_la_coronilla": altura > CORONILLA - 0.02,
             "mano_en_la_cabeza": bool(en_cabeza),
@@ -142,7 +155,7 @@ def resumen(datos, problemas, ruta):
             p["origen"].split("-")[0] for p in problemas for _ in range(p["cuadros_encogidos"]))),
         "cuadros_en_reposo": sum(p["cuadros_en_reposo"] for p in problemas),
         "n12": {clave: sum(p[clave] for p in problemas)
-                for clave in ("giros_bruscos", "volteos", "cuadros_sin_mano", "cuadros_en_huecos_cortos")},
+                for clave in ("giros_bruscos", "volteos", "cuadros_volteados", "cuadros_sin_mano", "cuadros_en_huecos_cortos")},
         "n12_por_origen": {clave: dict(Counter({o: sum(p[clave] for p in problemas if p["origen"].split("-")[0] == o)
                                                 for o in sorted({p["origen"].split("-")[0] for p in problemas})}))
                            for clave in ("giros_bruscos", "volteos", "cuadros_en_huecos_cortos")},

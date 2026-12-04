@@ -206,18 +206,30 @@ def angulo_entre(R0, R1):
     return float(np.degrees(np.arccos(np.clip((np.trace(R0.T @ R1) - 1) / 2, -1, 1))))
 
 
+VOLTEO_MAS_LARGO = 3  # cuadros vistos que puede durar un volteo
+
+
 def sin_volteos(formas, presente):
-    """Quita (marca como no vista) cada forma de mano que gira más de GIRO_VOLTEO grados
-    respecto al cuadro anterior y cuyo cuadro siguiente regresa a menos de REGRESA grados del
-    anterior. formas: (T, 21, 3) relativas a la muñeca; presente: (T,) bool."""
+    """Quita (marca como no vistos) los volteos de MediaPipe: una racha de hasta VOLTEO_MAS_LARGO
+    cuadros vistos cuya mano gira más de GIRO_VOLTEO grados respecto al último cuadro limpio,
+    tras la cual la mano regresa a menos de REGRESA grados de él. Compara con los cuadros VISTOS
+    más cercanos, así que un hueco en medio no lo esconde. formas: (T, 21, 3) relativas a la
+    muñeca; presente: (T,) bool."""
     limpio = presente.copy()
-    marcos = [marco_de_mano(f) if v else None for f, v in zip(formas, presente)]
-    for t in range(1, len(formas) - 1):
-        antes, ahora, despues = marcos[t - 1], marcos[t], marcos[t + 1]
-        if antes is None or ahora is None or despues is None:
-            continue
-        if angulo_entre(antes, ahora) > GIRO_VOLTEO and angulo_entre(antes, despues) < REGRESA:
-            limpio[t] = False
+    vistos = [t for t in range(len(formas)) if presente[t]]
+    marcos = {t: marco_de_mano(formas[t]) for t in vistos}
+    k = 1
+    while k < len(vistos):
+        ancla = marcos[vistos[k - 1]]
+        if angulo_entre(ancla, marcos[vistos[k]]) > GIRO_VOLTEO:
+            regreso = next((j for j in range(k + 1, min(k + 1 + VOLTEO_MAS_LARGO, len(vistos)))
+                            if angulo_entre(ancla, marcos[vistos[j]]) < REGRESA), None)
+            if regreso is not None:
+                for j in range(k, regreso):
+                    limpio[vistos[j]] = False
+                k = regreso + 1
+                continue
+        k += 1
     return limpio
 
 
@@ -475,7 +487,9 @@ def clip_de_muestra(manos, manos_3d, centro, escala, espejo, dataset):
     presente &= np.isfinite(formas[:, :, 0, 0])
     for brazo in (0, 1):
         limpio = sin_volteos(formas[:, brazo], presente[:, brazo])
-        formas[presente[:, brazo] & ~limpio, brazo] = np.nan
+        # Todo cuadro no limpio sin forma: también los que ya quitaron sin_rachas_cortas o Hampel,
+        # que si no se rellenaban con su forma cruda (lo encontró la revisión de N12).
+        formas[~limpio, brazo] = np.nan
         # Un hueco corto se rellena girando la mano y cuenta como visto: si no, el avatar
         # congelaría la última forma (rellenarManos en web/avatar.js).
         presente[:, brazo] = limpio | huecos_cortos(limpio)
@@ -527,15 +541,17 @@ _CODO, _MUNECA = CUERPO_INDICES.index(14), CUERPO_INDICES.index(16)  # brazo der
 
 
 def costo_de_clip(cuadros):
-    """Qué tan poco creíble se ve un clip: fracción de pasos con la mano girando más de
-    GIRO_RAPIDO (las dos manos) + la mitad de la fracción de cuadros con la muñeca derecha
+    """Qué tan poco creíble se ve un clip: fracción de pasos entre cuadros con mano en los dos con
+    la mano girando más de GIRO_RAPIDO (las dos manos) + la mitad de la fracción de cuadros con la muñeca derecha
     doblada más de DOBLEZ_IMPOSIBLE + la mitad de la fracción de cuadros sin mano derecha."""
     pasos = rapidos = 0
     for brazo in (0, 1):
         manos = [c["manos"][brazo] for c in cuadros]
         for a, b in zip(manos, manos[1:]):
-            pasos += 1
+            # Solo cuentan los pares con mano en los dos cuadros: si no, un clip con menos mano
+            # parecía más creíble (revisión de N12). La mano ausente ya cuenta abajo.
             if a is not None and b is not None:
+                pasos += 1
                 Ra, Rb = marco_de_mano(np.array(a) - a[0]), marco_de_mano(np.array(b) - b[0])
                 rapidos += angulo_entre(Ra, Rb) > GIRO_RAPIDO
     dobleces, vistas = [], 0
