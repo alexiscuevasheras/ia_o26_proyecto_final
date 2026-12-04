@@ -75,7 +75,8 @@ EJES = np.array([1.0, -1.0, -1.0])
 # Movimiento continuo primero. Lo propio va antes que ITESO: con la misma cámara y encuadre
 # que la página (y a quien practica le sirve imitar a alguien como él); ITESO antes que las
 # fotos de UAEMex. Entre las del mismo origen decide el medoide.
-PRIORIDAD = {"propio": 3, "iteso": 2, "uaemex": 1}
+# CONADIS: video continuo de intérpretes, como ITESO (no fotos sueltas como UAEMex).
+PRIORIDAD = {"propio": 3, "iteso": 2, "conadis": 2, "uaemex": 1}
 # En UAEMex el detector pierde la mano justo cuando sube frente a la cara (caras
 # pixeladas y fotos movidas): una repetición sirve para el avatar solo si la mano
 # dominante se vio levantada (sobre ARRIBA anchos de hombro) en varios cuadros.

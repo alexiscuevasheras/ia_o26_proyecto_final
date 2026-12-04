@@ -1,0 +1,56 @@
+"""CONADIS: el manifiesto de anotaciones, el recorte y el tramo de cada short (sin MediaPipe)."""
+
+import json
+
+import cv2
+import numpy as np
+
+from lsm.palabras import extraer
+from lsm.palabras.animaciones import PRIORIDAD
+from lsm.palabras.conjunto import glosa_de
+
+
+def manifiesto(tmp_path):
+    ruta = tmp_path / "anotaciones.json"
+    ruta.write_text(json.dumps({"videos": [
+        {"id": "a1", "glosa": "GRACIAS", "interprete": "A", "usable": True,
+         "recorte": {"x0": 0.25, "y0": 0.0, "x1": 0.75, "y1": 0.5}, "t_inicio": 0.5, "t_fin": 1.0},
+        {"id": "b2", "glosa": "HOLA", "interprete": "B", "usable": False,
+         "recorte": {"x0": 0, "y0": 0, "x1": 1, "y1": 1}, "t_inicio": 0, "t_fin": 1},
+    ]}))
+    return ruta
+
+
+def test_el_manifiesto_da_solo_los_usables_con_su_recorte_y_tramo(tmp_path):
+    [m] = extraer.muestras_conadis(manifiesto(tmp_path), carpeta=tmp_path)
+    assert (m.dataset, m.clase, m.persona, m.ident) == ("conadis", "GRACIAS", "A", "a1")
+    assert m.archivos == (tmp_path / "a1.mp4",)
+    assert m.recorte == (0.25, 0.0, 0.75, 0.5) and m.tramo == (0.5, 1.0)
+
+
+def test_recortar_deja_la_caja_pedida():
+    bgr = np.zeros((100, 200, 3), np.uint8)
+    assert extraer.recortar(bgr, (0.25, 0.0, 0.75, 0.5)).shape == (50, 100, 3)
+    assert extraer.recortar(bgr, None) is bgr
+
+
+def test_procesar_lee_solo_el_tramo_y_recorta(tmp_path, monkeypatch):
+    video = tmp_path / "a1.mp4"
+    escritor = cv2.VideoWriter(str(video), cv2.VideoWriter_fourcc(*"mp4v"), 30, (200, 100))
+    for _ in range(60):  # 2 s a 30 fps
+        escritor.write(np.zeros((100, 200, 3), np.uint8))
+    escritor.release()
+    vistos = []
+    monkeypatch.setattr(extraer, "_iniciar", lambda *a, **k: None)
+    monkeypatch.setattr(extraer, "puntos_de_cuadro", lambda rgb, t: (vistos.append((rgb.shape, t)) or
+                        (np.zeros((33, 4)), np.zeros((2, 21, 3)), np.zeros((33, 3)), np.zeros((2, 21, 3)))))
+    [m] = extraer.muestras_conadis(manifiesto(tmp_path), carpeta=tmp_path)
+    _, (por_cuadro, aspecto) = extraer.procesar(m)
+    tiempos = [t for _, t in vistos]
+    assert all(500 <= t <= 1000 for t in tiempos) and len(tiempos) == 8  # 0.5–1.0 s a 15 fps
+    assert {s for s, _ in vistos} == {(50, 100, 3)} and aspecto == 2.0
+
+
+def test_en_conadis_la_clase_ya_es_la_glosa_y_el_avatar_la_prefiere_a_uaemex():
+    assert glosa_de({}, "conadis", "GRACIAS") == "GRACIAS"
+    assert PRIORIDAD["conadis"] > PRIORIDAD["uaemex"]
