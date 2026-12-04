@@ -23,6 +23,9 @@ la nueva hay que distribuir su `animaciones.json` y actualizar la huella de
 `lsm.descargar_modelos` en el mismo cambio.
 `resultados/b12_p4_11_glosas.json` confirma que las 11 glosas de la sesión p4
 eligen clips propios en el modelo nuevo.
+La demo pública se comprobó con la huella `d081e13767e4d78e`: aún usa la
+versión de 485 repeticiones, pero ya tiene 36 glosas propias y las 11 de p4.
+El modelo local de 595 repeticiones lleva la huella `9056b0d56920f681`.
 
 ```json
 {
