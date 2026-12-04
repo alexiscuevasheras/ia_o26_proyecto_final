@@ -21,6 +21,8 @@ modelo y métricas). Produjo 36 glosas de origen propio sobre 263. La versión
 publicada anteriormente usa 485 repeticiones y tiene otra huella; para publicar
 la nueva hay que distribuir su `animaciones.json` y actualizar la huella de
 `lsm.descargar_modelos` en el mismo cambio.
+`resultados/b12_p4_11_glosas.json` confirma que las 11 glosas de la sesión p4
+eligen clips propios en el modelo nuevo.
 
 ```json
 {
