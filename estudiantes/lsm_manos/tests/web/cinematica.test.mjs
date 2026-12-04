@@ -5,7 +5,7 @@ import {
   FALANGES, MUNECA_MAXIMA, anatomizar, codoNatural, cruz, espejo, limitarMuneca, manoRelajada, norma, punto,
   repartirFlexion, restar, fueraDeElipsoide, separarManos, sumar, unitario, DISTANCIA_ENTRE_MANOS,
 } from "../../web/cinematica.js";
-import { cuaternionDeMarco, marcoDeCuaternion, marcoMano as marcoDe, mezclarMano, promediarManos, slerp } from "../../web/cinematica.js";
+import { GIRO_ANTEBRAZO, cuaternionDeMarco, giroDeAntebrazo, limitarGiro, marcoDeCuaternion, marcoMano as marcoDe, mezclarMano, promediarManos, slerp } from "../../web/cinematica.js";
 
 const cerca = (a, b, tolerancia = 1e-6) => Math.abs(a - b) < tolerancia;
 
@@ -182,4 +182,61 @@ test("promediarManos no aplasta tres cuadros que giran y sin giro es el promedio
   assert.ok(cercaManos(promediarManos([null, movidas[1], movidas[2]], [1, 1, 1]),
     MANO_N12.map((p) => [p[0] + 0.015, p[1], p[2]]), 1e-12), "una mano faltante no cuenta");
   assert.equal(promediarManos([null, null], [1, 1]), null);
+});
+
+// ---------- N12: giro del antebrazo ----------
+
+// Brazo derecho (x < 0) con el codo doblado y el antebrazo hacia adelante (+z): en giro
+// neutro, como al dar la mano, el pulgar va arriba y la palma mira al centro del cuerpo (+x).
+const BRAZO_DER = { hombro: [-0.2, 0, 0], codo: [-0.2, -0.28, 0], muneca: [-0.2, -0.28, 0.25], derecha: true };
+const girarEnZ = (g) => (p) => { const a = (g * Math.PI) / 180; return [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a), p[2]]; };
+// Mano derecha neutra en ese brazo: y (muñeca → nudillo del medio) por el antebrazo,
+// x (meñique → índice) hacia arriba, así z = x × y = +x sale por la palma hacia el centro.
+function manoNeutra(grados = 0) {
+  const local = [[0, 0, 0], ...Array.from({ length: 20 }, (_, i) => [0.004 * (i % 3), 0.01 * ((i % 5) - 2), 0.02 + 0.004 * i])];
+  local[5] = [0, 0.03, 0.08]; local[9] = [0, 0, 0.09]; local[17] = [0, -0.03, 0.07];
+  // local: (x hacia el centro, y arriba, z adelante); girar alrededor del antebrazo (+z).
+  const puntos = local.map(girarEnZ(grados)).map((p) => [p[0] + BRAZO_DER.muneca[0], p[1] + BRAZO_DER.muneca[1], p[2] + BRAZO_DER.muneca[2]]);
+  return { puntos, palmares: [girarEnZ(grados)([1, 0, 0])] };
+}
+const enGrados = (r) => (r * 180) / Math.PI;
+
+test("el giro del antebrazo es 0 en neutro y sigue al giro de la mano", () => {
+  assert.ok(Math.abs(enGrados(giroDeAntebrazo(manoNeutra(0).puntos, BRAZO_DER))) < 1e-6);
+  for (const g of [-150, -90, -30, 45, 90, 170]) {
+    assert.ok(Math.abs(Math.abs(enGrados(giroDeAntebrazo(manoNeutra(g).puntos, BRAZO_DER))) - Math.abs(g)) < 1e-6, `${g}°`);
+  }
+});
+
+test("limitarGiro no toca un giro posible y refleja uno imposible en el límite", () => {
+  const sinCambio = manoNeutra(60);
+  assert.equal(limitarGiro(sinCambio, BRAZO_DER), sinCambio, "60° es posible: la misma mano");
+  for (const [g, esperado] of [[120, 60], [180, 0], [-135, -45]]) {
+    const limitada = limitarGiro(manoNeutra(g), BRAZO_DER);
+    const resultado = enGrados(giroDeAntebrazo(limitada.puntos, BRAZO_DER));
+    assert.ok(Math.abs(Math.abs(resultado) - Math.abs(esperado)) < 1e-6, `${g}° → ${resultado}°`);
+    assert.ok(Math.abs(resultado) <= enGrados(GIRO_ANTEBRAZO) + 1e-9);
+    // Solo gira sobre el antebrazo: la muñeca no se mueve y la forma no cambia.
+    assert.deepEqual(limitada.puntos[0], manoNeutra(g).puntos[0]);
+    const largo = (m) => Math.hypot(...m.puntos[9].map((v, k) => v - m.puntos[0][k]));
+    assert.ok(Math.abs(largo(limitada) - largo(manoNeutra(g))) < 1e-12);
+  }
+});
+
+test("una mano que da una vuelta completa sobre la muñeca se queda meciéndose dentro del rango, sin saltos", () => {
+  let anterior = null;
+  for (let g = 0; g <= 360; g += 10) {
+    const r = enGrados(giroDeAntebrazo(limitarGiro(manoNeutra(g), BRAZO_DER).puntos, BRAZO_DER));
+    assert.ok(Math.abs(r) <= 90 + 1e-6);
+    if (anterior !== null) assert.ok(Math.abs(r - anterior) <= 10 + 1e-6, `salto en ${g}°: ${anterior} → ${r}`);
+    anterior = r;
+  }
+});
+
+test("en el brazo recto (colgando) el neutro es la palma hacia el muslo", () => {
+  const colgando = { hombro: [-0.18, 0, 0], codo: [-0.2, -0.28, 0], muneca: [-0.22, -0.56, 0], derecha: true };
+  // Mano derecha colgando con la palma hacia el centro (+x): y hacia abajo, z = x × y = +x → x = (0, 0, 1)·…
+  const puntos = Array.from({ length: 21 }, () => [...colgando.muneca]);
+  puntos[9] = [-0.22, -0.65, 0]; puntos[5] = [-0.22, -0.64, 0.03]; puntos[17] = [-0.22, -0.63, -0.03];
+  assert.ok(Math.abs(enGrados(giroDeAntebrazo(puntos, colgando))) < 10);
 });
