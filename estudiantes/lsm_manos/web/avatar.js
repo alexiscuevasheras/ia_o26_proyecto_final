@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 import {
-  DEDOS, anatomizar, codoNatural, cruz, escalar, espejo, limitarGiro, limitarMuneca, manoRelajada, marcoMano, medio, mezclar,
+  DEDOS, anatomizar, codoNatural, cruz, escalar, espejo, limitarMuneca, manoRelajada, marcoMano, medio, mezclar,
   mezclarMano, norma, perpendicular, promediarManos, punto, restar, fueraDeElipsoide, separarManos, sumar, unitario,
 } from "./cinematica.js";
 
@@ -449,8 +449,6 @@ function actualizarCuerpo(partes, pose, esqueleto) {
       });
       codo = elegido.codo;
       partes.alfasCodo[i] = elegido.alfa;
-      // Primero el giro del antebrazo (no cambia el doblez) y luego el doblez de la muñeca.
-      mano = limitarGiro(mano, { hombro, codo, muneca, derecha: lado === "der" });
       mano = limitarMuneca(mano, codo, muneca);
     }
     return { lado, br, hombro, codo, muneca, mano };

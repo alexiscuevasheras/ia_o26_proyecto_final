@@ -380,62 +380,6 @@ export function limitarMuneca(mano, codo, muneca, maximo = MUNECA_MAXIMA) {
   return { ...mano, puntos: mano.puntos.map(enMuneca), palmares: mano.palmares.map((n) => girar(n, giro, exceso)) };
 }
 
-// ---------- Giro del antebrazo (N12) ----------
-
-// Cuánto puede girar el antebrazo desde la posición neutra (pulgar arriba, como al dar la
-// mano): ~85° hacia la palma abajo (pronación) y ~90° hacia la palma arriba (supinación).
-// limitarMuneca solo acota cuánto se DOBLA la muñeca; sin esto, la orientación ruidosa de las
-// fotos de UAEMex hacía girar la mano sobre su muñeca vueltas completas (HACER).
-export const GIRO_ANTEBRAZO = grados(90);
-
-/**
- * La normal de la palma que tendría la mano en giro neutro: paralela al eje del codo
- * (hombro → codo × codo → muñeca), hacia el centro del cuerpo. Con el brazo casi recto el
- * eje del codo no está definido y se usa la dirección hacia el centro del cuerpo.
- */
-function palmaNeutra(hombro, codo, muneca) {
-  const brazo = unitario(restar(codo, hombro));
-  const antebrazo = unitario(restar(muneca, codo));
-  const haciaElCentro = [-Math.sign(hombro[0]) || 1, 0, 0];
-  const eje = cruz(brazo, antebrazo);
-  if (norma(eje) < 0.15) return perpendicular(haciaElCentro, antebrazo, [0, 0, 1]);
-  // En el brazo derecho (x < 0) brazo × antebrazo apunta hacia afuera; en el izquierdo, hacia adentro.
-  return unitario(escalar(eje, Math.sign(hombro[0]) || 1));
-}
-
-/** La normal que sale por la palma de una mano de 21 puntos (derecha o izquierda). */
-function normalDePalma(puntos, derecha) {
-  const z = marcoMano(puntos)[2]; // sale por la palma en una mano derecha, por el dorso en una izquierda
-  return derecha ? z : escalar(z, -1);
-}
-
-/** Giro del antebrazo (radianes, en (−π, π]) respecto al neutro; el signo depende del brazo. */
-export function giroDeAntebrazo(puntos, { hombro, codo, muneca, derecha }) {
-  const f = unitario(restar(muneca, codo));
-  const neutra = palmaNeutra(hombro, codo, muneca);
-  const palma = perpendicular(normalDePalma(puntos, derecha), f, neutra);
-  return Math.atan2(punto(cruz(neutra, palma), f), punto(neutra, palma));
-}
-
-/**
- * La mano anatómica ({puntos, palmares}) girada sobre el eje del antebrazo para que su giro
- * no pase de `maximo`. No se recorta en el límite (pasar de +180° a −180° haría saltar la
- * mano de un tope al otro): se refleja en él, así que un giro de 120° queda en 60° y uno de
- * 180°, en 0°, y la mano se mueve siempre de forma continua. La forma no cambia.
- */
-export function limitarGiro(mano, brazo, maximo = GIRO_ANTEBRAZO) {
-  const giro = giroDeAntebrazo(mano.puntos, brazo);
-  if (Math.abs(giro) <= maximo) return mano;
-  const corregir = Math.sign(giro) * 2 * maximo - 2 * giro; // de giro a sign·2·máximo − giro
-  const f = unitario(restar(brazo.muneca, brazo.codo));
-  const base = mano.puntos[0];
-  return {
-    ...mano,
-    puntos: mano.puntos.map((p) => sumar(base, girar(restar(p, base), f, corregir))),
-    palmares: mano.palmares.map((n) => girar(n, f, corregir)),
-  };
-}
-
 // ---------- Contacto entre manos ----------
 
 // Distancia mínima entre el esqueleto de una mano y el de la otra: un dedo del avatar mide
