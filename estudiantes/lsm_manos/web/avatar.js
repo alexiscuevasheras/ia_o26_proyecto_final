@@ -9,7 +9,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 import {
   DEDOS, anatomizar, codoNatural, cruz, escalar, espejo, limitarMuneca, manoRelajada, marcoMano, medio, mezclar,
-  norma, perpendicular, punto, restar, fueraDeElipsoide, separarManos, sumar, unitario,
+  mezclarMano, norma, perpendicular, promediarManos, punto, restar, fueraDeElipsoide, separarManos, sumar, unitario,
 } from "./cinematica.js";
 
 // Largo de la palma (muñeca → nudillo del medio) con que se dibuja toda mano. Las
@@ -63,10 +63,8 @@ function mediana(valores) {
 
 // ---------- Poses: {cuerpo: [[x,y,z] × n], manos: [izquierda, derecha]} ----------
 
-function mezclarManos(a, b, t) {
-  if (!a || !b) return a ?? b;
-  return a.map((p, i) => mezclar(p, b[i], t));
-}
+// Girando, no punto por punto: mover cada punto en línea recta aplasta una mano que gira (N12).
+const mezclarManos = mezclarMano;
 
 function mezclarPoses(a, b, t) {
   return {
@@ -166,7 +164,8 @@ function rellenarManos(cuadros, br, lado, relajada) {
 
 // Promedio móvil de 3 cuadros. Se probó 5 con pesos triangulares: quitaba más temblor, pero
 // promediar puntos de una mano que gira la encoge (cuadros con la palma aplastada de 20 a 29 %
-// en UAEMex), y anatomizar sacaba de esa mano aplastada una forma «amorfa».
+// en UAEMex), y anatomizar sacaba de esa mano aplastada una forma «amorfa». Desde N12 las
+// manos se promedian por giro y forma (promediarManos), así que ya no se aplastan.
 const PESOS = [1, 1, 1];
 
 /** Promedio móvil con `pesos` (centrado; en los bordes, con los vecinos que haya). */
@@ -185,6 +184,12 @@ function promedioMovil(serie, pesos) {
   });
 }
 
+/** Como promedioMovil, pero promediando giro y forma de cada mano (sin aplastarla al girar). */
+function promedioMovilManos(serie, pesos) {
+  const r = (pesos.length - 1) / 2;
+  return serie.map((actual, i) => actual && promediarManos(pesos.map((_, k) => serie[i + k - r] ?? null), pesos));
+}
+
 /**
  * Quita el temblor de MediaPipe sin borrar el movimiento. La forma de cada mano se suaviza
  * respecto a su muñeca y se vuelve a poner en la muñeca del cuerpo ya suavizada: así la mano
@@ -194,7 +199,7 @@ function suavizar(cuadros, esqueleto) {
   const cuerpo = promedioMovil(cuadros.map((c) => c.cuerpo), PESOS);
   const salida = cuadros.map((c, i) => ({ cuerpo: cuerpo[i], manos: [null, null] }));
   for (const br of Object.values(esqueleto.brazos)) {
-    const formas = promedioMovil(cuadros.map((c) => c.manos[br.mano]?.map((p) => restar(p, c.manos[br.mano][0]))), PESOS);
+    const formas = promedioMovilManos(cuadros.map((c) => c.manos[br.mano]?.map((p) => restar(p, c.manos[br.mano][0]))), PESOS);
     cuadros.forEach((c, i) => {
       if (c.manos[br.mano]) salida[i].manos[br.mano] = formas[i].map((q) => sumar(q, cuerpo[i][br.muneca]));
     });

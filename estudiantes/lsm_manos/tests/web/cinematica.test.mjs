@@ -5,6 +5,7 @@ import {
   FALANGES, MUNECA_MAXIMA, anatomizar, codoNatural, cruz, espejo, limitarMuneca, manoRelajada, norma, punto,
   repartirFlexion, restar, fueraDeElipsoide, separarManos, sumar, unitario, DISTANCIA_ENTRE_MANOS,
 } from "../../web/cinematica.js";
+import { cuaternionDeMarco, marcoDeCuaternion, marcoMano as marcoDe, mezclarMano, promediarManos, slerp } from "../../web/cinematica.js";
 
 const cerca = (a, b, tolerancia = 1e-6) => Math.abs(a - b) < tolerancia;
 
@@ -122,4 +123,63 @@ test("fueraDeElipsoide saca la mano hundida en la cara y deja en paz la que est�
   assert.ok(d[2] > 0.05, "sale hacia adelante, por donde ya estaba");
   const lejos = { ...cara, centro: sumar(centroMano, [0, 0, -1]) };
   assert.equal(norma(fueraDeElipsoide(mano, lejos)), 0);
+});
+
+// ---------- N12: unir manos girando ----------
+
+const girarZ = (g) => { const a = (g * Math.PI) / 180; return (p) => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a), p[2]]; };
+const girarX = (g) => { const a = (g * Math.PI) / 180; return (p) => [p[0], p[1] * Math.cos(a) - p[2] * Math.sin(a), p[1] * Math.sin(a) + p[2] * Math.cos(a)]; };
+// Una mano de prueba con los dedos un poco doblados (no plana), con la muñeca en el origen.
+const MANO_N12 = Array.from({ length: 21 }, (_, i) => [0.01 * ((i % 5) - 2), 0.02 * Math.floor(i / 4), 0.004 * (i % 3)]);
+MANO_N12[0] = [0, 0, 0]; MANO_N12[5] = [0.03, 0.08, 0.002]; MANO_N12[9] = [0, 0.09, 0]; MANO_N12[17] = [-0.03, 0.07, 0.003];
+const largoPalma = (m) => Math.hypot(...m[9].map((v, k) => v - m[0][k]));
+const cercaManos = (a, b, tol = 1e-9) => a.every((p, i) => p.every((v, k) => Math.abs(v - b[i][k]) < tol));
+
+test("cuaternión y marco van y vuelven", () => {
+  for (const g of [0, 30, 120, 179, 181, 270]) {
+    const marco = marcoDe(MANO_N12.map(girarX(40)).map(girarZ(g)));
+    assert.ok(cercaManos(marcoDeCuaternion(cuaternionDeMarco(marco)), marco, 1e-9), `giro de ${g}°`);
+  }
+});
+
+test("slerp va por el giro más corto y a velocidad constante", () => {
+  const q0 = cuaternionDeMarco(marcoDe(MANO_N12));
+  const q90 = cuaternionDeMarco(marcoDe(MANO_N12.map(girarZ(90))));
+  const mitad = marcoDeCuaternion(slerp(q0, q90, 0.5));
+  assert.ok(cercaManos(mitad, marcoDe(MANO_N12.map(girarZ(45))), 1e-9));
+  assert.ok(cercaManos(marcoDeCuaternion(slerp(q0, q90.map((v) => -v), 0.5)), mitad, 1e-9), "−q es el mismo giro");
+});
+
+test("mezclarMano da las dos puntas y no aplasta una mano que gira", () => {
+  const a = MANO_N12.map((p) => [p[0] + 0.1, p[1], p[2]]);
+  const b = MANO_N12.map(girarZ(150)).map((p) => [p[0] - 0.05, p[1] + 0.2, p[2]]);
+  assert.ok(cercaManos(mezclarMano(a, b, 0), a, 1e-12));
+  assert.ok(cercaManos(mezclarMano(a, b, 1), b, 1e-12));
+  const mitad = mezclarMano(a, b, 0.5);
+  assert.ok(Math.abs(largoPalma(mitad) - largoPalma(a)) < 1e-12, "la palma conserva su largo");
+  const recta = a.map((p, i) => p.map((v, k) => (v + b[i][k]) / 2));
+  assert.ok(largoPalma(recta) < 0.3 * largoPalma(a), "punto por punto, la misma mezcla la aplasta");
+  assert.ok(cercaManos(mitad.map((p) => p.map((v, k) => v - mitad[0][k])), MANO_N12.map(girarZ(75)), 1e-9), "a la mitad, medio giro");
+});
+
+test("mezclarMano sin giro es la mezcla de siempre, y con una mano faltante devuelve la otra", () => {
+  const a = MANO_N12;
+  const b = MANO_N12.map((p) => [p[0] + 0.1, p[1] - 0.05, p[2]]);
+  const recta = a.map((p, i) => p.map((v, k) => v + 0.3 * (b[i][k] - v)));
+  assert.ok(cercaManos(mezclarMano(a, b, 0.3), recta, 1e-12));
+  assert.equal(mezclarMano(null, b, 0.5), b);
+  assert.equal(mezclarMano(a, null, 0.5), a);
+});
+
+test("promediarManos no aplasta tres cuadros que giran y sin giro es el promedio de siempre", () => {
+  const tres = [-25, 0, 25].map((g) => MANO_N12.map(girarZ(g)));
+  const prom = promediarManos(tres, [1, 1, 1]);
+  assert.ok(cercaManos(prom, MANO_N12, 1e-9), "el promedio de −25°, 0° y 25° es 0°, con la palma entera");
+  const recta = MANO_N12.map((_, i) => [0, 1, 2].map((k) => (tres[0][i][k] + tres[1][i][k] + tres[2][i][k]) / 3));
+  assert.ok(largoPalma(recta) < largoPalma(MANO_N12) * 0.97, "punto por punto se encoge");
+  const movidas = [0, 0.01, 0.02].map((d) => MANO_N12.map((p) => [p[0] + d, p[1], p[2]]));
+  assert.ok(cercaManos(promediarManos(movidas, [1, 1, 1]), movidas[1], 1e-12));
+  assert.ok(cercaManos(promediarManos([null, movidas[1], movidas[2]], [1, 1, 1]),
+    MANO_N12.map((p) => [p[0] + 0.015, p[1], p[2]]), 1e-12), "una mano faltante no cuenta");
+  assert.equal(promediarManos([null, null], [1, 1]), null);
 });

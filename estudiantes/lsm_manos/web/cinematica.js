@@ -36,6 +36,103 @@ export function marcoMano(forma) {
   return [x, y, cruz(x, y)];
 }
 
+// ---------- Unir dos manos girando, no punto por punto (N12) ----------
+// Mover cada punto en línea recta de una mano a otra que está girada toma el atajo por dentro
+// del arco: a la mitad la mano sale aplastada. Aquí se separa el giro de la forma: el marco de
+// la mano se interpola como rotación (slerp de cuaterniones) y la forma, en ese marco.
+
+/** Cuaternión [w, x, y, z] de la rotación cuyas columnas son el marco [x, y, z]. */
+export function cuaternionDeMarco([x, y, z]) {
+  const traza = x[0] + y[1] + z[2];
+  let q;
+  if (traza > 0) {
+    const s = 2 * Math.sqrt(traza + 1);
+    q = [s / 4, (y[2] - z[1]) / s, (z[0] - x[2]) / s, (x[1] - y[0]) / s];
+  } else if (x[0] > y[1] && x[0] > z[2]) {
+    const s = 2 * Math.sqrt(1 + x[0] - y[1] - z[2]);
+    q = [(y[2] - z[1]) / s, s / 4, (y[0] + x[1]) / s, (z[0] + x[2]) / s];
+  } else if (y[1] > z[2]) {
+    const s = 2 * Math.sqrt(1 + y[1] - x[0] - z[2]);
+    q = [(z[0] - x[2]) / s, (y[0] + x[1]) / s, s / 4, (z[1] + y[2]) / s];
+  } else {
+    const s = 2 * Math.sqrt(1 + z[2] - x[0] - y[1]);
+    q = [(x[1] - y[0]) / s, (z[0] + x[2]) / s, (z[1] + y[2]) / s, s / 4];
+  }
+  const n = Math.hypot(...q);
+  return q.map((v) => v / n);
+}
+
+/** El marco [x, y, z] (columnas de la rotación) del cuaternión unitario q. */
+export function marcoDeCuaternion([w, x, y, z]) {
+  return [
+    [1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)],
+    [2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)],
+    [2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)],
+  ];
+}
+
+/** Interpolación esférica: el giro más corto de a a b, a velocidad constante. */
+export function slerp(a, b, t) {
+  let coseno = a.reduce((s, v, i) => s + v * b[i], 0);
+  if (coseno < 0) { b = b.map((v) => -v); coseno = -coseno; } // q y −q son el mismo giro
+  if (coseno > 0.9995) { // casi iguales: la recta (normalizada) ya es exacta
+    const q = a.map((v, i) => v + (b[i] - v) * t);
+    const n = Math.hypot(...q);
+    return q.map((v) => v / n);
+  }
+  const angulo = Math.acos(coseno);
+  const ka = Math.sin((1 - t) * angulo) / Math.sin(angulo);
+  const kb = Math.sin(t * angulo) / Math.sin(angulo);
+  return a.map((v, i) => ka * v + kb * b[i]);
+}
+
+/**
+ * La mano a fracción t entre las manos a y b (21 puntos cada una, en el mundo): la muñeca
+ * en línea recta, el marco por slerp y cada punto en ese marco. En t = 0 da a y en t = 1, b.
+ */
+export function mezclarMano(a, b, t) {
+  if (!a || !b) return a ?? b;
+  const [ma, mb] = [marcoMano(a), marcoMano(b)];
+  const local = (mano, [x, y, z]) => mano.map((p) => {
+    const d = restar(p, mano[0]);
+    return [punto(d, x), punto(d, y), punto(d, z)];
+  });
+  const [la, lb] = [local(a, ma), local(b, mb)];
+  const marco = marcoDeCuaternion(slerp(cuaternionDeMarco(ma), cuaternionDeMarco(mb), t));
+  const muneca = mezclar(a[0], b[0], t);
+  return la.map((p, i) => sumar(muneca, enMundo(marco, mezclar(p, lb[i], t))));
+}
+
+/**
+ * Promedio ponderado de varias manos sin aplastarlas: los marcos se promedian como
+ * cuaterniones (alineados al del medio y normalizados, exacto para giros chicos como los de
+ * cuadros vecinos) y la forma, en el marco de cada mano. Las manos null no cuentan.
+ */
+export function promediarManos(manos, pesos) {
+  const usadas = manos.map((m, i) => [m, pesos[i]]).filter(([m]) => m);
+  if (!usadas.length) return null;
+  const total = usadas.reduce((s, [, w]) => s + w, 0);
+  const marcos = usadas.map(([m]) => marcoMano(m));
+  const referencia = cuaternionDeMarco(marcos[Math.floor(marcos.length / 2)]);
+  const q = [0, 0, 0, 0];
+  const forma = usadas[0][0].map(() => [0, 0, 0]);
+  let muneca = [0, 0, 0];
+  usadas.forEach(([m, w], k) => {
+    let qk = cuaternionDeMarco(marcos[k]);
+    if (qk.reduce((s, v, i) => s + v * referencia[i], 0) < 0) qk = qk.map((v) => -v);
+    qk.forEach((v, i) => { q[i] += (w / total) * v; });
+    const [x, y, z] = marcos[k];
+    m.forEach((p, i) => {
+      const d = restar(p, m[0]);
+      forma[i] = sumar(forma[i], escalar([punto(d, x), punto(d, y), punto(d, z)], w / total));
+    });
+    muneca = sumar(muneca, escalar(m[0], w / total));
+  });
+  const n = Math.hypot(...q);
+  const marco = marcoDeCuaternion(q.map((v) => v / n));
+  return forma.map((p) => sumar(muneca, enMundo(marco, p)));
+}
+
 // Mano derecha en su marco (x, y, z de `marcoMano`), en largos de palma (muñeca → nudillo
 // del medio). Los nudillos y la base del pulgar son la mediana de las manos de
 // animaciones.json; los largos de las falanges son proporciones anatómicas redondeadas
