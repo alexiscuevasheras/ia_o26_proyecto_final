@@ -67,9 +67,17 @@ export PYTHONPATH=src
 # Avatar: las sesiones de grabar.html (carpeta «propios» del Drive) en datos/propios/
 .venv/bin/python -m lsm.palabras.importar_propios datos/propios/*.json --salida datos/secuencias_propias.npz
 .venv/bin/python -m lsm.palabras.animaciones modelos/animaciones.json --letras datos/landmarks_d1.csv \
-    --secuencias datos/secuencias_uaemex.npz datos/secuencias_iteso.npz datos/secuencias_propias.npz
+    --secuencias datos/secuencias_uaemex.npz datos/secuencias_iteso.npz datos/secuencias_propias.npz \
+    --min-glosas-propias 36
 .venv/bin/python -m lsm.exportar pesos modelos/pesos.json   # letras (ver docs/DATOS.md para D1)
 ```
+
+El generador imprime cuántas glosas eligió de cada origen y, con
+`--min-glosas-propias`, no reemplaza `animaciones.json` si faltan grabaciones
+propias. Las 36 glosas son la cobertura medida en B12 con las sesiones completas;
+si esta copia tiene menos JSON de `propios`, primero hay que sincronizarlos desde
+Drive. Las grabaciones propias se pasan de 30 a 15 fps, mientras que solo las
+fotos de UAEMex se estiran a 30 cuadros.
 
 Los detectores de MediaPipe (`hand_landmarker.task` y `pose_landmarker_full.task`) van en
 `modelos/` y se bajan del almacenamiento oficial de MediaPipe (ver `docs/DATOS.md`).
@@ -130,10 +138,15 @@ que en local. Para volver a publicar cuando cambien los modelos o la página:
 
 ```bash
 make publicar-demo   # = PYTHONPATH=src .venv/bin/python -m lsm.publicar_demo (usa gh)
+make revisar-demo    # comprueba páginas y modelos publicados; guarda resultados/revision_demo_publica.json
 ```
 
 Publica lo que haya en tu carpeta, con o sin commit (el mensaje del repo de la demo dice de qué
 commit salió). `--solo-armar carpeta/` arma el sitio sin subirlo.
+Corre `make revisar-demo` después de cada publicación, cuando GitHub Pages termine de actualizarse,
+y antes del PR de entrega T4. La revisión pide las seis páginas HTML y los cinco modelos; comprueba
+el tamaño y SHA-256 de los modelos contra `HUELLAS` en `lsm.descargar_modelos`. Si publicas modelos
+nuevos, actualiza esas huellas verificadas antes de revisar la nueva versión.
 
 **B3, pendiente de medición humana:** desde el 2026-12-02 el modelo de la demo pública guarda
 `umbral: 0.3` (antes `0.0`; el resto del JSON es idéntico). Falta que Nadia entregue las sesiones
