@@ -9,7 +9,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 import {
   DEDOS, anatomizar, codoNatural, cruz, escalar, espejo, limitarMuneca, manoRelajada, marcoMano, medio, mezclar,
-  mezclarMano, norma, perpendicular, promediarManos, punto, restar, fueraDeCapsula, fueraDeElipsoide, separarManos, sumar, unitario,
+  mezclarMano, norma, perpendicular, promediarManos, punto, restar, fueraDeCapsula, fueraDeElipsoide, separarManos, sumar, suavizarEmpuje, unitario,
 } from "./cinematica.js";
 
 // Largo de la palma (muñeca → nudillo del medio) con que se dibuja toda mano. Las
@@ -405,7 +405,7 @@ function crearCuerpo(escena) {
     })),
     manos: [crearMano(escena, materiales), crearMano(escena, materiales)],
     alfasCodo: [null, null], // el codo de cada brazo en el cuadro anterior, para que no salte
-    direccionManos: null, // hacia dónde se separaban las manos en el cuadro anterior
+    empujesCapsula: [null, null], // empuje de cada mano fuera del antebrazo ajeno en el cuadro anterior
   };
 }
 
@@ -467,17 +467,18 @@ function actualizarCuerpo(partes, pose, esqueleto) {
   };
   for (const b of brazos) if (b.mano) mover(b, fueraDeElipsoide(b.mano.puntos, cara));
   if (brazos.every((b) => b.mano)) {
-    // Primero cada mano fuera del antebrazo del otro brazo y luego las manos entre sí,
-    // recordando hacia dónde se empujaba en el cuadro anterior (N12).
+    // Primero cada mano fuera del antebrazo del otro brazo (con el empuje acotado y suavizado) y
+    // luego las manos entre sí. Se probó también recordar la dirección de separación del cuadro
+    // anterior: hacía brincar la muñeca al soltarla (brazos a más de 5 m/s de 0 a 21), así que no (N12).
     brazos.forEach((b, i) => {
       const otro = brazos[1 - i];
-      mover(b, fueraDeCapsula(b.mano.puntos, otro.codo, otro.muneca, RADIO_ANTEBRAZO * k));
+      const empuje = suavizarEmpuje(fueraDeCapsula(b.mano.puntos, otro.codo, otro.muneca, RADIO_ANTEBRAZO * k), partes.empujesCapsula[i]);
+      partes.empujesCapsula[i] = empuje;
+      mover(b, empuje);
     });
-    const separacion = separarManos(brazos[0].mano.puntos, brazos[1].mano.puntos, undefined, partes.direccionManos);
-    partes.direccionManos = separacion.direccion;
-    separacion.forEach((d, i) => mover(brazos[i], d));
+    separarManos(brazos[0].mano.puntos, brazos[1].mano.puntos).forEach((d, i) => mover(brazos[i], d));
   } else {
-    partes.direccionManos = null;
+    partes.empujesCapsula = [null, null];
   }
 
   brazos.forEach(({ lado, br, hombro, codo, muneca, mano }, i) => {

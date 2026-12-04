@@ -455,15 +455,10 @@ const centroDe = (puntos) => escalar(puntos.reduce(sumar, [0, 0, 0]), 1 / puntos
  * la mitad, sobre la recta entre sus centros (en profundidad si coinciden), así se siguen
  * tocando pero sin atravesarse. Manos ya separadas no se mueven.
  */
-export function separarManos(a, b, minimo = DISTANCIA_ENTRE_MANOS, anterior = null) {
+export function separarManos(a, b, minimo = DISTANCIA_ENTRE_MANOS) {
   const [ma, mb] = [muestrasDeMano(a), muestrasDeMano(b)];
   const entreCentros = restar(centroDe(a), centroDe(b));
-  // Con los centros casi encimados la recta entre ellos es ruido: de un cuadro al siguiente
-  // podía girar más de 90° y el empuje de 8-11 cm cambiaba de lado, así que una mano
-  // atravesaba a la otra en 1/60 s (TAXI, BORRAR, AYUDAR). Ahí se sigue empujando hacia
-  // donde se empujaba en el cuadro anterior (`anterior`), para que cada mano se quede de su lado (N12).
-  let direccion = norma(entreCentros) > 1e-6 ? unitario(entreCentros) : [0, 0, 1];
-  if (anterior && norma(entreCentros) < CENTROS_ENCIMADOS) direccion = anterior;
+  const direccion = norma(entreCentros) > 1e-6 ? unitario(entreCentros) : [0, 0, 1];
   let empuje = 0;
   for (let paso = 0; paso < 12; paso++) {
     const mover = escalar(direccion, empuje / 2);
@@ -471,12 +466,24 @@ export function separarManos(a, b, minimo = DISTANCIA_ENTRE_MANOS, anterior = nu
     if (falta <= 1e-4) break;
     empuje += falta;
   }
-  // La dirección también se devuelve (resultado.direccion) para pasarla como `anterior` al cuadro siguiente.
-  return Object.assign([escalar(direccion, empuje / 2), escalar(direccion, -empuje / 2)], { direccion });
+  return [escalar(direccion, empuje / 2), escalar(direccion, -empuje / 2)];
 }
 
-// Distancia entre los centros de las dos manos por debajo de la cual su dirección no es confiable.
-export const CENTROS_ENCIMADOS = 0.05;
+// El empuje fuera del antebrazo ajeno mueve la muñeca sin mover el codo: más de unos
+// centímetros estira el antebrazo, y si cambia de golpe la muñeca brinca. Se acota y no puede
+// cambiar más de EMPUJE_CAPSULA_PASO por cuadro (revisión de N12: empujes de hasta 14 cm).
+export const EMPUJE_CAPSULA_MAXIMO = 0.05;
+export const EMPUJE_CAPSULA_PASO = 0.01;
+
+/** El empuje `nuevo` acotado a EMPUJE_CAPSULA_MAXIMO y a EMPUJE_CAPSULA_PASO de distancia del `anterior`. */
+export function suavizarEmpuje(nuevo, anterior) {
+  let e = norma(nuevo) > EMPUJE_CAPSULA_MAXIMO ? escalar(unitario(nuevo), EMPUJE_CAPSULA_MAXIMO) : nuevo;
+  if (anterior) {
+    const cambio = restar(e, anterior);
+    if (norma(cambio) > EMPUJE_CAPSULA_PASO) e = sumar(anterior, escalar(unitario(cambio), EMPUJE_CAPSULA_PASO));
+  }
+  return e;
+}
 
 /** El punto del segmento a–b más cercano a p. */
 function cercanoEnSegmento(p, a, b) {

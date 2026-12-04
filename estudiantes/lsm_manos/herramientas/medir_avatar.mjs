@@ -3,7 +3,8 @@
 // con stubs de three.js a 60 cuadros por segundo, con la línea de tiempo de la página:
 // reposo -(TRANSICION)-> clip -(A_REPOSO)-> reposo. Por glosa y brazo mide la velocidad de giro de
 // la mano dibujada (°/s y segundos a más de 450 °/s), la velocidad del codo y de la muñeca, y la
-// fracción de cuadros con la muñeca doblada más de 70° antes de limitarla (la «mano caída»).
+// fracción de cuadros en que hubo que limitar la muñeca porque los datos la doblaban más de 70°
+// (la «mano caída»; se mide antes de limitarla, en todas las fases de la línea de tiempo).
 //
 // Uso (desde estudiantes/lsm_manos):
 //   node herramientas/medir_avatar.mjs . modelos/animaciones.json salida.json [GLOSA ...]
@@ -13,19 +14,29 @@ import { pathToFileURL } from "node:url";
 const [raiz, rutaDatos, rutaSalida, ...volcar] = process.argv.slice(2);
 const C = await import(pathToFileURL(`${raiz}/web/cinematica.js`));
 const SRC = readFileSync(`${raiz}/web/avatar.js`, "utf8");
+// Las que no existen en todas las versiones de avatar.js (para poder medir main) son opcionales.
+// mezclarManos es función en main y constante (= mezclarMano) desde N12: se busca de las dos formas.
+const OPCIONALES = new Set(["promedioMovilManos", "RADIO_ANTEBRAZO", "mezclarManos"]);
 function extraer(nombre) {
   const i = SRC.indexOf(`\nfunction ${nombre}(`);
-  if (i < 0) return "";
+  if (i < 0) {
+    if (OPCIONALES.has(nombre)) return "";
+    throw new Error(`no encontré la función ${nombre} en avatar.js`);
+  }
   let j = SRC.indexOf("{", SRC.indexOf(")", i)), prof = 0;
   for (let k = j; k < SRC.length; k++) {
     if (SRC[k] === "{") prof++;
     else if (SRC[k] === "}" && --prof === 0) return SRC.slice(i, k + 1);
   }
 }
-const constante = (n) => (SRC.match(new RegExp(`\\nconst ${n} = [^;]*;`)) ?? [""])[0];
+function constante(n) {
+  const m = SRC.match(new RegExp(`\\nconst ${n} = [^;]*;`));
+  if (!m && !OPCIONALES.has(n)) throw new Error(`no encontré la constante ${n} en avatar.js`);
+  return m ? m[0] : "";
+}
 const FUNCS = ["mediana", "mezclarManos", "mezclarPoses", "copiarPose", "orientarMano", "crearEsqueleto", "crearReposo", "rellenarManos",
-  "promedioMovil", "promedioMovilManos", "suavizar", "prepararClip", "actualizarCabeza", "actualizarCuerpo", "codoSuavizado"];
-const CONSTS = ["PALMA_AVATAR", "RADIO_ANTEBRAZO", "TRANSICION", "A_REPOSO", "POLO_CODO", "TORSO_CODO", "PESOS", "suave", "mezclarManos", "FINO", "MAX_PASO_CODO"];
+  "promedioMovil", "promedioMovilManos", "suavizar", "prepararClip", "actualizarCabeza", "actualizarCuerpo"];
+const CONSTS = ["PALMA_AVATAR", "RADIO_ANTEBRAZO", "TRANSICION", "A_REPOSO", "POLO_CODO", "TORSO_CODO", "PESOS", "suave", "FINO", "mezclarManos"];
 const envueltas = ["limitarMuneca"];
 const nombresC = Object.keys(C).filter((k) => !envueltas.includes(k));
 const REG = {};
@@ -53,7 +64,7 @@ function partesStub() {
   const pos = [0, 0, 0];
   const cabeza = { position: { set: (...v) => pos.splice(0, 3, ...v), toArray: () => [...pos], copy() {} }, scale: { setScalar() {} }, quaternion: { copy() {} } };
   const brazos = [0, 1].map((i) => ({ hombro: o(), brazo: o(), codo: o(), antebrazo: { ...o(), __antebrazo: i }, muneca: o(), puno: o() }));
-  return new Proxy({ cabeza, cuello: o(), torso: o(), pantalon: o(), brazos, manos: [{}, {}], alfasCodo: [null, null], direccionManos: null },
+  return new Proxy({ cabeza, cuello: o(), torso: o(), pantalon: o(), brazos, manos: [{}, {}], alfasCodo: [null, null], empujesCapsula: [null, null] },
     { get: (t, k) => (k in t ? t[k] : (t[k] = o())) });
 }
 const salida = {}; const series = {};
@@ -108,6 +119,9 @@ const resumen = {
   rot_vel_max_p50: q(brazos.map((b) => b.rot_vel_max), 0.5), rot_vel_max_p95: q(brazos.map((b) => b.rot_vel_max), 0.95),
   brazos_codo_mas_3ms: brazos.filter((b) => b.codo_vel_max > 3).length,
   codo_vel_max_p95: q(brazos.map((b) => b.codo_vel_max), 0.95),
+  brazos_muneca_mas_3ms: brazos.filter((b) => b.muneca_vel_max > 3).length,
+  brazos_muneca_mas_5ms: brazos.filter((b) => b.muneca_vel_max > 5).length,
+  muneca_vel_max_p95: q(brazos.map((b) => b.muneca_vel_max), 0.95),
 };
 writeFileSync(rutaSalida, JSON.stringify({ resumen, glosas: salida, series }, null, 1));
 console.log(JSON.stringify(resumen));
