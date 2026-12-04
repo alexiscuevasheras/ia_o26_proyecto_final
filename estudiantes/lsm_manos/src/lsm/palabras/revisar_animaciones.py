@@ -25,6 +25,7 @@ import hashlib
 import json
 from collections import Counter
 from pathlib import Path
+from statistics import median
 
 import numpy as np
 
@@ -143,10 +144,16 @@ def revisar(clips, indices):
 
 def resumen(datos, problemas, ruta):
     claves = ("sobre_la_coronilla", "mano_en_la_cabeza", "mano_casi_no_vista", "mano_espejada")
+    duraciones = {}
+    for clip in datos["glosas"].values():
+        origen = clip["origen"].split("-", 1)[0]
+        duraciones.setdefault(origen, []).append(len(clip["cuadros"]))
     return {
         "animaciones": str(ruta),
         "sha256": hashlib.sha256(ruta.read_bytes()).hexdigest()[:16],
         "clips": len(problemas),
+        "clips_por_origen": {origen: len(n) for origen, n in sorted(duraciones.items())},
+        "duracion_mediana_cuadros_por_origen": {origen: median(n) for origen, n in sorted(duraciones.items())},
         "clips_con": {clave: sum(p[clave] for p in problemas) for clave in claves},
         "cuadros_mano": sum(p["cuadros_mano"] for p in problemas),
         "cuadros_espejados": sum(p["cuadros_espejados"] for p in problemas),
@@ -181,6 +188,8 @@ def main():
         for p in sorted(malos, key=lambda p: -p["altura_maxima"])[:5]:
             print(f"   {p['glosa']:<14} {p['origen']}  muñeca hasta {p['altura_maxima']} m")
     total = resumen(datos, problemas, args.animaciones)
+    print(f"glosas por origen: {total['clips_por_origen']}")
+    print(f"duración mediana en cuadros por origen: {total['duracion_mediana_cuadros_por_origen']}")
     print(f"cuadros con la mano espejada: {total['cuadros_espejados']} de {total['cuadros_mano']}")
     print(f"cuadros con la mano encogida: {total['cuadros_encogidos']} de {total['cuadros_mano']} "
           f"{total['cuadros_encogidos_por_origen']}")
