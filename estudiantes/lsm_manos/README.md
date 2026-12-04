@@ -114,12 +114,15 @@ El resumen separa glosas y deletreo, y calcula comprensión y naturalidad media 
 Revisa los comentarios antes de compartirlos para retirar datos personales. La evaluación
 del avatar todavía no tiene respuestas reales publicadas.
 
-Con Docker (probado con Docker 29.5; la imagen pesa ~200 MB y no lleva modelos, que se montan
-de `modelos/` en solo lectura):
+Con Docker (probado con Docker 29.5; la imagen pesa ~200 MB y no lleva modelos):
 
 ```bash
-make docker   # verifica/descarga modelos públicos y abre http://localhost:8000
+docker compose up --build   # abre http://localhost:8000/web/
 ```
+
+Al arrancar, el servidor descarga y verifica los modelos públicos que falten en `modelos/`.
+El volumen es escribible y los archivos ya presentes se conservan, incluso si son una versión
+propia de `animaciones.json`. `make docker` ejecuta el mismo comando.
 
 ### Demo pública
 
