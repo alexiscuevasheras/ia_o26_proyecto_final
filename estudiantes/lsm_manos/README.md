@@ -67,9 +67,17 @@ export PYTHONPATH=src
 # Avatar: las sesiones de grabar.html (carpeta «propios» del Drive) en datos/propios/
 .venv/bin/python -m lsm.palabras.importar_propios datos/propios/*.json --salida datos/secuencias_propias.npz
 .venv/bin/python -m lsm.palabras.animaciones modelos/animaciones.json --letras datos/landmarks_d1.csv \
-    --secuencias datos/secuencias_uaemex.npz datos/secuencias_iteso.npz datos/secuencias_propias.npz
+    --secuencias datos/secuencias_uaemex.npz datos/secuencias_iteso.npz datos/secuencias_propias.npz \
+    --min-glosas-propias 36
 .venv/bin/python -m lsm.exportar pesos modelos/pesos.json   # letras (ver docs/DATOS.md para D1)
 ```
+
+El generador imprime cuántas glosas eligió de cada origen y, con
+`--min-glosas-propias`, no reemplaza `animaciones.json` si faltan grabaciones
+propias. Las 36 glosas son la cobertura medida en B12 con las sesiones completas;
+si esta copia tiene menos JSON de `propios`, primero hay que sincronizarlos desde
+Drive. Las grabaciones propias se pasan de 30 a 15 fps, mientras que solo las
+fotos de UAEMex se estiran a 30 cuadros.
 
 Los detectores de MediaPipe (`hand_landmarker.task` y `pose_landmarker_full.task`) van en
 `modelos/` y se bajan del almacenamiento oficial de MediaPipe (ver `docs/DATOS.md`).
