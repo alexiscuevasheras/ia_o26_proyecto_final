@@ -51,6 +51,7 @@ Uso:
 
 import argparse
 import json
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -436,6 +437,17 @@ def medoide(X):
     return int(d.sum(axis=1).argmin())
 
 
+def elegir_candidato(lista):
+    """Prioridad del dataset, reposo, encuadre y por último medoide de la misma fuente."""
+    mejor = max(c[0] for c in lista)
+    lista = [c for c in lista if c[0] == mejor]
+    mas_reposo = max(c[5] for c in lista)
+    lista = [c for c in lista if c[5] == mas_reposo]
+    menos_afuera = min(c[4] for c in lista)
+    lista = [c for c in lista if c[4] == menos_afuera]
+    return lista[medoide(np.stack([c[1] for c in lista]))]
+
+
 def animaciones_de_glosas(rutas):
     vocabulario = leer_vocabulario()
     candidatos = {}  # glosa → [(prioridad, X, datos para el clip, origen)]
@@ -462,15 +474,24 @@ def animaciones_de_glosas(rutas):
                 (PRIORIDAD[z["dataset"][i]], X, datos, f"{p}/{z['ident'][i]}", afuera, reposo_ok))
     glosas = {}
     for glosa, lista in sorted(candidatos.items()):
-        mejor = max(c[0] for c in lista)
-        lista = [c for c in lista if c[0] == mejor]
-        mas_reposo = max(c[5] for c in lista)
-        lista = [c for c in lista if c[5] == mas_reposo]
-        menos_afuera = min(c[4] for c in lista)  # las que menos se salen; idealmente ninguna
-        lista = [c for c in lista if c[4] == menos_afuera]
-        _, _, datos, origen, _, _ = lista[medoide(np.stack([c[1] for c in lista]))]
+        _, _, datos, origen, _, _ = elegir_candidato(lista)
         glosas[glosa] = {"origen": origen, "cuadros": clip_de_muestra(*datos)}
     return glosas
+
+
+def contar_origenes(glosas):
+    """Cuenta las glosas elegidas por dataset; `origen` empieza con `dataset-persona`."""
+    return Counter(clip["origen"].split("-", 1)[0] for clip in glosas.values())
+
+
+def exigir_cobertura_propia(glosas, minimo):
+    """Evita publicar un avatar viejo si faltan sesiones propias en la entrada."""
+    if minimo < 0:
+        raise ValueError("--min-glosas-propias no puede ser negativo")
+    propias = contar_origenes(glosas)["propio"]
+    if propias < minimo:
+        raise ValueError(f"glosas con grabaciones propias: {propias}; se requieren {minimo}. "
+                         "Comprueba que importaste todas las sesiones y pasaste secuencias_propias.npz")
 
 
 def formas_de_letras(ruta_csv, por_letra=400, semilla=0):
@@ -497,19 +518,26 @@ def main():
     ap.add_argument("salida", type=Path)
     ap.add_argument("--secuencias", type=Path, nargs="+", required=True)
     ap.add_argument("--letras", type=Path, required=True)
+    ap.add_argument("--min-glosas-propias", type=int, default=0,
+                    help="rechaza la exportación si se eligieron menos glosas de sesiones propias")
     args = ap.parse_args()
 
+    glosas = animaciones_de_glosas(args.secuencias)
+    try:
+        exigir_cobertura_propia(glosas, args.min_glosas_propias)
+    except ValueError as error:
+        ap.error(str(error))
     datos = {
         "fps": FPS,
         "cuerpo_indices": CUERPO_INDICES,
-        "glosas": animaciones_de_glosas(args.secuencias),
+        "glosas": glosas,
         "letras": formas_de_letras(args.letras),
         "letras_con_movimiento": LETRAS_CON_MOVIMIENTO,
     }
     args.salida.parent.mkdir(parents=True, exist_ok=True)
     args.salida.write_text(json.dumps(datos, ensure_ascii=False, separators=(",", ":")))
     print(f"escrito {args.salida}: {len(datos['glosas'])} glosas, {len(datos['letras'])} letras, "
-          f"{args.salida.stat().st_size / 1e6:.1f} MB")
+          f"{args.salida.stat().st_size / 1e6:.1f} MB; origen {dict(contar_origenes(glosas))}")
 
 
 if __name__ == "__main__":
