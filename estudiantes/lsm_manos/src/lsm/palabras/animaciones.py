@@ -28,6 +28,10 @@ manos sí se detectan bien. Por eso:
 Limpieza, porque una sola detección falsa deja un brazo levantado todo el clip:
 - se quitan las detecciones sueltas (rachas de menos de MINIMA_RACHA cuadros) y
   los saltos de la muñeca que se alejan mucho de sus vecinos (filtro de Hampel);
+- se quitan los volteos de la mano (N12): un cuadro cuya mano gira más de
+  GIRO_VOLTEO grados y al siguiente regresa es un error de MediaPipe, no un giro;
+- los huecos sin mano de hasta HUECO_CORTO cuadros se rellenan girando la mano
+  (slerp) de un lado al otro del hueco, en vez de dejarla congelada en el avatar;
 - una mano que casi no se ve (menos de PRESENCIA_MINIMA del clip) se queda en
   reposo, y antes de su primera detección y después de la última sale del
   reposo y vuelve a él, en vez de quedarse congelada;
@@ -114,6 +118,11 @@ CABEZA_CENTRO, CABEZA_RADIOS = np.array([0.0, 0.226, 0.0]), np.array([0.105, 0.1
 TORSO_FRENTE, TORSO_ANCHO, TORSO_ALTURA = 0.13, 0.19, (-0.56, 0.05)
 
 
+GIRO_VOLTEO = 60  # grados en un cuadro (1/15 s): una muñeca real no gira tanto
+REGRESA = 30  # grados: tras ese giro, el cuadro siguiente vuelve cerca del anterior
+HUECO_CORTO = 6  # cuadros sin mano entre dos con mano que se rellenan en vez de congelar
+
+
 def interpolar_faltantes(a):
     """Rellena NaN a lo largo del tiempo (eje 0) con interpolación lineal por
     coordenada; antes del primer valor y después del último se repite el extremo."""
@@ -189,6 +198,54 @@ def remuestrear_manos(formas, n):
             j = min(i + 1, len(formas) - 1)
             local = (1 - a) * locales[i] + a * locales[j]
             salida[k, brazo] = local @ _girar(marcos[i], marcos[j], a).T
+    return salida
+
+
+def angulo_entre(R0, R1):
+    """Grados de la rotación que lleva el marco R0 al R1."""
+    return float(np.degrees(np.arccos(np.clip((np.trace(R0.T @ R1) - 1) / 2, -1, 1))))
+
+
+def sin_volteos(formas, presente):
+    """Quita (marca como no vista) cada forma de mano que gira más de GIRO_VOLTEO grados
+    respecto al cuadro anterior y cuyo cuadro siguiente regresa a menos de REGRESA grados del
+    anterior. formas: (T, 21, 3) relativas a la muñeca; presente: (T,) bool."""
+    limpio = presente.copy()
+    marcos = [marco_de_mano(f) if v else None for f, v in zip(formas, presente)]
+    for t in range(1, len(formas) - 1):
+        antes, ahora, despues = marcos[t - 1], marcos[t], marcos[t + 1]
+        if antes is None or ahora is None or despues is None:
+            continue
+        if angulo_entre(antes, ahora) > GIRO_VOLTEO and angulo_entre(antes, despues) < REGRESA:
+            limpio[t] = False
+    return limpio
+
+
+def huecos_cortos(presente, maximo=HUECO_CORTO):
+    """Los cuadros no vistos que están en un hueco de hasta `maximo` cuadros con mano a los dos lados."""
+    vistos = np.flatnonzero(presente)
+    hueco = np.zeros_like(presente)
+    for a, b in zip(vistos, vistos[1:]):
+        if 1 < b - a <= maximo + 1:
+            hueco[a + 1:b] = True
+    return hueco
+
+
+def interpolar_manos(formas):
+    """Como interpolar_faltantes para formas de mano (T, 2, 21, 3), pero dentro de cada hueco la
+    mano gira de un lado al otro (slerp) y la forma se interpola en su propio marco; mezclar los
+    puntos en línea recta aplastaba la mano que gira. En las orillas se repite el extremo."""
+    salida = interpolar_faltantes(formas)
+    for brazo in (0, 1):
+        vistos = np.flatnonzero(np.isfinite(formas[:, brazo]).all(axis=(1, 2)))
+        for a, b in zip(vistos, vistos[1:]):
+            if b - a < 2:
+                continue
+            Ra, Rb = marco_de_mano(formas[a, brazo]), marco_de_mano(formas[b, brazo])
+            la, lb = formas[a, brazo] @ Ra, formas[b, brazo] @ Rb
+            for t in range(a + 1, b):
+                f = (t - a) / (b - a)
+                salida[t, brazo] = ((1 - f) * la + f * lb) @ _girar(Ra, Rb, f).T
     return salida
 
 
@@ -407,7 +464,13 @@ def clip_de_muestra(manos, manos_3d, centro, escala, espejo, dataset):
         formas[:, destino] = [forma_3d(m, espejo, destino == 1) if np.isfinite(m).all() else np.full((21, 3), np.nan)
                               for m in manos_3d[:, brazo]]
     presente &= np.isfinite(formas[:, :, 0, 0])
-    formas = interpolar_faltantes(formas)
+    for brazo in (0, 1):
+        limpio = sin_volteos(formas[:, brazo], presente[:, brazo])
+        formas[presente[:, brazo] & ~limpio, brazo] = np.nan
+        # Un hueco corto se rellena girando la mano y cuenta como visto: si no, el avatar
+        # congelaría la última forma (rellenarManos en web/avatar.js).
+        presente[:, brazo] = limpio | huecos_cortos(limpio)
+    formas = interpolar_manos(formas)
     if n_cuadros:
         munecas, formas = remuestrear_en_tiempo(munecas, n_cuadros), remuestrear_manos(formas, n_cuadros)
         presente = remuestrear_en_tiempo(presente.astype(float), n_cuadros) > 0.5

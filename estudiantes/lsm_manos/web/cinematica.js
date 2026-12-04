@@ -145,7 +145,9 @@ export const DEDOS = [1, 5, 9, 13, 17]; // punto donde empieza cada dedo (el pul
 // Rangos de movimiento (grados): flexión hacia la palma positiva. Se dejan un poco
 // cortos respecto a los máximos clínicos porque una mano relajada no llega a ellos.
 export const LIMITES = {
-  nudillo: [-20, 90], abduccion: [-15, 15], medio: [0, 105], punta: [-5, 80],
+  // abducción (abrir los dedos a los lados): ±15° recortaba 35 % de los dedos y juntaba la mano
+  // como un mitón; una mano abierta llega a ~±25° (N12).
+  nudillo: [-20, 90], abduccion: [-25, 25], medio: [0, 105], punta: [-5, 80],
   pulgarNudillo: [-10, 60], pulgarPunta: [-15, 80], pulgarCono: 55,
 };
 const PULGAR_NEUTRO = unitario([0.26, 0.88, 0.42]); // mediana de p1 → p2 en animaciones.json

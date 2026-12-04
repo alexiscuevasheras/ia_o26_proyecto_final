@@ -28,7 +28,8 @@ from pathlib import Path
 
 import numpy as np
 
-from .animaciones import CABEZA_CENTRO, CABEZA_RADIOS, CORONILLA, QUIRALIDAD_DUDOSA, marco_de_mano, quiralidad
+from .animaciones import (CABEZA_CENTRO, CABEZA_RADIOS, CORONILLA, GIRO_VOLTEO, HUECO_CORTO, QUIRALIDAD_DUDOSA,
+                          REGRESA, angulo_entre, marco_de_mano, quiralidad)
 
 POCA_PRESENCIA = 0.3
 ENCOGIDA = 0.8  # palma (muñeca → nudillo del medio) más corta que esto por la mediana de su clip
@@ -47,14 +48,7 @@ def encogidas(clip):
     return total
 
 
-GIRO_BRUSCO = 60  # grados entre dos cuadros seguidos (1/15 s)
-REGRESA = 30  # grados: tras un giro brusco, el cuadro siguiente vuelve cerca del anterior
-HUECO_CORTO = 6  # cuadros sin mano entre dos con mano: se pueden rellenar interpolando
-
-
-def angulo_entre(R0, R1):
-    """Grados de la rotación que lleva el marco R0 al R1."""
-    return float(np.degrees(np.arccos(np.clip((np.trace(R0.T @ R1) - 1) / 2, -1, 1))))
+GIRO_BRUSCO = GIRO_VOLTEO  # los mismos umbrales con que animaciones.py quita los volteos
 
 
 def giros_y_volteos(clip):

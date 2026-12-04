@@ -1,0 +1,97 @@
+{
+  "que_es": "N12: animaciones generadas con el código anterior y con el nuevo (sin volteos, huecos cortos rellenados girando), con los mismos datos y la misma elección de clips. Medidas de revisar_animaciones.",
+  "datos": "secuencias_uaemex.npz, secuencias_iteso.npz y secuencias_propias.npz de esta compu (p1 y p2: 27 clips propios). No es el animaciones.json publicado, que además usa sesiones de p4 (36 clips propios); el publicado hay que regenerarlo con todas las sesiones.",
+  "giros_bruscos_como_los_ve_la_pagina": {
+    "antes": 1002,
+    "despues": 736,
+    "nota": "Contando los cuadros sin mano como la última forma vista (rellenarManos en web/avatar.js): ese salto al terminar un hueco también se ve. Por dataset: uaemex 671→410, propio 63→60, iteso 268→266. La mayoría de los que quedan son de UAEMex, donde 14 fotos se estiran a 30 cuadros."
+  },
+  "antes": {
+    "clips": 263,
+    "clips_con": {
+      "sobre_la_coronilla": 7,
+      "mano_en_la_cabeza": 0,
+      "mano_casi_no_vista": 45,
+      "mano_espejada": 0
+    },
+    "cuadros_mano": 11809,
+    "cuadros_espejados": 0,
+    "cuadros_encogidos": 648,
+    "cuadros_encogidos_por_origen": {
+      "uaemex": 546,
+      "propio": 14,
+      "iteso": 88
+    },
+    "cuadros_en_reposo": 5048,
+    "n12": {
+      "giros_bruscos": 722,
+      "volteos": 37,
+      "cuadros_sin_mano": 4623,
+      "cuadros_en_huecos_cortos": 1009
+    },
+    "n12_por_origen": {
+      "giros_bruscos": {
+        "iteso": 183,
+        "propio": 58,
+        "uaemex": 481
+      },
+      "volteos": {
+        "iteso": 13,
+        "propio": 12,
+        "uaemex": 12
+      },
+      "cuadros_en_huecos_cortos": {
+        "iteso": 240,
+        "propio": 12,
+        "uaemex": 757
+      }
+    },
+    "reposo_palma_al_cuerpo": 4395,
+    "letras": 21,
+    "letras_izquierdas": []
+  },
+  "despues": {
+    "clips": 263,
+    "clips_con": {
+      "sobre_la_coronilla": 7,
+      "mano_en_la_cabeza": 0,
+      "mano_casi_no_vista": 41,
+      "mano_espejada": 0
+    },
+    "cuadros_mano": 13137,
+    "cuadros_espejados": 0,
+    "cuadros_encogidos": 648,
+    "cuadros_encogidos_por_origen": {
+      "uaemex": 540,
+      "propio": 13,
+      "iteso": 95
+    },
+    "cuadros_en_reposo": 5400,
+    "n12": {
+      "giros_bruscos": 727,
+      "volteos": 21,
+      "cuadros_sin_mano": 3295,
+      "cuadros_en_huecos_cortos": 3
+    },
+    "n12_por_origen": {
+      "giros_bruscos": {
+        "iteso": 261,
+        "propio": 58,
+        "uaemex": 408
+      },
+      "volteos": {
+        "iteso": 9,
+        "propio": 10,
+        "uaemex": 2
+      },
+      "cuadros_en_huecos_cortos": {
+        "iteso": 0,
+        "propio": 3,
+        "uaemex": 0
+      }
+    },
+    "reposo_palma_al_cuerpo": 4643,
+    "letras": 21,
+    "letras_izquierdas": []
+  }
+}
