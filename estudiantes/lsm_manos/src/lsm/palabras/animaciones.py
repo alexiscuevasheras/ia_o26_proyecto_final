@@ -28,6 +28,10 @@ manos sí se detectan bien. Por eso:
 Limpieza, porque una sola detección falsa deja un brazo levantado todo el clip:
 - se quitan las detecciones sueltas (rachas de menos de MINIMA_RACHA cuadros) y
   los saltos de la muñeca que se alejan mucho de sus vecinos (filtro de Hampel);
+- se quitan los volteos de la mano (N12): un cuadro cuya mano gira más de
+  GIRO_VOLTEO grados y al siguiente regresa es un error de MediaPipe, no un giro;
+- los huecos sin mano de hasta HUECO_CORTO cuadros se rellenan girando la mano
+  (slerp) de un lado al otro del hueco, en vez de dejarla congelada en el avatar;
 - una mano que casi no se ve (menos de PRESENCIA_MINIMA del clip) se queda en
   reposo, y antes de su primera detección y después de la última sale del
   reposo y vuelve a él, en vez de quedarse congelada;
@@ -114,6 +118,11 @@ CABEZA_CENTRO, CABEZA_RADIOS = np.array([0.0, 0.226, 0.0]), np.array([0.105, 0.1
 TORSO_FRENTE, TORSO_ANCHO, TORSO_ALTURA = 0.13, 0.19, (-0.56, 0.05)
 
 
+GIRO_VOLTEO = 60  # grados en un cuadro (1/15 s): una muñeca real no gira tanto
+REGRESA = 30  # grados: tras ese giro, el cuadro siguiente vuelve cerca del anterior
+HUECO_CORTO = 6  # cuadros sin mano entre dos con mano que se rellenan en vez de congelar
+
+
 def interpolar_faltantes(a):
     """Rellena NaN a lo largo del tiempo (eje 0) con interpolación lineal por
     coordenada; antes del primer valor y después del último se repite el extremo."""
@@ -189,6 +198,66 @@ def remuestrear_manos(formas, n):
             j = min(i + 1, len(formas) - 1)
             local = (1 - a) * locales[i] + a * locales[j]
             salida[k, brazo] = local @ _girar(marcos[i], marcos[j], a).T
+    return salida
+
+
+def angulo_entre(R0, R1):
+    """Grados de la rotación que lleva el marco R0 al R1."""
+    return float(np.degrees(np.arccos(np.clip((np.trace(R0.T @ R1) - 1) / 2, -1, 1))))
+
+
+VOLTEO_MAS_LARGO = 3  # cuadros vistos que puede durar un volteo
+
+
+def sin_volteos(formas, presente):
+    """Quita (marca como no vistos) los volteos de MediaPipe: una racha de hasta VOLTEO_MAS_LARGO
+    cuadros vistos cuya mano gira más de GIRO_VOLTEO grados respecto al último cuadro limpio,
+    tras la cual la mano regresa a menos de REGRESA grados de él. Compara con los cuadros VISTOS
+    más cercanos, así que un hueco en medio no lo esconde. formas: (T, 21, 3) relativas a la
+    muñeca; presente: (T,) bool."""
+    limpio = presente.copy()
+    vistos = [t for t in range(len(formas)) if presente[t]]
+    marcos = {t: marco_de_mano(formas[t]) for t in vistos}
+    k = 1
+    while k < len(vistos):
+        ancla = marcos[vistos[k - 1]]
+        if angulo_entre(ancla, marcos[vistos[k]]) > GIRO_VOLTEO:
+            regreso = next((j for j in range(k + 1, min(k + 1 + VOLTEO_MAS_LARGO, len(vistos)))
+                            if angulo_entre(ancla, marcos[vistos[j]]) < REGRESA), None)
+            if regreso is not None:
+                for j in range(k, regreso):
+                    limpio[vistos[j]] = False
+                k = regreso + 1
+                continue
+        k += 1
+    return limpio
+
+
+def huecos_cortos(presente, maximo=HUECO_CORTO):
+    """Los cuadros no vistos que están en un hueco de hasta `maximo` cuadros con mano a los dos lados."""
+    vistos = np.flatnonzero(presente)
+    hueco = np.zeros_like(presente)
+    for a, b in zip(vistos, vistos[1:]):
+        if 1 < b - a <= maximo + 1:
+            hueco[a + 1:b] = True
+    return hueco
+
+
+def interpolar_manos(formas):
+    """Como interpolar_faltantes para formas de mano (T, 2, 21, 3), pero dentro de cada hueco la
+    mano gira de un lado al otro (slerp) y la forma se interpola en su propio marco; mezclar los
+    puntos en línea recta aplastaba la mano que gira. En las orillas se repite el extremo."""
+    salida = interpolar_faltantes(formas)
+    for brazo in (0, 1):
+        vistos = np.flatnonzero(np.isfinite(formas[:, brazo]).all(axis=(1, 2)))
+        for a, b in zip(vistos, vistos[1:]):
+            if b - a < 2:
+                continue
+            Ra, Rb = marco_de_mano(formas[a, brazo]), marco_de_mano(formas[b, brazo])
+            la, lb = formas[a, brazo] @ Ra, formas[b, brazo] @ Rb
+            for t in range(a + 1, b):
+                f = (t - a) / (b - a)
+                salida[t, brazo] = ((1 - f) * la + f * lb) @ _girar(Ra, Rb, f).T
     return salida
 
 
@@ -339,13 +408,22 @@ def quiralidad(mano):
 
 def con_quiralidad(forma, derecha):
     """La profundidad de una sola cámara es ambigua: a veces MediaPipe da la mano
-    reflejada en z (o el seguimiento le pasa al brazo la forma de la otra mano), y
-    sale una mano izquierda en el brazo derecho, imposible de hacer. Reflejar z
-    respecto a la muñeca la deja con la quiralidad de su brazo y con la misma
-    imagen vista desde la cámara."""
+    reflejada (o el seguimiento le pasa al brazo la forma de la otra mano), y sale una
+    mano izquierda en el brazo derecho, imposible de hacer. Se refleja a través del
+    plano de la palma (muñeca, nudillo del índice y del meñique): la palma se queda
+    donde está y apunta adonde apuntaba, y solo los dedos pasan a doblarse hacia el
+    otro lado, que es lo que distingue una mano derecha de una izquierda.
+
+    Antes se reflejaba z respecto a la muñeca. En una mano que apunta a la cámara eso
+    dejaba los dedos apuntando al pecho (la muñeca tendría que doblarse 80-90°: la
+    «mano caída» de HACER), y como la decisión depende de una quiralidad ruidosa, unas
+    fotos se reflejaban y otras no y la mano daba volteos de 150-165° (N12)."""
     q = quiralidad(forma)
     if abs(q) > QUIRALIDAD_DUDOSA and (q > 0) != derecha:
-        return forma * np.array([1.0, 1.0, -1.0])
+        n = np.cross(forma[5] - forma[0], forma[17] - forma[0])
+        n = n / max(np.linalg.norm(n), 1e-9)
+        relativa = forma - forma[0]
+        return forma[0] + relativa - 2 * np.outer(relativa @ n, n)
     return forma
 
 
@@ -407,7 +485,15 @@ def clip_de_muestra(manos, manos_3d, centro, escala, espejo, dataset):
         formas[:, destino] = [forma_3d(m, espejo, destino == 1) if np.isfinite(m).all() else np.full((21, 3), np.nan)
                               for m in manos_3d[:, brazo]]
     presente &= np.isfinite(formas[:, :, 0, 0])
-    formas = interpolar_faltantes(formas)
+    for brazo in (0, 1):
+        limpio = sin_volteos(formas[:, brazo], presente[:, brazo])
+        # Todo cuadro no limpio sin forma: también los que ya quitaron sin_rachas_cortas o Hampel,
+        # que si no se rellenaban con su forma cruda (lo encontró la revisión de N12).
+        formas[~limpio, brazo] = np.nan
+        # Un hueco corto se rellena girando la mano y cuenta como visto: si no, el avatar
+        # congelaría la última forma (rellenarManos en web/avatar.js).
+        presente[:, brazo] = limpio | huecos_cortos(limpio)
+    formas = interpolar_manos(formas)
     if n_cuadros:
         munecas, formas = remuestrear_en_tiempo(munecas, n_cuadros), remuestrear_manos(formas, n_cuadros)
         presente = remuestrear_en_tiempo(presente.astype(float), n_cuadros) > 0.5
@@ -430,21 +516,94 @@ def clip_de_muestra(manos, manos_3d, centro, escala, espejo, dataset):
     return cuadros
 
 
-def medoide(X):
+def distancias_al_resto(X):
+    """Suma de distancias de cada repetición a las demás (features estandarizadas)."""
     plano = X.reshape(len(X), -1)
     plano = (plano - plano.mean(0)) / (plano.std(0) + 1e-6)
-    d = np.linalg.norm(plano[:, None] - plano[None], axis=-1)
-    return int(d.sum(axis=1).argmin())
+    return np.linalg.norm(plano[:, None] - plano[None], axis=-1).sum(axis=1)
+
+
+def medoide(X):
+    return int(distancias_al_resto(X).argmin())
+
+
+# Elegir entre repeticiones de UAEMex (N12). El medoide solo mira qué tan típica es una
+# repetición, no si se ve creíble, y en fotos sueltas MediaPipe a veces da la mano volteada:
+# en HACER el medoide (06201) giraba la mano a más de 450 °/s la mitad de la seña y 01201,
+# casi igual de típica, no tiene ningún defecto. Regla (medida con una réplica del navegador
+# sobre las 206 glosas de UAEMex: los clips que se ven mal bajan de 85 a 68):
+CERCA_DEL_MEDOIDE = 1.15  # una alternativa debe ser casi igual de típica: suma de distancias ≤ 1.15 × la del medoide
+MOVIMIENTO_MINIMO = 0.6  # y mover la muñeca al menos 0.6 × la mediana (que no gane la que casi no se movió)
+MARGEN_PLAUSIBLE = 0.15  # entre las de costo ≤ mínimo + margen, la más típica
+GIRO_RAPIDO = 30  # grados entre dos cuadros (450 °/s a 15 fps)
+DOBLEZ_IMPOSIBLE = 70  # grados entre el antebrazo y la mano, como MUNECA_MAXIMA en web/cinematica.js
+_CODO, _MUNECA = CUERPO_INDICES.index(14), CUERPO_INDICES.index(16)  # brazo derecho: el que seña
+
+
+def costo_de_clip(cuadros):
+    """Qué tan poco creíble se ve un clip: fracción de pasos entre cuadros con mano en los dos con
+    la mano girando más de GIRO_RAPIDO (las dos manos) + la mitad de la fracción de cuadros con la muñeca derecha
+    doblada más de DOBLEZ_IMPOSIBLE + la mitad de la fracción de cuadros sin mano derecha."""
+    pasos = rapidos = 0
+    for brazo in (0, 1):
+        manos = [c["manos"][brazo] for c in cuadros]
+        for a, b in zip(manos, manos[1:]):
+            # Solo cuentan los pares con mano en los dos cuadros: si no, un clip con menos mano
+            # parecía más creíble (revisión de N12). La mano ausente ya cuenta abajo.
+            if a is not None and b is not None:
+                pasos += 1
+                Ra, Rb = marco_de_mano(np.array(a) - a[0]), marco_de_mano(np.array(b) - b[0])
+                rapidos += angulo_entre(Ra, Rb) > GIRO_RAPIDO
+    dobleces, vistas = [], 0
+    for c in cuadros:
+        mano = c["manos"][1]
+        if mano is None:
+            continue
+        vistas += 1
+        antebrazo = np.array(c["cuerpo"][_MUNECA]) - c["cuerpo"][_CODO]
+        eje = np.array(mano[9]) - mano[0]
+        coseno = antebrazo @ eje / max(np.linalg.norm(antebrazo) * np.linalg.norm(eje), 1e-9)
+        dobleces.append(np.degrees(np.arccos(np.clip(coseno, -1, 1))) > DOBLEZ_IMPOSIBLE)
+    doblez = float(np.mean(dobleces)) if dobleces else 0.0
+    return rapidos / max(pasos, 1) + 0.5 * doblez + 0.5 * (1 - vistas / max(len(cuadros), 1))
+
+
+def recorrido_de_muneca(cuadros):
+    """Metros que recorre la muñeca derecha en el clip."""
+    w = np.array([c["cuerpo"][_MUNECA] for c in cuadros])
+    return float(np.linalg.norm(np.diff(w, axis=0), axis=1).sum())
+
+
+def mas_plausible(lista):
+    """(índice, cuadros) de la repetición elegida entre `lista` (candidatos que ya pasaron los
+    filtros): el medoide siempre compite; otra solo si es casi igual de típica y se mueve."""
+    distancias = distancias_al_resto(np.stack([c[1] for c in lista]))
+    base = int(distancias.argmin())
+    clips = [clip_de_muestra(*c[2]) for c in lista]
+    if len(lista) == 1:
+        return 0, clips[0]
+    recorridos = [recorrido_de_muneca(c) for c in clips]
+    minimo_mov = MOVIMIENTO_MINIMO * float(np.median(recorridos))
+    elegibles = [base] + [i for i in range(len(lista)) if i != base
+                          and distancias[i] <= CERCA_DEL_MEDOIDE * distancias[base] and recorridos[i] >= minimo_mov]
+    costos = {i: costo_de_clip(clips[i]) for i in elegibles}
+    mejor = min(costos.values())
+    k = min((i for i in elegibles if costos[i] <= mejor + MARGEN_PLAUSIBLE), key=lambda i: distancias[i])
+    return k, clips[k]
 
 
 def elegir_candidato(lista):
-    """Prioridad del dataset, reposo, encuadre y por último medoide de la misma fuente."""
+    """Prioridad del dataset, reposo, encuadre y por último medoide de la misma fuente. En
+    UAEMex (fotos sueltas), en vez del medoide, la más creíble entre las más típicas
+    (mas_plausible, N12)."""
     mejor = max(c[0] for c in lista)
     lista = [c for c in lista if c[0] == mejor]
     mas_reposo = max(c[5] for c in lista)
     lista = [c for c in lista if c[5] == mas_reposo]
     menos_afuera = min(c[4] for c in lista)
     lista = [c for c in lista if c[4] == menos_afuera]
+    if all(c[3].startswith("uaemex-") for c in lista):  # origen = "uaemex-NN/ident"
+        return lista[mas_plausible(lista)[0]]
     return lista[medoide(np.stack([c[1] for c in lista]))]
 
 

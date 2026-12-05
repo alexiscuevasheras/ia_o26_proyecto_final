@@ -36,6 +36,103 @@ export function marcoMano(forma) {
   return [x, y, cruz(x, y)];
 }
 
+// ---------- Unir dos manos girando, no punto por punto (N12) ----------
+// Mover cada punto en línea recta de una mano a otra que está girada toma el atajo por dentro
+// del arco: a la mitad la mano sale aplastada. Aquí se separa el giro de la forma: el marco de
+// la mano se interpola como rotación (slerp de cuaterniones) y la forma, en ese marco.
+
+/** Cuaternión [w, x, y, z] de la rotación cuyas columnas son el marco [x, y, z]. */
+export function cuaternionDeMarco([x, y, z]) {
+  const traza = x[0] + y[1] + z[2];
+  let q;
+  if (traza > 0) {
+    const s = 2 * Math.sqrt(traza + 1);
+    q = [s / 4, (y[2] - z[1]) / s, (z[0] - x[2]) / s, (x[1] - y[0]) / s];
+  } else if (x[0] > y[1] && x[0] > z[2]) {
+    const s = 2 * Math.sqrt(1 + x[0] - y[1] - z[2]);
+    q = [(y[2] - z[1]) / s, s / 4, (y[0] + x[1]) / s, (z[0] + x[2]) / s];
+  } else if (y[1] > z[2]) {
+    const s = 2 * Math.sqrt(1 + y[1] - x[0] - z[2]);
+    q = [(z[0] - x[2]) / s, (y[0] + x[1]) / s, s / 4, (z[1] + y[2]) / s];
+  } else {
+    const s = 2 * Math.sqrt(1 + z[2] - x[0] - y[1]);
+    q = [(x[1] - y[0]) / s, (z[0] + x[2]) / s, (z[1] + y[2]) / s, s / 4];
+  }
+  const n = Math.hypot(...q);
+  return q.map((v) => v / n);
+}
+
+/** El marco [x, y, z] (columnas de la rotación) del cuaternión unitario q. */
+export function marcoDeCuaternion([w, x, y, z]) {
+  return [
+    [1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)],
+    [2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)],
+    [2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)],
+  ];
+}
+
+/** Interpolación esférica: el giro más corto de a a b, a velocidad constante. */
+export function slerp(a, b, t) {
+  let coseno = a.reduce((s, v, i) => s + v * b[i], 0);
+  if (coseno < 0) { b = b.map((v) => -v); coseno = -coseno; } // q y −q son el mismo giro
+  if (coseno > 0.9995) { // casi iguales: la recta (normalizada) ya es exacta
+    const q = a.map((v, i) => v + (b[i] - v) * t);
+    const n = Math.hypot(...q);
+    return q.map((v) => v / n);
+  }
+  const angulo = Math.acos(coseno);
+  const ka = Math.sin((1 - t) * angulo) / Math.sin(angulo);
+  const kb = Math.sin(t * angulo) / Math.sin(angulo);
+  return a.map((v, i) => ka * v + kb * b[i]);
+}
+
+/**
+ * La mano a fracción t entre las manos a y b (21 puntos cada una, en el mundo): la muñeca
+ * en línea recta, el marco por slerp y cada punto en ese marco. En t = 0 da a y en t = 1, b.
+ */
+export function mezclarMano(a, b, t) {
+  if (!a || !b) return a ?? b;
+  const [ma, mb] = [marcoMano(a), marcoMano(b)];
+  const local = (mano, [x, y, z]) => mano.map((p) => {
+    const d = restar(p, mano[0]);
+    return [punto(d, x), punto(d, y), punto(d, z)];
+  });
+  const [la, lb] = [local(a, ma), local(b, mb)];
+  const marco = marcoDeCuaternion(slerp(cuaternionDeMarco(ma), cuaternionDeMarco(mb), t));
+  const muneca = mezclar(a[0], b[0], t);
+  return la.map((p, i) => sumar(muneca, enMundo(marco, mezclar(p, lb[i], t))));
+}
+
+/**
+ * Promedio ponderado de varias manos sin aplastarlas: los marcos se promedian como
+ * cuaterniones (alineados al del medio y normalizados, exacto para giros chicos como los de
+ * cuadros vecinos) y la forma, en el marco de cada mano. Las manos null no cuentan.
+ */
+export function promediarManos(manos, pesos) {
+  const usadas = manos.map((m, i) => [m, pesos[i]]).filter(([m]) => m);
+  if (!usadas.length) return null;
+  const total = usadas.reduce((s, [, w]) => s + w, 0);
+  const marcos = usadas.map(([m]) => marcoMano(m));
+  const referencia = cuaternionDeMarco(marcos[Math.floor(marcos.length / 2)]);
+  const q = [0, 0, 0, 0];
+  const forma = usadas[0][0].map(() => [0, 0, 0]);
+  let muneca = [0, 0, 0];
+  usadas.forEach(([m, w], k) => {
+    let qk = cuaternionDeMarco(marcos[k]);
+    if (qk.reduce((s, v, i) => s + v * referencia[i], 0) < 0) qk = qk.map((v) => -v);
+    qk.forEach((v, i) => { q[i] += (w / total) * v; });
+    const [x, y, z] = marcos[k];
+    m.forEach((p, i) => {
+      const d = restar(p, m[0]);
+      forma[i] = sumar(forma[i], escalar([punto(d, x), punto(d, y), punto(d, z)], w / total));
+    });
+    muneca = sumar(muneca, escalar(m[0], w / total));
+  });
+  const n = Math.hypot(...q);
+  const marco = marcoDeCuaternion(q.map((v) => v / n));
+  return forma.map((p) => sumar(muneca, enMundo(marco, p)));
+}
+
 // Mano derecha en su marco (x, y, z de `marcoMano`), en largos de palma (muñeca → nudillo
 // del medio). Los nudillos y la base del pulgar son la mediana de las manos de
 // animaciones.json; los largos de las falanges son proporciones anatómicas redondeadas
@@ -48,7 +145,9 @@ export const DEDOS = [1, 5, 9, 13, 17]; // punto donde empieza cada dedo (el pul
 // Rangos de movimiento (grados): flexión hacia la palma positiva. Se dejan un poco
 // cortos respecto a los máximos clínicos porque una mano relajada no llega a ellos.
 export const LIMITES = {
-  nudillo: [-20, 90], abduccion: [-15, 15], medio: [0, 105], punta: [-5, 80],
+  // abducción (abrir los dedos a los lados): ±15° recortaba 35 % de los dedos y juntaba la mano
+  // como un mitón; una mano abierta llega a ~±25° (N12).
+  nudillo: [-20, 90], abduccion: [-25, 25], medio: [0, 105], punta: [-5, 80],
   pulgarNudillo: [-10, 60], pulgarPunta: [-15, 80], pulgarCono: 55,
 };
 const PULGAR_NEUTRO = unitario([0.26, 0.88, 0.42]); // mediana de p1 → p2 en animaciones.json
@@ -142,6 +241,32 @@ function angulosDeDedo(P, b, f, n) {
   return [n1, acotar(abduccion, ...rango("abduccion")), n2, acoplada];
 }
 
+// Cuánto puede un dedo largo inclinarse hacia su vecino más que el vecino hacia él (N12). Los
+// nudillos vecinos están a ~17 mm y los dedos dibujados miden 11-14 mm de radio: ya se tocan
+// rectos, y si convergen más de ~10° uno atraviesa al otro. Con ±25° de abducción cada uno
+// (para que la mano abierta no parezca mitón) hace falta este tope relativo.
+export const CONVERGENCIA_MAXIMA = grados(10);
+
+/**
+ * Acota la abducción relativa de cada par de dedos vecinos (índice–medio, medio–anular,
+ * anular–meñique): si el del lado del pulgar se inclina hacia el meñique y el otro hacia el
+ * pulgar más de CONVERGENCIA_MAXIMA, se reparte el exceso entre los dos. Modifica `angulos`.
+ */
+export function sinDedosCruzados(angulos, maximo = CONVERGENCIA_MAXIMA) {
+  const pares = [[5, 9], [9, 13], [13, 17]];
+  for (let pasada = 0; pasada < 3; pasada++) {
+    for (const [radial, cubital] of pares) {
+      // abducción positiva = hacia el pulgar (lado = f × n apunta del meñique al índice)
+      const exceso = angulos[cubital][1] - angulos[radial][1] - maximo;
+      if (exceso > 0) {
+        angulos[radial][1] += exceso / 2;
+        angulos[cubital][1] -= exceso / 2;
+      }
+    }
+  }
+  return angulos;
+}
+
 /** Mano derecha reconstruida en el marco `ejes`, con la muñeca en `origen` y la palma de `palma` metros. */
 function construirMano(origen, ejes, palma, angulos, metacarpianoPulgar) {
   const lugar = (v) => sumar(origen, escalar(enMundo(ejes, v), palma));
@@ -183,6 +308,7 @@ export function anatomizar(datos, { derecha, palma }) {
     const f = unitario(enMundo(ejes, NUDILLOS[b]));
     angulos[b] = angulosDeDedo(P, b, f, perpendicular(z, f, ejes[1]));
   }
+  sinDedosCruzados(angulos);
   const neutro = enMundo(ejes, PULGAR_NEUTRO);
   const metacarpiano = enCono(unitario(restar(P[2], P[1])), neutro, grados(LIMITES.pulgarCono));
   const n = perpendicular(restar(enMundo(ejes, CENTRO_PALMA), enMundo(ejes, BASE_PULGAR)), metacarpiano, z);
@@ -208,6 +334,14 @@ export function manoRelajada(palma) {
 // ---------- Codo ----------
 
 const MUESTRAS_CODO = 48;
+// Cuánto puede girar el codo alrededor del eje hombro–muñeca de un cuadro dibujado al
+// siguiente (~360°/s a 60 fps). El costo de abajo tiene varios valles y, buscando en todo el
+// círculo en cada cuadro, el codo brincaba de uno a otro (11 cm en 1/60 s al final de HACER).
+// Con el codo anterior conocido se busca solo cerca de él: si el mejor está lejos, llega
+// deslizándose en unos cuadros en vez de saltar (N12).
+export const MAX_PASO_CODO = grados(6);
+const MUESTRAS_PASO_CODO = 25;
+const MEJORA_PARA_DESLIZAR = 1; // cuánto más barato debe ser un valle lejano para ir hacia él
 const DOBLEZ_LIBRE = grados(45); // la muñeca se dobla esto sin que se note forzada
 const CODO_AFUERA = 0.12; // m: más cerca del centro del pecho, el codo se ve encogido
 
@@ -242,13 +376,25 @@ export function codoNatural({ hombro, muneca, ejeMano, brazo, antebrazo, polo, a
     }
     return costo;
   };
-  let mejor = 0;
-  let menor = Infinity;
-  for (let i = 0; i < MUESTRAS_CODO; i++) {
-    const alfa = -Math.PI + (2 * Math.PI * i) / MUESTRAS_CODO;
+  const buscar = (candidatos) => candidatos.reduce((m, alfa) => {
     const costo = puntaje(alfa);
-    if (costo < menor) [mejor, menor] = [alfa, costo];
+    return costo < m.costo ? { alfa, costo } : m;
+  }, { alfa: candidatos[0], costo: Infinity });
+  const global = buscar(Array.from({ length: MUESTRAS_CODO }, (_, i) => -Math.PI + (2 * Math.PI * i) / MUESTRAS_CODO));
+  let mejor = global.alfa;
+  if (alfaAnterior !== null) {
+    const local = buscar(Array.from({ length: MUESTRAS_PASO_CODO },
+      (_, i) => alfaAnterior + MAX_PASO_CODO * (2 * i / (MUESTRAS_PASO_CODO - 1) - 1)));
+    mejor = local.alfa;
+    // Si cerca solo hay un valle malo (p. ej. con el codo dentro del torso, cuyo costo es un
+    // escalón sin pendiente) y lejos uno mucho mejor, el codo se desliza hacia él a MAX_PASO_CODO
+    // por cuadro en vez de quedarse atorado (revisión de N12: hasta 300 cuadros atorado en CERRAR).
+    if (global.costo < local.costo - MEJORA_PARA_DESLIZAR) {
+      const hacia = Math.atan2(Math.sin(global.alfa - alfaAnterior), Math.cos(global.alfa - alfaAnterior));
+      mejor = alfaAnterior + Math.sign(hacia) * Math.min(Math.abs(hacia), MAX_PASO_CODO);
+    }
   }
+  mejor = Math.atan2(Math.sin(mejor), Math.cos(mejor)); // de vuelta a (−π, π]
   return { codo: enCirculo(mejor), alfa: mejor };
 }
 
@@ -331,6 +477,55 @@ export function separarManos(a, b, minimo = DISTANCIA_ENTRE_MANOS) {
     empuje += falta;
   }
   return [escalar(direccion, empuje / 2), escalar(direccion, -empuje / 2)];
+}
+
+// El empuje fuera del antebrazo ajeno mueve la muñeca sin mover el codo: más de unos
+// centímetros estira el antebrazo, y si cambia de golpe la muñeca brinca. Se acota y no puede
+// cambiar más de EMPUJE_CAPSULA_PASO por cuadro (revisión de N12: empujes de hasta 14 cm).
+export const EMPUJE_CAPSULA_MAXIMO = 0.05;
+export const EMPUJE_CAPSULA_PASO = 0.01;
+
+/** El empuje `nuevo` acotado a EMPUJE_CAPSULA_MAXIMO y a EMPUJE_CAPSULA_PASO de distancia del `anterior`. */
+export function suavizarEmpuje(nuevo, anterior) {
+  let e = norma(nuevo) > EMPUJE_CAPSULA_MAXIMO ? escalar(unitario(nuevo), EMPUJE_CAPSULA_MAXIMO) : nuevo;
+  if (anterior) {
+    const cambio = restar(e, anterior);
+    if (norma(cambio) > EMPUJE_CAPSULA_PASO) e = sumar(anterior, escalar(unitario(cambio), EMPUJE_CAPSULA_PASO));
+  }
+  return e;
+}
+
+/** El punto del segmento a–b más cercano a p. */
+function cercanoEnSegmento(p, a, b) {
+  const ab = restar(b, a);
+  const t = acotar(punto(restar(p, a), ab) / Math.max(punto(ab, ab), 1e-12), 0, 1);
+  return sumar(a, escalar(ab, t));
+}
+
+/**
+ * Desplazamiento que saca una mano (21 puntos) de una cápsula (el antebrazo de la OTRA mano,
+ * del codo `a` a la muñeca `b`, con `radio`): separarManos solo comparaba mano con mano, y una
+ * mano se metía en el antebrazo ajeno hasta 5 cm en el 4 % de los cuadros (N12). Empuja desde
+ * el eje del antebrazo hacia la mano; una mano que ya está afuera no se mueve.
+ */
+export function fueraDeCapsula(puntos, a, b, radio, margen = DISTANCIA_ENTRE_MANOS / 2) {
+  const muestras = muestrasDeMano(puntos);
+  const centro = centroDe(puntos);
+  const desde = restar(centro, cercanoEnSegmento(centro, a, b));
+  const eje = unitario(restar(b, a));
+  const direccion = norma(desde) > 1e-6 ? unitario(desde) : perpendicular([0, 0, 1], eje, [1, 0, 0]);
+  const minimo = radio + margen;
+  let empuje = 0;
+  for (let paso = 0; paso < 12; paso++) {
+    const mover = escalar(direccion, empuje);
+    const falta = minimo - Math.min(...muestras.map((q) => {
+      const p = sumar(q, mover);
+      return norma(restar(p, cercanoEnSegmento(p, a, b)));
+    }));
+    if (falta <= 1e-4) break;
+    empuje += falta;
+  }
+  return escalar(direccion, empuje);
 }
 
 /**
