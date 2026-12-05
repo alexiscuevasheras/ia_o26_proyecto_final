@@ -15,9 +15,14 @@ menos de dos manos se vuelven a buscar en 6 recortes que se traslapan
 Solo se guardan puntos. Las fotos y los videos (que muestran caras) se
 quedan en datos/crudos/ y nunca se suben.
 
+Con «conadis» la raíz es el manifiesto de anotaciones (resultados/conadis_anotaciones.json):
+por video, la glosa (la dice el título del short), un alias de intérprete, el recorte que deja
+solo a la persona y el tramo de la seña. Los videos están en datos/crudos/conadis/videos/.
+
 Uso:
     python -m lsm.palabras.extraer uaemex datos/crudos/uaemex datos/secuencias_uaemex.npz
     python -m lsm.palabras.extraer iteso datos/crudos/iteso datos/secuencias_iteso.npz
+    python -m lsm.palabras.extraer conadis resultados/conadis_anotaciones.json datos/secuencias_conadis.npz
 """
 
 import argparse
@@ -47,6 +52,8 @@ class Muestra:
     persona: str
     ident: str
     archivos: tuple  # fotos en orden, o un solo video
+    recorte: tuple = None  # (x0, y0, x1, y1) en fracciones del cuadro: solo la persona
+    tramo: tuple = None  # (t_inicio, t_fin) en segundos: solo la seña
 
 
 def muestras_uaemex(raiz):
@@ -74,6 +81,32 @@ def muestras_iteso(raiz):
         clase = sin_acentos(re.sub(r"\s+\d+$", "", video.parent.name))
         muestras.append(Muestra("iteso", clase, "?", f"{video.parent.name}/{video.stem}", (video,)))
     return muestras
+
+
+CARPETA_CONADIS = Path("datos/crudos/conadis/videos")
+
+
+def muestras_conadis(manifiesto, carpeta=CARPETA_CONADIS):
+    """Los shorts de CONADIS marcados como usables en el manifiesto. La clase es la glosa y
+    la persona, el alias del intérprete (nunca su nombre)."""
+    import json
+    muestras = []
+    for v in json.loads(Path(manifiesto).read_text())["videos"]:
+        if not v["usable"]:
+            continue
+        r = v["recorte"]
+        muestras.append(Muestra("conadis", v["glosa"], v["interprete"], v["id"], (carpeta / f"{v['id']}.mp4",),
+                                (r["x0"], r["y0"], r["x1"], r["y1"]), (v["t_inicio"], v["t_fin"])))
+    return muestras
+
+
+def recortar(bgr, recorte):
+    """El cuadro reducido a la caja (x0, y0, x1, y1) en fracciones; sin caja, igual."""
+    if not recorte:
+        return bgr
+    alto, ancho = bgr.shape[:2]
+    x0, y0, x1, y1 = recorte
+    return bgr[int(round(y0 * alto)):int(round(y1 * alto)), int(round(x0 * ancho)):int(round(x1 * ancho))]
 
 
 # Con 0.3, en UAEMex no se ve mano en 27 % de los cuadros; con 0.1, en 15 %, y la GRU
@@ -193,8 +226,10 @@ def procesar(muestra):
             ok, bgr = cap.read()
             if not ok:
                 break
-            if i % paso == 0:
-                bgr = reducir(bgr)
+            t = i / fps
+            fuera = muestra.tramo and not (muestra.tramo[0] - 1e-6 <= t <= muestra.tramo[1] + 1e-6)
+            if i % paso == 0 and not fuera:
+                bgr = reducir(recortar(bgr, muestra.recorte))
                 aspecto = bgr.shape[1] / bgr.shape[0]
                 cuadros.append(puntos_de_cuadro(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), int(1000 * i / fps)))
             i += 1
@@ -234,7 +269,7 @@ def guardar(salida, resultados):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("dataset", choices=("uaemex", "iteso"))
+    ap.add_argument("dataset", choices=("uaemex", "iteso", "conadis"))
     ap.add_argument("raiz", type=Path)
     ap.add_argument("salida", type=Path)
     ap.add_argument("--procesos", type=int, default=max(1, (os.cpu_count() or 2) - 1))
@@ -244,7 +279,7 @@ def main():
     ap.add_argument("--recortes", action="store_true", help="UAEMex: buscar las manos que falten en recortes")
     args = ap.parse_args()
 
-    muestras = (muestras_uaemex if args.dataset == "uaemex" else muestras_iteso)(args.raiz)
+    muestras = {"uaemex": muestras_uaemex, "iteso": muestras_iteso, "conadis": muestras_conadis}[args.dataset](args.raiz)
     print(f"{args.dataset}: {len(muestras)} muestras", flush=True)
     resultados = []
     opciones = ("imagen", args.confianza_manos, args.video, args.recortes)

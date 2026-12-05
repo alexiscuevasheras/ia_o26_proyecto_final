@@ -79,7 +79,20 @@ EJES = np.array([1.0, -1.0, -1.0])
 # Movimiento continuo primero. Lo propio va antes que ITESO: con la misma cámara y encuadre
 # que la página (y a quien practica le sirve imitar a alguien como él); ITESO antes que las
 # fotos de UAEMex. Entre las del mismo origen decide el medoide.
-PRIORIDAD = {"propio": 3, "iteso": 2, "uaemex": 1}
+# CONADIS: video continuo de intérpretes, como ITESO (no fotos sueltas como UAEMex).
+PRIORIDAD = {"propio": 3, "iteso": 2, "conadis": 2, "uaemex": 1}
+# Solo en estas glosas el clip de CONADIS se usa en el avatar: se ve mejor que el de UAEMex (o igual
+# y más fiel a la seña), medido como lo dibuja la página (herramientas/medir_avatar.mjs;
+# resultados/conadis_avatar.json). En BUENAS-TARDES (los antebrazos se cruzan y la profundidad de
+# una sola cámara los encima) y NOS-VEMOS se ve peor, así que ahí se queda UAEMex.
+CONADIS_EN_AVATAR = {"POR-FAVOR", "BUENAS-NOCHES", "BUENOS-DIAS", "GRACIAS", "POLICIA", "BOMBERO"}
+# Repeticiones de UAEMex fijadas a mano porque la regla automática elige mal y hay una referencia
+# independiente (el video de CONADIS). BUENAS-TARDES: la elegida (uaemex-10/10002) casi no se mueve
+# (MediaPipe no vio la mano en la barbilla ni la izquierda en TARDE, y su marco del cuerpo quedó en la
+# coronilla), así que el avatar «se ve fluido» pero no se parece a la seña; 06002 es la más parecida
+# al video de CONADIS (distancia DTW de las muñecas 0.47 contra 1.52). Solo decide entre las de UAEMex:
+# una grabación propia de la glosa sigue ganando por prioridad.
+REPETICION_FIJA = {"BUENAS-TARDES": "uaemex-06/06002"}
 # En UAEMex el detector pierde la mano justo cuando sube frente a la cara (caras
 # pixeladas y fotos movidas): una repetición sirve para el avatar solo si la mano
 # dominante se vio levantada (sobre ARRIBA anchos de hombro) en varios cuadros.
@@ -607,6 +620,34 @@ def elegir_candidato(lista):
     return lista[medoide(np.stack([c[1] for c in lista]))]
 
 
+# MediaPipe a veces detecta dos veces la misma mano en un cuadro; extraer.py manda la copia al
+# brazo que quedaba libre y luego el seguimiento (seguir_manos) sigue a la copia: los brazos quedan
+# intercambiados el resto del clip (CONADIS: BUENOS-DIAS cruzaba un brazo a través del otro, BOMBERO
+# salía en espejo, BUENAS-NOCHES y BUENAS-TARDES se veían mal). En CONADIS la pose es buena, así que
+# se quita la mano cuya muñeca queda mucho más cerca de la muñeca del OTRO brazo que de la suya. Dos
+# manos juntas de verdad (POR-FAVOR) tienen cerca las dos muñecas del cuerpo y se quedan.
+SIN_MANO_AJENA_EN = {"conadis"}
+AJENA_FACTOR = 2.0  # la muñeca propia queda más de 2 veces más lejos que la ajena…
+AJENA_MINIMO = 0.15  # …y a más de 0.15 (fracción de la imagen) de la mano
+
+
+def sin_mano_ajena(cuerpo, manos, factor=AJENA_FACTOR, minimo=AJENA_MINIMO):
+    """Copia de `manos` (F, 2, 21, k) sin las manos puestas en el brazo que no les toca según la pose."""
+    manos = manos.copy()
+    for f in range(len(manos)):
+        if not np.isfinite(cuerpo[f, [15, 16], :2]).all():
+            continue
+        for k in (0, 1):
+            if not np.isfinite(manos[f, k, 0, 0]):
+                continue
+            w = manos[f, k, 0, :2]
+            propia = np.linalg.norm(w - cuerpo[f, (15, 16)[k], :2])
+            ajena = np.linalg.norm(w - cuerpo[f, (15, 16)[1 - k], :2])
+            if propia > factor * ajena and propia > minimo:
+                manos[f, k] = np.nan
+    return manos
+
+
 def animaciones_de_glosas(rutas):
     vocabulario = leer_vocabulario()
     candidatos = {}  # glosa → [(prioridad, X, datos para el clip, origen)]
@@ -618,17 +659,25 @@ def animaciones_de_glosas(rutas):
         for i, (a, b) in enumerate(cortes(z)):
             p = personas[i]
             aspecto = float(z["aspecto"][i])
-            manos, centro, escala, origen = preparar_sena(z["cuerpo"][a:b], z["manos"][a:b], aspecto, respaldo.get(p))
-            altura = (manos[:, dominante[p], 0, 1] - centro[1]) / escala
+            manos_crudas = z["manos"][a:b]
+            if z["dataset"][i] in SIN_MANO_AJENA_EN:
+                manos_crudas = sin_mano_ajena(z["cuerpo"][a:b], manos_crudas)
+            manos, centro, escala, origen = preparar_sena(z["cuerpo"][a:b], manos_crudas, aspecto, respaldo.get(p))
+            d = dominante[p]
+            altura = (manos[:, d, 0, 1] - centro[1]) / escala
             if np.mean(altura < ARRIBA) < MINIMO_ARRIBA:  # NaN cuenta como no vista
                 continue
-            X = secuencia(z["cuerpo"][a:b], z["manos"][a:b], aspecto, dominante[p], 16, respaldo.get(p))
+            X = secuencia(z["cuerpo"][a:b], manos_crudas, aspecto, d, 16, respaldo.get(p))
             manos_3d = reordenar(z["manos_3d"][a:b], origen)  # mismas manos por brazo que en las features
             manos, manos_3d = descruzar(manos, manos_3d)
-            datos = (manos, manos_3d, centro, escala, dominante[p] == 0, str(z["dataset"][i]))
+            datos = (manos, manos_3d, centro, escala, d == 0, str(z["dataset"][i]))
             glosa = glosa_de(vocabulario, z["dataset"][i], z["clase"][i])
-            afuera = fuera_del_espacio(manos, centro, escala, dominante[p] == 0)
-            reposo_ok = extremos_en_reposo(manos, centro, escala, dominante[p])
+            if z["dataset"][i] == "conadis" and glosa not in CONADIS_EN_AVATAR:
+                continue
+            if z["dataset"][i] == "uaemex" and glosa in REPETICION_FIJA and f"{p}/{z['ident'][i]}" != REPETICION_FIJA[glosa]:
+                continue
+            afuera = fuera_del_espacio(manos, centro, escala, d == 0)
+            reposo_ok = extremos_en_reposo(manos, centro, escala, d)
             candidatos.setdefault(glosa, []).append(
                 (PRIORIDAD[z["dataset"][i]], X, datos, f"{p}/{z['ident'][i]}", afuera, reposo_ok))
     glosas = {}
