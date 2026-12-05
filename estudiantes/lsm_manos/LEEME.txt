@@ -423,7 +423,8 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
        a. Abrir web/grabar.html (o la demo pública: .../lsm-manos-demo/web/grabar.html) en Chrome.
        b. Alias: siempre el mismo por persona y distinto entre personas (p1 Bernardo, p2 Nadia).
           Dos personas con el mismo alias son una sola para la validación.
-       c. Dejar la lista de 50 glosas tal cual. La página no empieza si alguna glosa no está en
+       c. Dejar la lista del equipo (39 glosas, T5 en docs/REPARTO.md) o borrar las que ya
+          se grabaron. La página no empieza si alguna glosa no está en
           el vocabulario; las frases van con guiones (BUENOS-DIAS).
        d. Entre seña y seña, bajar LAS DOS manos (a las piernas o fuera de la cámara). Si una
           mano se queda a la altura del pecho, la página no ve el reposo, corta a los 5 s y
