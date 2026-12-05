@@ -217,11 +217,12 @@ def mano_que_mas_se_mueve(manos):
     return int(movimiento(manos, 1) >= movimiento(manos, 0))
 
 
-def cuadros(cuerpo, manos, aspecto, dominante=None, centro_respaldo=None):
+def cuadros(cuerpo, manos, aspecto, dominante=None, centro_respaldo=None, asignacion=None):
     """(F, D) sin remuestrear, más el lado dominante usado (0 izquierda, 1 derecha).
     Sin `dominante`, se usa la mano que más se mueve en esta seña.
-    `centro_respaldo` va en coordenadas ya corregidas por la proporción."""
-    manos, centro, escala, _ = preparar_sena(cuerpo, manos, aspecto, centro_respaldo)
+    `centro_respaldo` va en coordenadas ya corregidas por la proporción.
+    `asignacion`: "continuidad" o "hibrida"; sin ella, ASIGNACION."""
+    manos, centro, escala, _ = preparar_sena(cuerpo, manos, aspecto, centro_respaldo, asignacion)
     if dominante is None:
         dominante = mano_que_mas_se_mueve(manos)
     espejo = dominante == 0
@@ -257,9 +258,9 @@ def remuestrear(x, t=T):
     return np.stack([np.interp(nuevo, viejo, x[:, j]) for j in range(x.shape[1])], axis=1)
 
 
-def secuencia(cuerpo, manos, aspecto, dominante=None, t=T, centro_respaldo=None):
+def secuencia(cuerpo, manos, aspecto, dominante=None, t=T, centro_respaldo=None, asignacion=None):
     """La entrada de la red para una seña: (t, D)."""
-    return remuestrear(cuadros(cuerpo, manos, aspecto, dominante, centro_respaldo)[0], t)
+    return remuestrear(cuadros(cuerpo, manos, aspecto, dominante, centro_respaldo, asignacion)[0], t)
 
 
 def geometria_de_mano(forma, presencia):

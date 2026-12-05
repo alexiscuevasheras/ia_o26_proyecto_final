@@ -58,3 +58,34 @@ def test_mcnemar_cuenta_los_pares_que_cambian():
     mejoran, empeoran, p = mcnemar(antes, despues)
     assert (mejoran, empeoran) == (2, 1) and 0.99 < p <= 1.0
     assert mcnemar(np.zeros(20, bool), np.ones(20, bool))[2] < 1e-5
+
+
+def test_la_escena_de_paridad_quita_justo_las_copias_previstas():
+    """Los casos de asignación de web/fixtures/paridad_palabras.json prueban algo: con hombros,
+    sin_mano_ajena quita solo los cuadros previstos (en los dos brazos, a cada lado de los
+    umbrales), en el cruce la continuidad cambiaría de brazo a la mano y la entrada cambia; sin
+    hombros, la híbrida da lo mismo que la continuidad."""
+    from lsm.palabras.exportar import CRUCE_DE_ASIGNACION, QUITADAS_DE_ASIGNACION, asignacion_de_prueba
+    cuerpo, manos, aspecto = asignacion_de_prueba(np.random.default_rng(1))
+    cuerpo_c, manos_c = sec.corregir_aspecto(cuerpo, manos, aspecto)
+    centro, escala = sec.marco_del_cuerpo(cuerpo_c, manos_c)
+    assert sec.centro_de_hombros(cuerpo_c, escala) is not None
+    sin_copias = sec.sin_mano_ajena(cuerpo_c, manos_c, escala)
+    quitadas = np.isfinite(manos_c[:, :, 0, 0]) & np.isnan(sin_copias[:, :, 0, 0])
+    assert sorted(map(tuple, np.argwhere(quitadas).tolist())) == sorted(QUITADAS_DE_ASIGNACION)
+    # Sin corregir el aspecto, el cuadro 5 (separado solo en x) ya no se quitaría.
+    assert np.isfinite(sec.sin_mano_ajena(cuerpo, manos, escala)[5, 0, 0, 0])
+    # La híbrida deja la mano en su brazo; seguirla después de quitar las copias la cambiaría.
+    _, origen = sec.asignar_manos(cuerpo_c, manos_c, centro, escala, "hibrida")
+    seguida = sec.seguir_manos(sin_copias, centro, escala)
+    for f in CRUCE_DE_ASIGNACION:
+        assert origen[f].tolist() == [0, -1] and seguida[f].tolist() == [-1, 0]
+    hibrida = sec.secuencia(cuerpo, manos, aspecto, asignacion="hibrida")
+    continuidad = sec.secuencia(cuerpo, manos, aspecto, asignacion="continuidad")
+    assert not np.allclose(hibrida, continuidad)
+    # Por omisión, la de siempre (así entrena todo lo que no pide otra).
+    np.testing.assert_array_equal(sec.secuencia(cuerpo, manos, aspecto), continuidad)
+
+    cuerpo, manos, aspecto = asignacion_de_prueba(np.random.default_rng(1), con_hombros=False)
+    np.testing.assert_array_equal(sec.secuencia(cuerpo, manos, aspecto, asignacion="hibrida"),
+                                  sec.secuencia(cuerpo, manos, aspecto, asignacion="continuidad"))

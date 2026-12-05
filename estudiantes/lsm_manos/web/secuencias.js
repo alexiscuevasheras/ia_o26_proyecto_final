@@ -12,6 +12,8 @@ import { normalizar } from "./features.js";
 export const T = 16;
 const HOMBRO_IZQ = 11;
 const HOMBRO_DER = 12;
+const MUNECA_IZQ = 15;
+const MUNECA_DER = 16;
 export const POR_MANO = 2 + 60 + 1;
 export const D = 2 * POR_MANO;
 const HUECO_MAXIMO = 3;
@@ -103,6 +105,44 @@ export function seguirManos(cuadros, { centro, escala }) {
   });
 }
 
+// N14: cómo se decide qué mano es de qué brazo (asignar_manos en secuencias.py). "continuidad" es
+// lo de siempre (seguirManos); "hibrida" usa la pose si la seña tiene hombros plausibles. Tiene que
+// coincidir con el modelo: no se cambia sin reentrenar.
+export const ASIGNACION = "continuidad";
+const AJENA_FACTOR = 2.0; // la muñeca de la pose del propio brazo queda más de 2 veces más lejos que la del otro…
+const AJENA_MINIMO = 0.4; // …y a más de 0.4 anchos de hombro de la mano
+
+/**
+ * Las manos puestas en el brazo que no les toca según la pose (su muñeca queda mucho más cerca de
+ * la muñeca del OTRO brazo) se quitan: son la copia de una mano detectada dos veces, que
+ * asignarManos (manos.js) mandó al brazo libre. Dos manos juntas de verdad tienen cerca las dos
+ * muñecas de la pose y se quedan. Igual que sin_mano_ajena en secuencias.py.
+ */
+export function sinManoAjena(cuadros, escala) {
+  return cuadros.map(({ cuerpo, manos }) => {
+    if (!cuerpo) return { cuerpo, manos };
+    const munecas = [cuerpo[MUNECA_IZQ], cuerpo[MUNECA_DER]];
+    const dist = (m, p) => Math.hypot(m[0][0] - p[0], m[0][1] - p[1]);
+    return {
+      cuerpo,
+      manos: manos.map((m, brazo) => {
+        if (!m) return m;
+        const propia = dist(m, munecas[brazo]);
+        const ajena = dist(m, munecas[1 - brazo]);
+        return propia > AJENA_FACTOR * ajena && propia > AJENA_MINIMO * escala ? null : m;
+      }),
+    };
+  });
+}
+
+/** Cada mano a su brazo según `asignacion` (paso 3 en secuencias.py); sin ella, ASIGNACION. */
+export function repartirManos(cuadros, marco, asignacion = null) {
+  const modo = asignacion || ASIGNACION; // como `asignacion or ASIGNACION` en Python
+  if (modo === "hibrida" && marco.hombros) return sinManoAjena(cuadros, marco.escala);
+  if (modo !== "continuidad" && modo !== "hibrida") throw new Error(`asignación desconocida: ${modo}`);
+  return seguirManos(cuadros, marco);
+}
+
 function movimiento(cuadros, i) {
   const m = cuadros.map((c) => c.manos[i]).filter(Boolean).map((p) => p[0]);
   if (m.length < 2) return m.length * 1e-3;
@@ -132,11 +172,11 @@ function rellenarHuecos(filas, presente) {
 }
 
 /** { x: F filas de D números, dominante }, sin remuestrear. */
-export function cuadrosAEntrada(cuadrosCrudos, aspecto, dominante = null, centroRespaldo = null) {
+export function cuadrosAEntrada(cuadrosCrudos, aspecto, dominante = null, centroRespaldo = null, asignacion = null) {
   const corregidos = corregirAspecto(cuadrosCrudos, aspecto);
   const marco = marcoDelCuerpo(corregidos, centroRespaldo);
   const { centro, escala } = marco;
-  const cuadros = seguirManos(corregidos, marco);
+  const cuadros = repartirManos(corregidos, marco, asignacion);
   const dom = dominante ?? manoQueMasSeMueve(cuadros);
   const espejo = dom === 0;
   const F = cuadros.length;
@@ -172,8 +212,8 @@ export function remuestrear(x, t = T) {
   });
 }
 
-export function secuencia(cuadros, aspecto, dominante = null, t = T, centroRespaldo = null) {
-  return remuestrear(cuadrosAEntrada(cuadros, aspecto, dominante, centroRespaldo).x, t);
+export function secuencia(cuadros, aspecto, dominante = null, t = T, centroRespaldo = null, asignacion = null) {
+  return remuestrear(cuadrosAEntrada(cuadros, aspecto, dominante, centroRespaldo, asignacion).x, t);
 }
 
 const PALMA_PLAUSIBLE = [0.5, 1.6];

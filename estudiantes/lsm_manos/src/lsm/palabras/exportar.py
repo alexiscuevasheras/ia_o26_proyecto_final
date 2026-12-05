@@ -135,10 +135,78 @@ def a_cuadros_js(cuerpo, manos):
     return [{"cuerpo": lista(c), "manos": [lista(m[0]), lista(m[1])]} for c, m in zip(cuerpo, manos)]
 
 
-def caso_de_paridad(cuerpo, manos, aspecto, dominante, respaldo):
-    x = secuencia(cuerpo, manos, aspecto, dominante, T, None if respaldo is None else np.array(respaldo))
-    return {"cuadros": a_cuadros_js(cuerpo, manos), "aspecto": aspecto, "dominante": dominante,
+def caso_de_paridad(cuerpo, manos, aspecto, dominante, respaldo, asignacion=None):
+    x = secuencia(cuerpo, manos, aspecto, dominante, T, None if respaldo is None else np.array(respaldo), asignacion)
+    caso = {"cuadros": a_cuadros_js(cuerpo, manos), "aspecto": aspecto, "dominante": dominante,
             "respaldo": respaldo, "x": x.round(8).tolist()}
+    if asignacion is not None:
+        caso["asignacion"] = asignacion
+    return caso
+
+
+# Muñecas de la pose de la seña de asignacion_de_prueba (coordenadas ya corregidas por el aspecto).
+_W15, _W16 = np.array([0.85, 0.80]), np.array([0.50, 0.55])
+
+
+def _entre(t, desde=_W16, hasta=_W15):
+    """Punto a la fracción t del segmento desde → hasta: a `desde` le queda t, a `hasta` 1 − t.
+    Para la mano del brazo de `hasta`, distancia a la muñeca propia / a la ajena = (1 − t) / t."""
+    return desde + t * (hasta - desde)
+
+
+# (muñeca 15, muñeca 16, mano 0, mano 1) por cuadro; None = no detectada. Con la palma de 0.07 la
+# escala es 0.07 / 0.24 ≈ 0.292 y AJENA_MINIMO · escala ≈ 0.117.
+ESCENA_DE_ASIGNACION = (
+    # La mano derecha detectada dos veces: la copia quedó en el brazo izquierdo (mano 0).
+    (_W15, _W16, _W15 + [0.01, 0.01], _W16 + [0.01, 0.0]),          # 0: cada mano en su brazo
+    (_W15, _W16, None, _W16 + [0.0, -0.02]),                         # 1: solo la derecha
+    (_W15, _W16, _W16 + [0.03, 0.0], _W16 + [0.01, 0.0]),          # 2: copia lejos de su brazo: se quita
+    (_W15, _W16, _entre(1 / 3.4), _W16),                             # 3: propia / ajena = 2.4 > 2: se quita
+    (_W15, _W16, _entre(1 / 2.6), _W16),                             # 4: 1.6 < 2: se queda
+    (_W16 + [0.14, 0.0], _W16, _W16 + [0.006, 0.0], _W16 - [0.01, 0.0]),  # 5: propia 0.134 > 0.117: se quita
+    (_W16 + [0.10, 0.0], _W16, _W16 + [0.004, 0.0], _W16 - [0.01, 0.0]),  # 6: propia 0.096 < 0.117: se queda
+    (None, None, _W16 + [0.01, 0.0], _W16),                          # 7: sin cuerpo no se revisa
+    ([0.52, 0.6], [0.48, 0.6], [0.53, 0.6], [0.47, 0.6]),           # 8: manos juntas de verdad: se quedan
+    (_W15, _W16, _W15 + [0.0, 0.01], _W16 + [0.0, 0.01]),          # 9: cada mano en su brazo
+    # Al revés: la izquierda detectada dos veces, la copia en el brazo derecho (mano 1).
+    (_W15, _W16, _W15 + [0.01, 0.0], _W15 + [-0.03, 0.0]),         # 10: copia lejos de su brazo: se quita
+    (_W15, _W16, _W15, _entre(1 / 3.4, _W15, _W16)),                 # 11: propia / ajena = 2.4 > 2: se quita
+    (_W15, _W16, _W15, _entre(1 / 2.6, _W15, _W16)),                 # 12: 1.6 < 2: se queda
+    # Cada mano se queda en el brazo que le dio la extracción: la izquierda reaparece, en su muñeca,
+    # donde se vio la derecha por última vez. La continuidad la pasaría al brazo derecho.
+    (_W15, _W16, None, _W16),                                        # 13: solo la derecha
+    ([0.50, 0.56], [0.30, 0.75], [0.505, 0.56], None),               # 14: solo la izquierda: se queda en el 0
+    ([0.49, 0.57], [0.30, 0.75], [0.495, 0.57], None),               # 15: igual
+)
+QUITADAS_DE_ASIGNACION = ((2, 0), (3, 0), (5, 0), (10, 1), (11, 1))  # (cuadro, brazo) que sin_mano_ajena quita
+CRUCE_DE_ASIGNACION = (14, 15)  # cuadros donde la continuidad cambiaría de brazo a la mano
+
+
+def asignacion_de_prueba(rng, con_hombros=True, aspecto=4 / 3):
+    """Seña con manos detectadas dos veces (ESCENA_DE_ASIGNACION), en los dos brazos. Los cuadros
+    3–6, 11 y 12 quedan a cada lado de AJENA_FACTOR y de AJENA_MINIMO, y el 5 y el 6 se separan
+    solo en x; en el 14 y el 15 la continuidad cambiaría de brazo a la mano. Si la página cambiara
+    una constante, revisara antes de corregir el aspecto, revisara un solo brazo o volviera a
+    seguir las manos después de quitar las copias, la paridad lo notaría. Sin hombros plausibles,
+    la híbrida debe seguir la continuidad."""
+    F = len(ESCENA_DE_ASIGNACION)
+    cuerpo = np.full((F, 33, 4), np.nan)
+    manos = np.full((F, 2, 21, 3), np.nan)
+    forma = rng.normal(0, 0.005, (21, 3))
+    forma[0], forma[9] = 0.0, [0.0, -0.07, 0.0]
+    for f, (w15, w16, mano0, mano1) in enumerate(ESCENA_DE_ASIGNACION):
+        if w15 is not None:
+            cuerpo[f, :, :2] = rng.uniform(0.3, 0.7, (33, 2))
+            cuerpo[f, :, 2:] = rng.uniform(0, 1, (33, 2))
+            cuerpo[f, 11, :2], cuerpo[f, 12, :2] = ((0.66, 0.4), (0.34, 0.4)) if con_hombros else ((0.505, 0.4), (0.495, 0.4))
+            cuerpo[f, 15, :2], cuerpo[f, 16, :2] = w15, w16
+        for k, mano in enumerate((mano0, mano1)):
+            if mano is not None:
+                manos[f, k] = forma + [*mano, 0.0]
+    cuerpo[..., 0] /= aspecto
+    manos[..., 0] /= aspecto
+    manos[..., 2] /= aspecto
+    return cuerpo, manos, aspecto
 
 
 def generar_paridad(semilla=0):
@@ -155,6 +223,12 @@ def generar_paridad(semilla=0):
     cuerpo[:, 11, :2], cuerpo[:, 12, :2] = (0.62, 0.4), (0.38, 0.4)  # hombros plausibles
     manos[:, 1, :, :2] *= 0.3  # palmas chicas: escala comparable a los hombros
     casos.append(caso_de_paridad(cuerpo, manos, 4 / 3, None, None))
+    # N14: la asignación híbrida, con hombros y sin ellos (otro generador: los casos y el modelo
+    # de arriba no cambian).
+    otro = np.random.default_rng(semilla + 1)
+    for con_hombros in (True, False):
+        cuerpo, manos, aspecto = asignacion_de_prueba(otro, con_hombros)
+        casos.append(caso_de_paridad(cuerpo, manos, aspecto, None, None, "hibrida"))
 
     modelo = ensamble_de_prueba(rng)
     for caso in casos:

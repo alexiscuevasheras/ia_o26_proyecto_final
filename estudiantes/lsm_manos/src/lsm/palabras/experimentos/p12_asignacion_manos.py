@@ -17,7 +17,8 @@ A. Sin reentrenar (`sin-reentrenar`): el modelo de la página (modelos/palabras.
 B. Reentrenando (lo corre el equipo; mismo protocolo que P9/P10/P11):
    1. Cambiar web/secuencias.js igual que secuencias.py (ASIGNACION y sinManoAjena) y
       extender la prueba de paridad (tests/test_paridad_palabras.py + exportar.generar_paridad)
-      para que cubra un cuadro con la mano duplicada y uno sin hombros.
+      para que cubra un cuadro con la mano duplicada y uno sin hombros. HECHO (2026-12-04):
+      exportar.asignacion_de_prueba, con y sin hombros.
    2. Selección: el ensamble de P9 con "continuidad" contra el mismo con "hibrida", dejando una
       persona fuera en UAEMex 01–06 (con ITESO en el entrenamiento, como P9). Además, cada
       variante entrenada con 01–09 + ITESO, evaluada en el dataset propio (p1, p2) entre todas las
