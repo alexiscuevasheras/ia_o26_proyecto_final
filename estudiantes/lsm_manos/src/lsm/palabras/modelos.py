@@ -65,6 +65,7 @@ class ConfigGRU:
     eta_final: float = 0.02
     reemplazo: float = 0.0  # P9: probabilidad del aumento por reemplazo (aumento.reemplazar); necesita persona
     abandono: float = 0.0  # P9: dropout invertido del resumen [h_T; h̄] al entrenar
+    corrimiento: float = 0.0  # N7: aumento que corre el inicio y el fin (aumento.correr_cortes)
     semilla: int = 0
 
 
@@ -80,6 +81,7 @@ class ConfigTCN:
     invertir: bool = False
     abandono: float = 0.5  # dropout invertido del resumen r al entrenar
     swa_desde: int = 40  # pesos finales = promedio de los del final de cada época desde ésta (SWA); −1 = sin
+    corrimiento: float = 0.0  # N7: aumento que corre el inicio y el fin (aumento.correr_cortes)
     semilla: int = 0
 
 
@@ -100,6 +102,7 @@ class ConfigLineal:
     tramos: tuple = (2, 3)  # además, la media de cada mitad y de cada tercio de la seña
     lam_por_columna: float = 0.3  # λ = lam_por_columna · número de columnas del resumen
     copias_aumentadas: int = 0  # copias del entrenamiento con aumento de datos
+    corrimiento: float = 0.0  # N7: aumento que corre el inicio y el fin (aumento.correr_cortes)
     semilla: int = 0
 
 
@@ -191,7 +194,7 @@ class ModeloGRU:
         c = self.config
         if candidatos is not None:
             X = reemplazar(X, candidatos, rng, c.reemplazo)
-        return aumentar(X, rng, c.apagar, c.intensidad)
+        return aumentar(X, rng, c.apagar, c.intensidad, c.corrimiento)
 
     def probabilidades(self, X):
         """(n, K)."""
@@ -222,7 +225,7 @@ class ModeloTCN:
         Y = np.eye(K)[:, y]
         promedio, n_promedio = None, 0
         for epoca in range(c.epocas):
-            Xe = np.transpose(self.estandar(self.entrada(aumentar(X, rng, c.apagar))), (1, 2, 0))
+            Xe = np.transpose(self.estandar(self.entrada(aumentar(X, rng, c.apagar, corrimiento=c.corrimiento))), (1, 2, 0))
             orden = rng.permutation(len(y))
             for i in range(0, len(y), c.lote):
                 idx = orden[i:i + c.lote]
@@ -260,7 +263,7 @@ class ModeloLineal:
     def ajustar(self, X, y, K, al_terminar_epoca=None, persona=None):
         c = self.config
         rng = np.random.default_rng(c.semilla)
-        X = np.concatenate([X] + [aumentar(X, rng) for _ in range(c.copias_aumentadas)])
+        X = np.concatenate([X] + [aumentar(X, rng, corrimiento=c.corrimiento) for _ in range(c.copias_aumentadas)])
         y = np.tile(y, c.copias_aumentadas + 1)
         F = self.resumen(X)
         self.estandar = Estandar.ajustar(F)
