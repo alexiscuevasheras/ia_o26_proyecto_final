@@ -1,0 +1,103 @@
+{
+  "experimento": "P4 con el modelo de la página: adaptar su capa de salida con k ejemplos por glosa (adaptar_salida_pagina, igual que web/adaptar.js), dataset propio",
+  "modelo": "modelos/palabras.json",
+  "datos": [
+    "datos/secuencias_propias.npz"
+  ],
+  "ks": [
+    0,
+    1,
+    2,
+    5
+  ],
+  "semillas": [
+    0,
+    1,
+    2
+  ],
+  "glosas_del_modelo": 280,
+  "glosas_fuera_del_modelo": [],
+  "extracciones": "las 3 iguales: el grabador no guarda la búsqueda en recortes",
+  "por_persona": {
+    "propio-p1": {
+      "glosas": 27,
+      "repeticiones": 270,
+      "por_k": {
+        "0": {
+          "top1": 0.20246913580246914,
+          "top5": 0.33827160493827163,
+          "top1_solo_sus_glosas": 0.38518518518518513
+        },
+        "1": {
+          "top1": 0.6493827160493827,
+          "top5": 0.8987654320987654,
+          "top1_solo_sus_glosas": 0.6518518518518519
+        },
+        "2": {
+          "top1": 0.762962962962963,
+          "top5": 0.9481481481481482,
+          "top1_solo_sus_glosas": 0.7679012345679013
+        },
+        "5": {
+          "top1": 0.8222222222222223,
+          "top5": 0.9629629629629629,
+          "top1_solo_sus_glosas": 0.8222222222222223
+        }
+      },
+      "senas_evaluadas": 135
+    },
+    "propio-p2": {
+      "glosas": 23,
+      "repeticiones": 230,
+      "por_k": {
+        "0": {
+          "top1": 0.22318840579710145,
+          "top5": 0.40869565217391307,
+          "top1_solo_sus_glosas": 0.4202898550724638
+        },
+        "1": {
+          "top1": 0.8782608695652175,
+          "top5": 0.9681159420289855,
+          "top1_solo_sus_glosas": 0.881159420289855
+        },
+        "2": {
+          "top1": 0.9391304347826086,
+          "top5": 0.9884057971014494,
+          "top1_solo_sus_glosas": 0.9391304347826086
+        },
+        "5": {
+          "top1": 0.982608695652174,
+          "top5": 1.0,
+          "top1_solo_sus_glosas": 0.982608695652174
+        }
+      },
+      "senas_evaluadas": 115
+    }
+  },
+  "media_por_k": {
+    "0": {
+      "top1": 0.2128287707997853,
+      "top5": 0.37348362855609235,
+      "top1_solo_sus_glosas": 0.40273752012882447
+    },
+    "1": {
+      "top1": 0.7638217928073001,
+      "top5": 0.9334406870638754,
+      "top1_solo_sus_glosas": 0.7665056360708535
+    },
+    "2": {
+      "top1": 0.8510466988727858,
+      "top5": 0.9682769726247988,
+      "top1_solo_sus_glosas": 0.8535158346752549
+    },
+    "5": {
+      "top1": 0.9024154589371982,
+      "top5": 0.9814814814814814,
+      "top1_solo_sus_glosas": 0.9024154589371982
+    }
+  },
+  "entorno": {
+    "python": "3.13.9",
+    "numpy": "2.5.5"
+  }
+}
