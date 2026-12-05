@@ -31,7 +31,7 @@ from redneuronal.red import predecir as predecir_densa
 from redneuronal.red import red_inicial
 
 from .aumento import aumentar, candidatos_misma_glosa, reemplazar
-from .secuencias import con_geometria
+from .secuencias import con_cara_y_movimiento, con_geometria
 
 
 @dataclass
@@ -66,6 +66,8 @@ class ConfigGRU:
     reemplazo: float = 0.0  # P9: probabilidad del aumento por reemplazo (aumento.reemplazar); necesita persona
     abandono: float = 0.0  # P9: dropout invertido del resumen [h_T; h̄] al entrenar
     corrimiento: float = 0.0  # N7: aumento que corre el inicio y el fin (aumento.correr_cortes)
+    cara_movimiento: bool = False  # N15: muñeca respecto a la nariz y su velocidad (secuencias.con_cara_y_movimiento)
+    tapar: float = 0.0  # N15: aumento, probabilidad de taparle la forma a una seña (aumento.tapar_forma)
     semilla: int = 0
 
 
@@ -82,6 +84,8 @@ class ConfigTCN:
     abandono: float = 0.5  # dropout invertido del resumen r al entrenar
     swa_desde: int = 40  # pesos finales = promedio de los del final de cada época desde ésta (SWA); −1 = sin
     corrimiento: float = 0.0  # N7: aumento que corre el inicio y el fin (aumento.correr_cortes)
+    cara_movimiento: bool = False  # N15 (ver ConfigGRU)
+    tapar: float = 0.0  # N15 (ver ConfigGRU)
     semilla: int = 0
 
 
@@ -103,6 +107,8 @@ class ConfigLineal:
     lam_por_columna: float = 0.3  # λ = lam_por_columna · número de columnas del resumen
     copias_aumentadas: int = 0  # copias del entrenamiento con aumento de datos
     corrimiento: float = 0.0  # N7: aumento que corre el inicio y el fin (aumento.correr_cortes)
+    cara_movimiento: bool = False  # N15 (ver ConfigGRU)
+    tapar: float = 0.0  # N15: tapar la forma en las copias aumentadas
     semilla: int = 0
 
 
@@ -157,6 +163,8 @@ class ModeloGRU:
         geometría se calcula sobre la mano ya aumentada."""
         c = self.config
         X = sin_columnas(X, c.columnas_fuera)
+        if c.cara_movimiento:
+            X = con_cara_y_movimiento(X)
         if c.geometria:
             X = con_geometria(X)
         return X[:, ::-1] if c.invertir else X
@@ -194,7 +202,7 @@ class ModeloGRU:
         c = self.config
         if candidatos is not None:
             X = reemplazar(X, candidatos, rng, c.reemplazo)
-        return aumentar(X, rng, c.apagar, c.intensidad, c.corrimiento)
+        return aumentar(X, rng, c.apagar, c.intensidad, c.corrimiento, c.tapar)
 
     def probabilidades(self, X):
         """(n, K)."""
@@ -213,6 +221,7 @@ class ModeloTCN:
         self.config = config
 
     def entrada(self, X):
+        X = con_cara_y_movimiento(X) if self.config.cara_movimiento else X
         X = con_geometria(X) if self.config.geometria else X
         return X[:, ::-1] if self.config.invertir else X
 
@@ -225,7 +234,8 @@ class ModeloTCN:
         Y = np.eye(K)[:, y]
         promedio, n_promedio = None, 0
         for epoca in range(c.epocas):
-            Xe = np.transpose(self.estandar(self.entrada(aumentar(X, rng, c.apagar, corrimiento=c.corrimiento))), (1, 2, 0))
+            aumentada = aumentar(X, rng, c.apagar, corrimiento=c.corrimiento, tapar=c.tapar)
+            Xe = np.transpose(self.estandar(self.entrada(aumentada)), (1, 2, 0))
             orden = rng.permutation(len(y))
             for i in range(0, len(y), c.lote):
                 idx = orden[i:i + c.lote]
@@ -258,12 +268,14 @@ class ModeloLineal:
         self.config = config
 
     def resumen(self, X):
+        X = con_cara_y_movimiento(X) if self.config.cara_movimiento else X
         return resumen_temporal(con_geometria(X) if self.config.geometria else X, self.config.tramos)
 
     def ajustar(self, X, y, K, al_terminar_epoca=None, persona=None):
         c = self.config
         rng = np.random.default_rng(c.semilla)
-        X = np.concatenate([X] + [aumentar(X, rng, corrimiento=c.corrimiento) for _ in range(c.copias_aumentadas)])
+        copias = [aumentar(X, rng, corrimiento=c.corrimiento, tapar=c.tapar) for _ in range(c.copias_aumentadas)]
+        X = np.concatenate([X] + copias)
         y = np.tile(y, c.copias_aumentadas + 1)
         F = self.resumen(X)
         self.estandar = Estandar.ajustar(F)

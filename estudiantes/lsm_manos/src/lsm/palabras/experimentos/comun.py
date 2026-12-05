@@ -12,10 +12,10 @@ from ..conjunto import cargar, personas_de_prueba
 from ..secuencias import T
 
 
-def preparar(rutas, t=T, recortes=None):
+def preparar(rutas, t=T, recortes=None, nariz=False):
     """Conjunto sin las personas de prueba, etiquetas y lista de glosas. Con
-    `recortes`, X trae las 3 extracciones (conjunto.cargar)."""
-    datos = cargar(rutas, t, recortes)
+    `recortes`, X trae las 3 extracciones (conjunto.cargar); con `nariz`, las 2 columnas de la nariz."""
+    datos = cargar(rutas, t, recortes, nariz)
     prueba = personas_de_prueba(datos.persona)
     datos = datos.filtrar(~np.isin(datos.persona, list(prueba)))
     glosas = sorted(set(datos.glosa))
