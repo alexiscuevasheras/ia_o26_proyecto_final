@@ -11,7 +11,7 @@ import { leerGlosas } from "../../web/lista_glosas.js";
 const codigo = readFileSync(new URL("../../web/grabar.js", import.meta.url), "utf8")
   .replace(/^import .*;$/gm, "");
 
-async function pagina(repeticiones = 1, lista = "HOLA") {
+async function pagina(repeticiones = 1, lista = "HOLA", { marco = () => ({ centro: [0.5, 0.3], escala: 0.2, hombros: [0.5, 0.3] }) } = {}) {
   const elementos = new Map();
   const eventos = {};
   let cuadro;
@@ -40,7 +40,7 @@ async function pagina(repeticiones = 1, lista = "HOLA") {
     cicloDeVideo: (_video, _detectores, fn) => { cuadro = fn; },
     dibujarEscena() {},
     HandLandmarker: { HAND_CONNECTIONS: [] },
-    marcoEnVivo: () => ({ centro: [0.5, 0.3], escala: 0.2, hombros: [0.5, 0.3] }),
+    marcoEnVivo: marco,
     AVISO_SIN_HOMBROS: "aléjate",
     faltanHombros: () => false,
     Segmentador, alturas, BAJAR, leerGlosas, Blob,
@@ -168,4 +168,21 @@ test("sin tiempo de la cámara la muestra se guarda igual, sin t", async () => {
   p.cuadros(sena);
   const [muestra] = (await p.descargar()).muestras;
   assert.ok(muestra.cuadros.every((c) => !("t" in c)));
+});
+
+test("el centro de respaldo solo se guarda de hombros creíbles, como en en_vivo.js", async () => {
+  // marcoEnVivo falso: los primeros cuadros no tienen hombros (centro estimado sin cuerpo,
+  // [0.5, 0.5]); luego se ven hombros en [0.45, 0.3]; luego otra vez no.
+  const respaldos = [];
+  let llamada = 0;
+  const p = await pagina(1, "HOLA", { marco: (_cuadros, _aspecto, respaldo) => {
+    respaldos.push(respaldo);
+    llamada += 1;
+    const conHombros = llamada > 3 && llamada <= 5;
+    return conHombros ? { centro: [0.45, 0.3], escala: 0.2, hombros: [0.45, 0.3] }
+      : { centro: respaldo ?? [0.5, 0.5], escala: 0.2, hombros: null };
+  } });
+  p.cuadros([1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5]);
+  assert.deepEqual(respaldos.slice(0, 4), [null, null, null, null], "una estimación sin hombros no es respaldo");
+  assert.deepEqual(respaldos.slice(5), [[0.45, 0.3], [0.45, 0.3], [0.45, 0.3]], "se queda el último centro de hombros");
 });
