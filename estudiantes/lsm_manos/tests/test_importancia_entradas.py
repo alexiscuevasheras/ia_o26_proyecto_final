@@ -93,3 +93,21 @@ def test_otra_mano_y_todo():
     np.testing.assert_array_equal(Y[..., :POR_MANO], X[..., :POR_MANO])
     np.testing.assert_array_equal(Y[..., POR_MANO:], X[j][..., POR_MANO:])
     np.testing.assert_array_equal(ie.permutar(X, j, "todo"), X[j])
+
+
+def test_medir_partes_con_y_sin_sus_glosas(monkeypatch):
+    """Con un «modelo» que solo mira la forma de la mano dominante, revolver el lugar no cuesta
+    nada y revolver la forma sí; eligiendo solo entre sus glosas el acierto no baja de ahí."""
+    rng = np.random.default_rng(7)
+    X = senas(rng, n=6)
+    y = np.arange(6)
+    huellas = X[:, 0, 0, 2:5]  # tres números de la forma: con eso el «modelo» reconoce cada seña
+
+    def modelo_de_forma(_, Z):
+        d = np.linalg.norm(Z[:, 0, 0, None, 2:5] - huellas[None], axis=-1)
+        return np.exp(-d) / np.exp(-d).sum(axis=1, keepdims=True)
+    monkeypatch.setattr(ie, "probabilidades", modelo_de_forma)
+    r = ie.medir_partes(None, X, y, rng, repeticiones=3, suyas=np.array([0, 1, 2, 3, 4, 5]))
+    assert r["top1"] == 1 and r["top1_solo_sus_glosas"] == 1
+    assert r["lugar"]["caida_top1"] == 0 and r["movimiento"]["caida_top1"] == 0
+    assert r["forma"]["caida_top1"] > 0.5 and r["todo"]["top1"] == 0

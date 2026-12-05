@@ -22,23 +22,30 @@ igual, así que la caída es un piso de lo que esa parte importa.
 
 uaemex-07..09 ya se usaron (confirmación de P9 y simulación): es un análisis, no se elige nada.
 
+Con --pagina mide igual el modelo de la página (modelos/palabras.json, con ITESO) en el dataset
+propio de webcam, que nunca vio: ahí hay movimiento de verdad (30 cuadros/s).
+
 Uso (desde estudiantes/lsm_manos):
     PYTHONPATH=src .venv/bin/python -m lsm.palabras.importancia_entradas [--repeticiones 5]
+    PYTHONPATH=src .venv/bin/python -m lsm.palabras.importancia_entradas --pagina modelos/palabras.json
 """
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
 import numpy as np
 
 from ..experimentos.comun import entorno
+from .conjunto import EXTRACCIONES, cargar
 from .experimentos.comun import preparar
 from .experimentos.p9_confirmacion import CONFIRMACION, RECORTES, UAEMEX
 from .pagina import probabilidades
 from .secuencias import POR_MANO
 
 SALIDA = Path("resultados/importancia_entradas.json")
+SALIDA_PAGINA = Path("resultados/importancia_entradas_pagina.json")
 MODELOS = Path("datos/simulacion_vivo")
 PARTES = ("lugar", "movimiento", "trayectoria", "orientacion", "forma", "otra_mano", "todo")
 REPETICIONES = 5
@@ -119,11 +126,34 @@ def permutar(X, j, parte):
     return Y
 
 
-def top1(modelo, X, y):
-    return float(np.mean(probabilidades(modelo, X).argmax(axis=1) == y))
+def aciertos(modelo, X, y, suyas=None):
+    """Top-1 entre todas las glosas del modelo y, con `suyas`, eligiendo solo entre esas."""
+    P = probabilidades(modelo, X)
+    r = {"top1": float(np.mean(P.argmax(axis=1) == y))}
+    if suyas is not None:
+        r["top1_solo_sus_glosas"] = float(np.mean(np.where(np.isin(np.arange(P.shape[1]), suyas), P, -1).argmax(axis=1) == y))
+    return r
+
+
+def medir_partes(modelo, X, y, rng, repeticiones=REPETICIONES, suyas=None):
+    """Top-1 normal y, por parte, la media y desviación tras permutarla `repeticiones` veces."""
+    base = aciertos(modelo, X, y, suyas)
+    r = {"senas": len(y), **base}
+    for parte in PARTES:
+        valores = [aciertos(modelo, permutar(X, otra_sena(len(X), rng), parte), y, suyas) for _ in range(repeticiones)]
+        r[parte] = {}
+        for k in base:
+            v = [x[k] for x in valores]
+            r[parte] |= {k: float(np.mean(v)), f"caida_{k}": float(base[k] - np.mean(v)), f"desv_{k}": float(np.std(v))}
+    return r
+
+
+def huella(ruta):
+    return hashlib.sha256(Path(ruta).read_bytes()).hexdigest()[:16]
 
 
 def analizar(repeticiones=REPETICIONES, salida=SALIDA, semilla=0):
+    """Los modelos por pliegue de la simulación en vivo sobre las señas de UAEMex 07–09."""
     datos, y, glosas, _ = preparar([UAEMEX], recortes=RECORTES)
     rng = np.random.default_rng(semilla)
     por_persona = {}
@@ -132,24 +162,49 @@ def analizar(repeticiones=REPETICIONES, salida=SALIDA, semilla=0):
         modelo = json.loads((carpeta / "palabras.json").read_text())
         assert modelo["glosas"] == list(glosas), "el modelo del pliegue no tiene las glosas de UAEMex"
         fuera = datos.persona == persona
-        X, yp = datos.X[fuera], y[fuera]
-        base = top1(modelo, X, yp)
+        r = medir_partes(modelo, datos.X[fuera], y[fuera], rng, repeticiones)
         python = np.load(carpeta / "python.npz")
-        r = {"senas": int(fuera.sum()), "top1": base,
-             "top1_de_python": float(np.mean(python["P"].argmax(1) == python["y"]))}
-        for parte in PARTES:
-            valores = [top1(modelo, permutar(X, otra_sena(len(X), rng), parte), yp) for _ in range(repeticiones)]
-            r[parte] = {"top1": float(np.mean(valores)), "caida": float(base - np.mean(valores)),
-                        "desv": float(np.std(valores))}
+        r["top1_de_python"] = float(np.mean(python["P"].argmax(1) == python["y"]))
         por_persona[persona] = r
-        print(persona, {k: (round(v["caida"], 3) if isinstance(v, dict) else v) for k, v in r.items()}, flush=True)
-    media = {p: float(np.mean([r[p]["caida"] for r in por_persona.values()])) for p in PARTES}
+        print(persona, {k: (round(v["caida_top1"], 3) if isinstance(v, dict) else v) for k, v in r.items()}, flush=True)
     resultado = {
         "que_es": __doc__.split("\n\n")[0],
         "modelos": "datos/simulacion_vivo/<persona>/palabras.json (receta de la página sin la persona, sin ITESO)",
         "repeticiones": repeticiones,
         "partes": DESCRIPCION,
-        "caida_media_de_top1": media,
+        "caida_media_de_top1": {p: float(np.mean([r[p]["caida_top1"] for r in por_persona.values()])) for p in PARTES},
+        "por_persona": por_persona,
+        "entorno": entorno(),
+    }
+    if salida:
+        Path(salida).write_text(json.dumps(resultado, indent=1, ensure_ascii=False))
+    return resultado
+
+
+def analizar_pagina(ruta_modelo, ruta_propios, repeticiones=REPETICIONES, salida=SALIDA_PAGINA, semilla=0):
+    """El modelo de la página (con ITESO) sobre el dataset propio de webcam, que nunca vio. Sin
+    recortes en las grabaciones, las 3 extracciones son la normal (como en la página sin búsqueda)."""
+    modelo = json.loads(Path(ruta_modelo).read_text())
+    datos = cargar([Path(ruta_propios)])
+    indice = {g: k for k, g in enumerate(modelo["glosas"])}
+    conocidas = np.array([g in indice for g in datos.glosa])
+    X = np.repeat(datos.X[conocidas][:, None], len(EXTRACCIONES), axis=1)
+    y = np.array([indice[g] for g in datos.glosa[conocidas]])
+    personas = datos.persona[conocidas]
+    rng = np.random.default_rng(semilla)
+    por_persona = {}
+    for persona in sorted(set(personas)):
+        m = personas == persona
+        por_persona[str(persona)] = medir_partes(modelo, X[m], y[m], rng, repeticiones, suyas=np.unique(y[m]))
+        print(persona, {k: (round(v["top1_solo_sus_glosas"], 3) if isinstance(v, dict) else v)
+                        for k, v in por_persona[str(persona)].items()}, flush=True)
+    resultado = {
+        "que_es": "Importancia por permutación del modelo de la página en el dataset propio (webcam, nunca visto).",
+        "modelo": {"archivo": str(ruta_modelo), "huella": huella(ruta_modelo)},
+        "datos": str(ruta_propios),
+        "nota": "top1_solo_sus_glosas elige solo entre las glosas que grabó la persona (27 y 23); top1, entre todas.",
+        "repeticiones": repeticiones,
+        "partes": DESCRIPCION,
         "por_persona": por_persona,
         "entorno": entorno(),
     }
@@ -161,10 +216,15 @@ def analizar(repeticiones=REPETICIONES, salida=SALIDA, semilla=0):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--repeticiones", type=int, default=REPETICIONES)
-    ap.add_argument("--salida", default=str(SALIDA))
+    ap.add_argument("--pagina", help="modelo de la página (modelos/palabras.json): se mide en --propios")
+    ap.add_argument("--propios", default="datos/secuencias_propias.npz")
+    ap.add_argument("--salida")
     args = ap.parse_args()
-    r = analizar(args.repeticiones, args.salida)
-    print(json.dumps(r["caida_media_de_top1"], indent=1, ensure_ascii=False))
+    if args.pagina:
+        analizar_pagina(args.pagina, args.propios, args.repeticiones, args.salida or SALIDA_PAGINA)
+    else:
+        r = analizar(args.repeticiones, args.salida or SALIDA)
+        print(json.dumps(r["caida_media_de_top1"], indent=1, ensure_ascii=False))
 
 
 if __name__ == "__main__":

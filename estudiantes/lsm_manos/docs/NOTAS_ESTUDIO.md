@@ -624,11 +624,28 @@ y el top-1 normal es 0.31 en promedio:
 | Movimiento | 0.30 |
 
 La red se apoya sobre todo en las manos mismas, y casi nada en el movimiento de la muñeca: lo
-mismo que sugerían los pares confundidos. Una razón probable está en los datos de entrenamiento.
-En UAEMex cada seña son unas 13 fotos (de 5 a 33), y el lugar depende de dónde se para cada
-persona. Con eso, el recorrido de la muñeca es poco confiable y la red aprendió a no depender de
-él. Las caídas son un piso, porque solo se cambian los cuadros donde se ve la mano en las dos
-señas. Lo que sigue está en N15 (REPARTO).
+mismo que sugerían los pares confundidos. Las caídas son un piso, porque solo se cambian los
+cuadros donde se ve la mano en las dos señas.
+
+Con `--pagina` se mide igual el modelo publicado (`resultados/importancia_entradas_pagina.json`).
+Ese modelo entrenó también con los videos de ITESO, y se prueba en el dataset propio de webcam,
+que nunca vio y donde el movimiento sí se ve (30 cuadros por segundo). Eligiendo solo entre las
+glosas que grabó cada persona:
+
+| Parte cambiada | p1 | p2 |
+|---|---|---|
+| Nada | 0.39 | 0.43 |
+| Movimiento | 0.39 | 0.42 |
+| Lugar | 0.39 | 0.42 |
+| Otra mano | 0.30 | 0.39 |
+| Orientación | 0.34 | 0.31 |
+| Forma | 0.21 | 0.15 |
+
+Tampoco usa el movimiento: reconoce casi solo por la forma de la mano. Una razón probable está
+en los datos. La mayor parte del entrenamiento son las 249 glosas de UAEMex, con unas 13 fotos
+por seña (de 5 a 33), y el lugar depende de dónde se para cada persona. Con eso el recorrido de
+la muñeca es poco confiable, y a la red le basta la forma para la mayoría de las señas. Lo que
+sigue está en N15 (REPARTO).
 
 **La cara no se ve.** Las 12 glosas que nombran una parte de la cabeza o de la cara (BOCA, OJOS,
 NARIZ, OREJAS…) se aciertan en promedio 0.08, contra 0.39 del resto (Mann-Whitney p = 2e-5). Esa
