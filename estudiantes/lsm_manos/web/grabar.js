@@ -6,7 +6,7 @@ import { cargarDetectores, cicloDeVideo, encenderCamara, HandLandmarker } from "
 import { dibujarEscena } from "./dibujo.js";
 import { leerGlosas } from "./lista_glosas.js";
 import { AVISO_SIN_HOMBROS, faltanHombros, marcoEnVivo } from "./secuencias.js";
-import { Segmentador } from "./segmentador.js";
+import { BAJAR, Segmentador, alturas } from "./segmentador.js";
 
 // La lista del equipo (T5, cambiada el 2026-12-03): lo que ya grabamos (pronombre, verbos,
 // familia, meses y días) más saludos y adjetivos. Todas están en el modelo; HOLA no, y
@@ -28,15 +28,19 @@ const estado = $("estado");
 const sesion = { version: 1, alias: "", inicio: new Date().toISOString(), aspecto: 4 / 3, muestras: [] };
 let cola = []; // glosas pendientes, con repetición
 let segmentador = new Segmentador();
-let hombrosVistos = false; // con hombros creíbles una vez, el centro guardado ya sirve
+let esperarReposo = false; // tras saltar o descartar, no escuchar hasta que bajen las manos
 let recientes = [];
-let centro = null;
+let centro = null; // último centro medido en hombros creíbles (respaldo), o null
 let grabando = false;
 let guardada = true; // ¿ya se descargó todo lo grabado?
 let temporizadorAviso = null;
 let metas = new Map(); // glosa → repeticiones elegidas al empezar
 
 const redondear = (filas) => filas && filas.map((p) => p.map((v) => Math.round(v * 1e5) / 1e5));
+
+/** { t }: ms desde el primer cuadro de la muestra (para el ritmo real), o nada si no hay tiempo. */
+const tiempoDesde = (primero, cuadro) =>
+  (Number.isFinite(cuadro.t) && Number.isFinite(primero.t) ? { t: Math.round(cuadro.t - primero.t) } : {});
 
 /** Las glosas de la lista, o null (y el porqué en pantalla) si hay que corregirla. */
 function leerLista(glosasValidas) {
@@ -92,9 +96,16 @@ function alCuadro(cuadro) {
   if (!grabando) return;
   recientes = [...recientes, cuadro].slice(-MARCO_VENTANA);
   const marco = marcoEnVivo(recientes, aspecto, centro);
-  centro = marco.centro;
-  hombrosVistos ||= Boolean(marco.hombros);
-  if (!hombrosVistos && faltanHombros(recientes, marco)) avisar(AVISO_SIN_HOMBROS);
+  // Igual que en en_vivo.js: solo los hombros cuentan como centro bueno. La estimación sin
+  // cuerpo de una ventana sin manos es [0.5, 0.5] y, guardada como respaldo, desplazaba las
+  // señas siguientes. Con un centro bueno ya guardado no hace falta avisar.
+  centro = marco.hombros ?? centro;
+  if (!centro && faltanHombros(recientes, marco)) avisar(AVISO_SIN_HOMBROS);
+  if (esperarReposo) {
+    // Si se saltó o descartó a media seña, su final no debe empezar la siguiente.
+    if (!alturas(cuadro, marco).every((y) => y > BAJAR)) return;
+    esperarReposo = false;
+  }
   const sena = segmentador.agregar(cuadro, marco);
   $("indicacion").dataset.fase = segmentador.enSena ? "activa" : "reposo";
   if (!sena) return;
@@ -109,6 +120,7 @@ function alCuadro(cuadro) {
     cuadros: sena.map((c) => ({
       cuerpo: redondear(c.cuerpo), manos: c.manos.map(redondear),
       cuerpo3d: redondear(c.cuerpo3d), manos3d: c.manos3d.map(redondear),
+      ...tiempoDesde(sena[0], c),
     })),
   });
   guardada = false;
@@ -123,16 +135,23 @@ function descartarUltima() {
   cola.unshift(ultima.glosa);
   // El ciclo de cámara sigue activo aunque la cola haya terminado. Reanudarlo
   // desde una seña nueva evita mezclar cuadros de la palabra que se estaba haciendo.
-  segmentador = new Segmentador();
+  reiniciarSegmentador();
   grabando = true;
   guardada = false;
   $("descartar").disabled = !sesion.muestras.length;
   mostrarProgreso();
 }
 
+/** Olvida la seña en curso y espera a que bajen las manos para escuchar la siguiente. */
+function reiniciarSegmentador() {
+  segmentador = new Segmentador();
+  esperarReposo = true;
+}
+
 function saltar() {
   const glosa = cola[0];
   cola = cola.filter((g) => g !== glosa);
+  reiniciarSegmentador();
   mostrarProgreso();
 }
 
