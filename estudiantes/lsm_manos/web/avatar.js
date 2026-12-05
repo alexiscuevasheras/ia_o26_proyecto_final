@@ -9,13 +9,14 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 import {
   DEDOS, anatomizar, codoNatural, cruz, escalar, espejo, limitarMuneca, manoRelajada, marcoMano, medio, mezclar,
-  norma, perpendicular, punto, restar, fueraDeElipsoide, separarManos, sumar, unitario,
+  mezclarMano, norma, perpendicular, promediarManos, punto, restar, fueraDeCapsula, fueraDeElipsoide, separarManos, sumar, suavizarEmpuje, unitario,
 } from "./cinematica.js";
 
 // Largo de la palma (muñeca → nudillo del medio) con que se dibuja toda mano. Las
 // grabaciones miden distinto; un poco más grande que la real (~0.09 m) para que la
 // forma se lea a la distancia de la cámara, como en otros avatares de señas.
 const PALMA_AVATAR = 0.105;
+const RADIO_ANTEBRAZO = 0.041; // m, con hombros de 0.36 m (se escala con k)
 // Radio de cada dedo en fracciones de la palma, en su base y en la punta (pulgar a
 // meñique). Entre las dos el dedo se afina igual en cada falange (FINO).
 const RADIO_DEDO = [[0.13, 0.085], [0.105, 0.072], [0.108, 0.074], [0.1, 0.07], [0.088, 0.062]];
@@ -63,10 +64,8 @@ function mediana(valores) {
 
 // ---------- Poses: {cuerpo: [[x,y,z] × n], manos: [izquierda, derecha]} ----------
 
-function mezclarManos(a, b, t) {
-  if (!a || !b) return a ?? b;
-  return a.map((p, i) => mezclar(p, b[i], t));
-}
+// Girando, no punto por punto: mover cada punto en línea recta aplasta una mano que gira (N12).
+const mezclarManos = mezclarMano;
 
 function mezclarPoses(a, b, t) {
   return {
@@ -166,7 +165,8 @@ function rellenarManos(cuadros, br, lado, relajada) {
 
 // Promedio móvil de 3 cuadros. Se probó 5 con pesos triangulares: quitaba más temblor, pero
 // promediar puntos de una mano que gira la encoge (cuadros con la palma aplastada de 20 a 29 %
-// en UAEMex), y anatomizar sacaba de esa mano aplastada una forma «amorfa».
+// en UAEMex), y anatomizar sacaba de esa mano aplastada una forma «amorfa». Desde N12 las
+// manos se promedian por giro y forma (promediarManos), así que ya no se aplastan.
 const PESOS = [1, 1, 1];
 
 /** Promedio móvil con `pesos` (centrado; en los bordes, con los vecinos que haya). */
@@ -185,6 +185,12 @@ function promedioMovil(serie, pesos) {
   });
 }
 
+/** Como promedioMovil, pero promediando giro y forma de cada mano (sin aplastarla al girar). */
+function promedioMovilManos(serie, pesos) {
+  const r = (pesos.length - 1) / 2;
+  return serie.map((actual, i) => actual && promediarManos(pesos.map((_, k) => serie[i + k - r] ?? null), pesos));
+}
+
 /**
  * Quita el temblor de MediaPipe sin borrar el movimiento. La forma de cada mano se suaviza
  * respecto a su muñeca y se vuelve a poner en la muñeca del cuerpo ya suavizada: así la mano
@@ -194,7 +200,7 @@ function suavizar(cuadros, esqueleto) {
   const cuerpo = promedioMovil(cuadros.map((c) => c.cuerpo), PESOS);
   const salida = cuadros.map((c, i) => ({ cuerpo: cuerpo[i], manos: [null, null] }));
   for (const br of Object.values(esqueleto.brazos)) {
-    const formas = promedioMovil(cuadros.map((c) => c.manos[br.mano]?.map((p) => restar(p, c.manos[br.mano][0]))), PESOS);
+    const formas = promedioMovilManos(cuadros.map((c) => c.manos[br.mano]?.map((p) => restar(p, c.manos[br.mano][0]))), PESOS);
     cuadros.forEach((c, i) => {
       if (c.manos[br.mano]) salida[i].manos[br.mano] = formas[i].map((q) => sumar(q, cuerpo[i][br.muneca]));
     });
@@ -399,6 +405,7 @@ function crearCuerpo(escena) {
     })),
     manos: [crearMano(escena, materiales), crearMano(escena, materiales)],
     alfasCodo: [null, null], // el codo de cada brazo en el cuadro anterior, para que no salte
+    empujesCapsula: [null, null], // empuje de cada mano fuera del antebrazo ajeno en el cuadro anterior
   };
 }
 
@@ -460,7 +467,18 @@ function actualizarCuerpo(partes, pose, esqueleto) {
   };
   for (const b of brazos) if (b.mano) mover(b, fueraDeElipsoide(b.mano.puntos, cara));
   if (brazos.every((b) => b.mano)) {
+    // Primero cada mano fuera del antebrazo del otro brazo (con el empuje acotado y suavizado) y
+    // luego las manos entre sí. Se probó también recordar la dirección de separación del cuadro
+    // anterior: hacía brincar la muñeca al soltarla (brazos a más de 5 m/s de 0 a 21), así que no (N12).
+    brazos.forEach((b, i) => {
+      const otro = brazos[1 - i];
+      const empuje = suavizarEmpuje(fueraDeCapsula(b.mano.puntos, otro.codo, otro.muneca, RADIO_ANTEBRAZO * k), partes.empujesCapsula[i]);
+      partes.empujesCapsula[i] = empuje;
+      mover(b, empuje);
+    });
     separarManos(brazos[0].mano.puntos, brazos[1].mano.puntos).forEach((d, i) => mover(brazos[i], d));
+  } else {
+    partes.empujesCapsula = [null, null];
   }
 
   brazos.forEach(({ lado, br, hombro, codo, muneca, mano }, i) => {
@@ -471,7 +489,7 @@ function actualizarCuerpo(partes, pose, esqueleto) {
     colocarEsfera(piezas.hombro, sumar(articulacion, [0, -0.01 * k, 0]), 0.05 * k);
     colocarSegmento(piezas.brazo, articulacion, codo, 0.048 * k);
     colocarEsfera(piezas.codo, codo, 0.046 * k);
-    colocarSegmento(piezas.antebrazo, codo, muneca, 0.041 * k);
+    colocarSegmento(piezas.antebrazo, codo, muneca, RADIO_ANTEBRAZO * k);
     colocarEsfera(piezas.muneca, muneca, 0.041 * FINO * k);
     // Puño de la manga a medio antebrazo: la manga es corta, el resto es piel.
     colocarSegmento(piezas.puno, codo, mezclar(codo, muneca, 0.18), 0.043 * k);

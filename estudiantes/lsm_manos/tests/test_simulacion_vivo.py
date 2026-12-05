@@ -76,5 +76,36 @@ def test_vocabulario_reducido_elige_solo_entre_las_glosas_permitidas():
     assert top1_en_vocabulario(P, y, [0, 1, 2]) == pytest.approx(1 / 4)
 
 
-def test_la_lista_de_grabar_tiene_50_glosas():
-    assert len(lista_de_grabar()) == 50
+def test_la_lista_de_grabar_es_la_de_t5_y_todas_existen():
+    import json
+    from pathlib import Path
+    lista = lista_de_grabar()
+    assert len(lista) == len(set(lista)) == 39
+    vocabulario = json.loads((Path(__file__).resolve().parent.parent / "web" / "vocabulario.json").read_text())
+    assert set(lista) <= set(vocabulario["glosas"]), "el grabador rechaza las que no están en el vocabulario"
+
+
+def test_vocabulario_reducido_mide_la_lista_anterior_con_los_mismos_datos(tmp_path, monkeypatch):
+    import json
+    from lsm.palabras import simulacion_vivo as sv
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sv, "CARPETA", tmp_path / "sim")
+    (tmp_path / "web").mkdir()
+    (tmp_path / "web" / "grabar.js").write_text("const PREDETERMINADAS = `A B`;")
+    base = tmp_path / "sim" / "uaemex-07"
+    base.mkdir(parents=True)
+    P = np.array([[.2, .5, .3], [.1, .6, .3], [.5, .1, .4], [.3, .3, .4]])
+    np.savez(base / "python.npz", P=P, y=np.array([0, 1, 2, 2]), glosas=np.array(["A", "B", "C"]))
+    (base / "indice.json").write_text(json.dumps({"senas": []}))
+    anterior = tmp_path / "anterior.json"
+    anterior.write_text(json.dumps({"vocabulario": ["B", "C"], "fuera_del_modelo": ["Z"]}))
+    sv.vocabulario_reducido(["cuadros"], tmp_path / "salida.json", anterior)
+    r = json.loads((tmp_path / "salida.json").read_text())
+    # Lista nueva {A, B}: cuentan las señas 0 y 1; la 0 elige B (0.5 > 0.2) y falla, la 1 acierta.
+    assert r["vocabulario"] == ["A", "B"]
+    assert r["media"]["python"]["vocabulario"] == pytest.approx(0.5)
+    # Lista anterior {B, C} con las mismas probabilidades: cuentan 1, 2 y 3, y aciertan las tres.
+    assert r["lista_anterior"]["vocabulario"] == ["B", "C"]
+    assert r["lista_anterior"]["fuera_del_modelo"] == ["Z"]
+    assert r["lista_anterior"]["media"]["python"]["vocabulario"] == pytest.approx(1.0)
+    assert r["lista_anterior"]["media"]["python"]["todas"] == r["media"]["python"]["todas"]
