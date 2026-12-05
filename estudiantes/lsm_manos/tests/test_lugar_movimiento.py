@@ -184,3 +184,31 @@ def test_base_no_se_reentrena_en_uaemex():
     tareas = p13.tareas_de(["base", "A"], ["uaemex-01"])
     assert ("base", p13.WEBCAM) in tareas or p13.archivo("base", p13.WEBCAM).exists()
     assert ("base", "uaemex-01") not in tareas
+
+
+def test_la_prueba_por_celdas_no_confunde_una_glosa_con_muchas_senas():
+    """50 celdas de 10 repeticiones: si solo una celda pasa de fallar a acertar (10 señas, +0.02),
+    no hay evidencia (p = 1); si mejoran 20 celdas y ninguna empeora, sí."""
+    persona = np.repeat(np.array(["p1"] * 25 + ["p2"] * 25), 10)
+    glosa = np.repeat(np.tile(np.arange(25), 2), 10)
+    base = np.zeros(500, bool)
+    una = base.copy()
+    una[:10] = True
+    r = p13.prueba_por_celdas(base, una, persona, glosa, volteos=2000)
+    assert r["celdas"] == 50 and r["celdas_que_mejoran"] == 1 and r["p"] == 1.0
+    p_mcnemar = p13.mcnemar(base, una)[2]
+    assert p_mcnemar < 0.01, "McNemar sobre señas sí la daría por buena"
+    veinte = base.copy()
+    veinte[:200:10] = True  # una seña más en 20 celdas
+    r = p13.prueba_por_celdas(base, veinte, persona, glosa, volteos=2000)
+    assert r["celdas_que_mejoran"] == 20 and r["p"] < 0.01
+    assert p13.prueba_por_celdas(base, base, persona, glosa, volteos=100)["p"] == 1.0
+
+
+def test_otra_mano_no_se_lleva_la_nariz():
+    from lsm.palabras import importancia_entradas as ie
+    X = np.random.default_rng(8).normal(0, 1, (4, 2, 3, D + CANALES_NARIZ))
+    j = np.array([1, 0, 3, 2])
+    Y = ie.permutar(X, j, "otra_mano")
+    np.testing.assert_array_equal(Y[..., D:], X[..., D:])
+    np.testing.assert_array_equal(Y[..., POR_MANO:2 * POR_MANO], X[j][..., POR_MANO:2 * POR_MANO])

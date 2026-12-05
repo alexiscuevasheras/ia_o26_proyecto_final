@@ -24,8 +24,15 @@ PROTOCOLO (fijado antes de entrenar; no se cambia después de ver resultados):
   P9); base es el candidato de P9 (datos/p9_confirmacion_cache; la simulación en vivo comprobó que
   este código lo reproduce).
 - REGLA: una variante PASA si (a) en el dataset propio su top-1 sube al menos MEJORA_WEBCAM (0.02)
-  contra base con McNemar p < 0.05 (señas pareadas), y (b) en UAEMex 01–06 su top-1 medio no baja
-  más de TOLERANCIA_UAEMEX (0.005) contra base. Es la regla de N14.
+  contra base, ninguna de las dos personas baja, y la prueba de signos permutados sobre las celdas
+  persona × glosa da p < 0.05 (prueba_por_celdas); y (b) en UAEMex 01–06 su top-1 medio no baja
+  más de TOLERANCIA_UAEMEX (0.005) contra base.
+  Cambio del 2026-12-04, antes de ver ningún resultado (el entrenamiento estaba corriendo y no
+  había terminado ningún pliegue): la primera versión pedía McNemar p < 0.05 sobre las 500 señas,
+  como N14. La revisión mostró que no son independientes: son 50 celdas (persona, glosa) de 10
+  repeticiones grabadas seguidas, y con eso una sola celda que cambia (10 señas, justo el +0.02)
+  ya daba p < 0.001; dos modelos que solo difieren en la semilla de una TCN pasaban la regla.
+  McNemar se sigue reportando, pero no decide.
 - Se entrenan A y B; AB (las dos juntas) solo si las dos pasan. Gana la que pase con mayor top-1 en
   el dataset propio; si ninguna pasa, no se adopta nada y se reporta igual.
 - CONFIRMACIÓN, una sola vez: la ganadora en UAEMex 07–09 con la guarda (b). Antes de exportarla a la
@@ -65,6 +72,7 @@ SALIDA = Path("resultados/p13_lugar_movimiento.json")
 TAPAR = 0.25
 MEJORA_WEBCAM = 0.02
 P_MAXIMA = 0.05
+VOLTEOS = 100_000  # permutaciones de signos de la prueba por celdas
 TOLERANCIA_UAEMEX = 0.005
 REPETICIONES = 3
 PARTES = ("movimiento", "trayectoria", "lugar", "forma", "orientacion")
@@ -169,6 +177,21 @@ def mcnemar(antes, despues):
     return mejoran, empeoran, float(min(1.0, 2 * cola))
 
 
+def prueba_por_celdas(bien_base, bien, persona, glosa, volteos=VOLTEOS, semilla=0):
+    """Prueba de signos permutados, de dos colas, sobre la diferencia media de acierto por celda
+    (persona, glosa): cada celda junta las repeticiones de una glosa de una persona, que no son
+    independientes entre sí. Bajo la hipótesis nula cada celda puede cambiar de signo."""
+    celdas = sorted(set(zip(persona, glosa)))
+    d = np.array([np.mean(bien[(persona == p) & (glosa == g)]) - np.mean(bien_base[(persona == p) & (glosa == g)])
+                  for p, g in celdas])
+    medida = abs(d.mean())
+    signos = np.random.default_rng(semilla).choice([-1.0, 1.0], size=(volteos, len(d)))
+    al_azar = np.abs((signos * d).mean(axis=1))
+    p = (1 + int(np.sum(al_azar >= medida - 1e-12))) / (1 + volteos)
+    return {"celdas": len(d), "celdas_que_mejoran": int(np.sum(d > 0)), "celdas_que_empeoran": int(np.sum(d < 0)),
+            "diferencia_media": float(d.mean()), "p": float(p)}
+
+
 def leer_webcam(variante):
     if not archivo(variante, WEBCAM).exists():
         return None
@@ -213,14 +236,19 @@ def evaluar_variante(variante, base_webcam, base_uaemex, pliegues):
     bien = leido["P"].argmax(1) == leido["y"]
     assert np.array_equal(leido["y"], base_webcam["y"]), "las señas del dataset propio no coinciden con base"
     mejoran, empeoran, p = mcnemar(bien_base, bien)
+    personas = leido["persona"]
+    celdas = prueba_por_celdas(bien_base, bien, personas, leido["y"])
+    por_persona = {q: float(bien[personas == q].mean() - bien_base[personas == q].mean()) for q in sorted(set(personas))}
     webcam = {"top1": float(bien.mean()), "diferencia": float(bien.mean() - bien_base.mean()),
-              "mejoran": mejoran, "empeoran": empeoran, "p_mcnemar": p}
+              "diferencia_por_persona": por_persona, "prueba_por_celdas": celdas,
+              "mcnemar_solo_informativo": {"mejoran": mejoran, "empeoran": empeoran, "p": p}}
     diferencia_uaemex = float(np.mean(list(uaemex.values())) - np.mean(list(base_uaemex.values())))
     r = {"webcam": webcam, "uaemex": {"por_persona": uaemex, "top1_medio": float(np.mean(list(uaemex.values()))),
                                       "diferencia": diferencia_uaemex},
          "importancia_webcam": importancia_webcam(leido)}
     if variante != "base":
-        r["pasa"] = bool(webcam["diferencia"] >= MEJORA_WEBCAM and p < P_MAXIMA and diferencia_uaemex >= -TOLERANCIA_UAEMEX)
+        r["pasa"] = bool(webcam["diferencia"] >= MEJORA_WEBCAM - 1e-9 and min(por_persona.values()) >= -1e-9
+                         and celdas["p"] < P_MAXIMA and diferencia_uaemex >= -TOLERANCIA_UAEMEX - 1e-9)
     return r
 
 
@@ -254,9 +282,14 @@ def seleccionar():
     for v, r in resultados.items():
         w, u = r["webcam"], r["uaemex"]
         mov = np.mean([x["movimiento"]["caida"] for x in r["importancia_webcam"].values()])
-        print(f"{v:5s} webcam {w['top1']:.3f} (Δ {w['diferencia']:+.3f}, {w['mejoran']}↑ {w['empeoran']}↓, p {w['p_mcnemar']:.3g})"
+        c = w["prueba_por_celdas"]
+        print(f"{v:5s} webcam {w['top1']:.3f} (Δ {w['diferencia']:+.3f}, por persona "
+              f"{', '.join(f'{d:+.3f}' for d in w['diferencia_por_persona'].values())}, celdas {c['celdas_que_mejoran']}↑ "
+              f"{c['celdas_que_empeoran']}↓ p {c['p']:.3g})"
               f"  UAEMex 01–06 {u['top1_medio']:.3f} (Δ {u['diferencia']:+.4f})  caída por movimiento {mov:+.3f}"
               + (f"  pasa {r['pasa']}" if "pasa" in r else ""))
+    if not {"A", "B"} <= set(resultados):
+        raise SystemExit("faltan A o B: la regla las compara a las dos antes de elegir")
     pasan = [v for v in ("A", "B", "AB") if resultados.get(v, {}).get("pasa")]
     falta_ab = "A" in pasan and "B" in pasan and "AB" not in resultados
     ganadora = None if falta_ab or not pasan else max(pasan, key=lambda v: resultados[v]["webcam"]["top1"])
@@ -265,7 +298,7 @@ def seleccionar():
     guardar_clave(SALIDA, "seleccion", {
         "protocolo": __doc__.split("PROTOCOLO")[1].split("Uso (")[0].strip(),
         "uaemex": list(SELECCION), "webcam": "dataset propio (p1, p2)", "nunca_cargadas": ["uaemex-10", "uaemex-11"],
-        "mejora_webcam": MEJORA_WEBCAM, "p_maxima": P_MAXIMA, "tolerancia_uaemex": TOLERANCIA_UAEMEX, "tapar": TAPAR,
+        "mejora_webcam": MEJORA_WEBCAM, "p_maxima": P_MAXIMA, "volteos": VOLTEOS, "tolerancia_uaemex": TOLERANCIA_UAEMEX, "tapar": TAPAR,
         "repeticiones_importancia": REPETICIONES, "variantes": resultados, "pendiente_ab": falta_ab, "ganadora": ganadora})
     print("ganadora:", ganadora)
 
