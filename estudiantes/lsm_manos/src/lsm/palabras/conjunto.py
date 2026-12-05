@@ -77,9 +77,12 @@ def personas_de(z):
     return np.array([f"{d}-{p}" for d, p in zip(z["dataset"], z["persona"])])
 
 
+DATASETS_CON_GLOSA = ("propio", "conadis")  # su clase ya es la glosa
+
+
 def glosa_de(vocabulario, dataset, clase):
-    """En el dataset propio la clase ya es la glosa."""
-    return clase if dataset == "propio" else vocabulario[(dataset, clase)]["glosa"]
+    """En el dataset propio y en CONADIS la clase ya es la glosa."""
+    return clase if dataset in DATASETS_CON_GLOSA else vocabulario[(dataset, clase)]["glosa"]
 
 
 def dominancia_por_persona(z, personas, centros=None):
@@ -98,7 +101,7 @@ def centros_por_persona(z, personas):
     propio, donde cada persona se grabó con la cámara fija; sirve de respaldo a
     las señas en que no hubo ningún cuadro con hombros plausibles. En ITESO
     (teléfono en mano) no aplica y se devuelve {}."""
-    if z["dataset"][0] == "iteso":
+    if z["dataset"][0] in ("iteso", "conadis"):  # CONADIS: cada video tiene su propio recorte
         return {}
     centros = {}
     todos = cortes(z)

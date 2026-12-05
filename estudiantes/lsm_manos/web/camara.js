@@ -98,6 +98,7 @@ export function cicloDeVideo(video, [detectorManos, detectorCuerpo, detectorReco
         const t = performance.now();
         const rManos = detectorManos.detectForVideo(video, t);
         const cuadro = cuadroDe(rManos, detectorCuerpo.detectForVideo(video, t), video.videoWidth / video.videoHeight);
+        cuadro.t = t; // ms (performance.now): el ritmo real, que la cámara no garantiza a 30 fps
         if (detectorRecortes) {
           cuadro.manosRecortes = manosConRecortes(detectorRecortes, video, rManos, cuadro, lienzoRecorte,
             enSena(), alDecidirRecortes, decidirRecortes);
