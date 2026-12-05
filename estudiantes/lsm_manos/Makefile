@@ -21,7 +21,7 @@ revisar-demo:
 modelos:
 	PYTHONPATH=src python3 -m lsm.descargar_modelos
 
-docker: modelos
+docker:
 	docker compose up --build
 
 resumen:
