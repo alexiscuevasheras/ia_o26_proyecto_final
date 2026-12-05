@@ -35,10 +35,10 @@ def verificar(ruta, nombre):
         raise ValueError(f"{nombre}: SHA-256 no coincide con LEEME 2.2")
 
 
-def descargar(destino=RAIZ / "modelos", base=BASE):
+def descargar(destino=RAIZ / "modelos", base=BASE, nombres=MODELOS):
     destino = Path(destino)
     destino.mkdir(parents=True, exist_ok=True)
-    for nombre in MODELOS:
+    for nombre in nombres:
         ruta = destino / nombre
         if ruta.exists():
             try:

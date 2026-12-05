@@ -329,7 +329,7 @@ Todos los números están en el README y en `resultados/p*.json`.
 
 ### La lección de P6: separar las causas del error
 
-Con personas nuevas (P1, extracción original) la GRU acertaba 0.107 en UAEMex. Hay al menos tres explicaciones
+Con personas nuevas (P1, extracción de P7) la GRU acierta 0.146 en UAEMex. Hay al menos tres explicaciones
 posibles y cada una pide un remedio distinto:
 
 | Si el problema fuera… | …con personas conocidas esperaríamos | Remedio |
@@ -338,13 +338,13 @@ posibles y cada una pide un remedio distinto:
 | pocos ejemplos por glosa | acierto alto en ITESO completo, bajo con pocos | más datos |
 | la calidad de los datos | acierto bajo aun con personas conocidas | otros datos o mejor extracción |
 
-Resultado (extracción original): UAEMex 0.090 con personas conocidas (igual que con nuevas);
-ITESO 0.984, y 0.876 con solo 7 ejemplos por glosa. Lo que más pesa en UAEMex es la calidad de los datos (MediaPipe no
+Resultado con la extracción de P7 (`resultados/p6_personas_conocidas.json`): UAEMex 0.121 con personas conocidas;
+ITESO 0.974, y 0.876 con solo 7 ejemplos por glosa. Lo que más pesa en UAEMex es la calidad de los datos (MediaPipe no
 ve mano en el 27 % de los cuadros), aunque P6 no separa del todo el número de glosas (249 contra
 42) ni que en ITESO la misma persona repite cada seña.
 
 Moraleja: antes de cambiar la red, mide dónde está el error. Un 10 % podía leerse como «la GRU es
-mala»; P6 muestra que con buenos datos la misma GRU llega a 98 %.
+mala»; P6 muestra que con datos de ITESO y personas conocidas la GRU llega a 97.4 %.
 
 ### P7: atacar la causa que P6 señaló
 
@@ -387,7 +387,7 @@ cambio se fijó antes: Wilcoxon p < 0.05 contra la variante de la que sale.
 | + geometría de la mano | 0.210 ± 0.072 |
 | + apagar 15 % de cuadros de mano al entrenar | 0.230 ± 0.072 |
 | + cabeza lineal (mitad y mitad) | 0.253 ± 0.084 |
-| 6 GRU (3 al revés) + cabeza lineal con aumento: **modelo de la página** | **0.276 ± 0.090** (top-5 0.493; mejoran las 9 personas) |
+| 6 GRU (3 al revés) + cabeza lineal con aumento: **modelo P8** | **0.276 ± 0.090** (top-5 0.493; mejoran las 9 personas) |
 
 Probado y descartado (una semilla, contra la GRU con geometría y cuadros apagados, 0.183):
 100 épocas 0.183, aumento el doble de fuerte 0.190, apagar 30 % 0.194; ninguno con p < 0.05.
@@ -428,9 +428,9 @@ persona (reentrenar V y c, convexo) funciona igual que antes, ahora sobre todo e
 
 Buscar las manos que faltan en recortes donde se ven el doble de grandes baja los cuadros sin
 mano de 15.1 % a 3.9 %, y el ensamble sube a 0.296. Pero solo mejoran 5 de 9 personas (p = 0.16).
-La regla dice que no, y hay dos razones más para esperar: las manos nuevas pueden incluir
-detecciones falsas, y la cámara en vivo no hace recortes (la persona está más cerca y la mano
-se ve grande), así que entrenar con ellos cambiaría los datos respecto a la demo. Leer las fotos
+La regla de P8 dice que no; las manos nuevas pueden incluir detecciones falsas.
+Después, P9 sí adoptó las extracciones múltiples, y `web/camara.js` busca en seis recortes
+cuando falta una mano cuya muñeca se ve. Leer las fotos
 como video (seguimiento de MediaPipe) no recuperó manos (16.1 % → 16.5 % sin mano, tamiz de
 `resultados/p8_tamiz.json`).
 
@@ -442,10 +442,9 @@ como video (seguimiento de MediaPipe) no recuperó manos (16.1 % → 16.5 % sin 
 3. Los tramos de la cabeza lineal se eligieron mirando esta misma validación. ¿Por qué eso hace
    el 0.276 algo optimista, y qué número lo confirmaría sin trampa?
 
-Nota: la página entrena el ensamble también con ITESO (31 glosas más). Calibrado con P5
-(`resultados/p5_no_se_pagina.json`), acierta 0.229 de las señas de UAEMex de personas nuevas,
-contra 0.110 de la GRU sola con ITESO, y sale mucho mejor calibrado de origen (ECE 0.110 contra
-0.433): promediar modelos también suaviza la confianza exagerada de cada uno.
+Nota histórica: P8 fue reemplazado por P9 como modelo de la página. El resultado vigente de P5
+con ese ensamble está en `resultados/p5_no_se_pagina.json`: top-1 0.350 en UAEMex de personas
+nuevas y ECE 0.052 sin calibrar.
 
 ## Hito 8 · Elegir sin hacer trampa: tres familias de mejoras y una confirmación (2026-11-29)
 
@@ -549,8 +548,40 @@ misma capa de salida; la adaptación a la persona reentrena V y c sobre ese r pr
    extracciones? ¿Se pierde la mejora del entrenamiento con 3 extracciones?
 
 Nota: con ITESO en el entrenamiento (el modelo de la página; `resultados/p5_no_se_pagina.json`,
-rehecho con P9) acierta 0.350 de las señas de UAEMex de personas nuevas, contra 0.229 del de P8.
-Su ECE sin calibrar ya es 0.052; con la temperatura elegida sin trampa queda en 0.063, así que
-calibrar casi no aporta. En vivo la página solo busca en recortes cuando falta una mano cuya
+rehecho con P9) acierta 0.350 de las señas de UAEMex de personas nuevas.
+Su ECE sin calibrar ya es 0.052; con la temperatura elegida en validación queda en 0.063, así que
+calibrar casi no aporta. El umbral operativo 0.30 se eligió viendo los mismos datos de
+01–09 usados durante el desarrollo: su cobertura y exactitud son exploratorias.
+En vivo la página solo busca en recortes cuando falta una mano cuya
 muñeca se ve (en UAEMex se buscaba en toda foto con menos de dos manos): en reposo las manos
 quedan fuera de cuadro y buscar ahí costaría 6 detecciones por cuadro sin nada que hallar.
+
+## Hito 9 · Del clip a la cámara continua (2026-12-03)
+
+### Qué hicimos y qué significa
+
+`resultados/simulacion_vivo.json` distingue dos modos con fotos de UAEMex 07–09 y Chrome
+sin interfaz. Con cortes exactos y puntos extraídos, el modelo JavaScript alcanza top-1
+0.309. Al dejar que el segmentador encuentre los cortes, el modo «cuadros» da 0.193 y
+el modo que simula una cámara de 15 fotos/s da 0.120. Las personas 07–09 ya participaron
+en P9; estas cifras diagnostican la tubería, no son evaluación final ni webcam física.
+
+B6 usa `resultados/diagnostico_cortes.json`: seleccionó parámetros con 01–04 y comprobó
+sin reajuste en 05–06. Con la regla nueva, el costo de omisiones + fragmentaciones +
+2 × fusiones bajó de 180 a 154 en selección y de 105 a 88 en comprobación; en 05–06
+las fusiones bajaron de 8 a 6. La regla está en `web/segmentador.js`, pero queda medir
+reconocimiento y cortes con cámara antes de cerrar B6. Como 05–06 ya se habían usado,
+la comprobación es exploratoria.
+
+El umbral 0.30 de «no sé» se publicó el 2 de diciembre en `modelos/palabras.json`.
+`resultados/p5_no_se_pagina.json` registra su curva; la elección usó personas 01–09,
+por lo que falta medir cobertura y exactitud entre respuestas en sesiones nuevas de N4.
+La misma fecha se añadió aviso de hombros fuera de cuadro a la página y al grabador,
+se filtraron manos falsas lejos de los brazos y se mejoró el encuadre y movimiento del
+avatar. Ninguno de esos cambios reemplaza la evaluación humana pendiente.
+
+### Tres preguntas (contestar sin ver el código)
+
+1. ¿Por qué 0.309 con cortes exactos puede bajar a 0.193 cuando hay que segmentar?
+2. ¿Qué demuestran las cifras de B6 sobre puntos extraídos, y qué prueba con cámara falta?
+3. ¿Por qué el umbral 0.30 necesita sesiones nuevas antes de afirmar su cobertura real?

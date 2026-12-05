@@ -8,4 +8,4 @@ services:
       - path: .env
         required: false
     volumes:
-      - ./modelos:/app/modelos:ro
+      - ./modelos:/app/modelos
