@@ -451,16 +451,46 @@ def primera_respuesta(vivo, indice):
 
 
 def lista_de_grabar():
-    """Las 50 glosas que propone web/grabar.js: elegidas por utilidad, antes de ver resultados."""
+    """La lista que propone web/grabar.js. Hasta el 2026-12-03 eran 50 glosas cotidianas
+    (resultados/simulacion_vivo_vocabulario.json); ahora es la lista del equipo de T5."""
     codigo = Path("web/grabar.js").read_text()
     return codigo.split("PREDETERMINADAS = `")[1].split("`")[0].split()
 
 
-def vocabulario_reducido(corridas, salida):
+def lista_de_resultado(ruta):
+    """La lista completa que usó un json anterior de vocabulario-reducido (las glosas que el
+    modelo tenía y las que no)."""
+    r = json.loads(Path(ruta).read_text())
+    return r["vocabulario"] + r["fuera_del_modelo"]
+
+
+def vocabulario_reducido(corridas, salida, anterior=None):
     """Misma simulación, pero la página elige solo entre las glosas de grabar.js que el modelo
-    conoce (enmascarar las demás). No reentrena ni vuelve a correr el navegador."""
-    lista = lista_de_grabar()
-    por_persona = {}
+    conoce (enmascarar las demás). No reentrena ni vuelve a correr el navegador. Con `anterior`
+    (un json de vocabulario-reducido) mide también la lista de ese json con las MISMAS corridas:
+    así las dos listas se comparan en igualdad de condiciones."""
+    resultado = {
+        "que_es": "Top-1 de la simulación en vivo si la página eligiera solo entre las glosas de la lista "
+                  "de web/grabar.js, frente a elegir entre todas.",
+        **_en_vocabulario(lista_de_grabar(), corridas),
+    }
+    senas = resultado["media"].get("senas_en_el_vocabulario") or 0
+    resultado["protocolo"] = (
+        f"Pliegues de «simulacion_vivo modelo» y corridas {', '.join(corridas)} (uaemex-07 a 09, que ya se "
+        "usaron para confirmar P9 y para la simulación: número exploratorio). Las listas se fijaron antes de "
+        f"medir y no se eligió nada con estos datos. Cada persona aporta ~{senas:.0f} señas del vocabulario: "
+        "el intervalo es ancho.")
+    if anterior:
+        resultado["lista_anterior"] = {"de": str(anterior), **_en_vocabulario(lista_de_resultado(anterior), corridas)}
+    resultado["entorno"] = entorno()
+    Path(salida).write_text(json.dumps(resultado, indent=2, ensure_ascii=False))
+    print(json.dumps({"lista": resultado["media"]} | (
+        {"lista_anterior": resultado["lista_anterior"]["media"]} if anterior else {}), indent=1, ensure_ascii=False))
+
+
+def _en_vocabulario(lista, corridas):
+    """Top-1 de Python y de cada corrida eligiendo entre todas las glosas o solo entre `lista`."""
+    por_persona, glosas = {}, []
     for persona in PERSONAS:
         base = carpeta(persona)
         if not (base / "python.npz").exists():
@@ -479,21 +509,10 @@ def vocabulario_reducido(corridas, salida):
                 r[nombre] = {"todas": top1_en_vocabulario(respuestas, y, range(len(glosas))),
                              "vocabulario": top1_en_vocabulario(respuestas, y, indices)}
         por_persona[persona] = r
-    resultado = {
-        "que_es": "Top-1 de la simulación en vivo si la página eligiera solo entre las glosas de la lista "
-                  "de web/grabar.js, frente a elegir entre todas.",
-        "vocabulario": [g for g in lista if g in glosas],
-        "fuera_del_modelo": [g for g in lista if g not in glosas],
-        "protocolo": "Mismos pliegues y corridas de resultados/simulacion_vivo.json (uaemex-07 a 09, que ya se "
-                     "usaron para confirmar P9 y para la simulación: número exploratorio). La lista se fijó por "
-                     "utilidad antes de medir y no se eligió nada con estos datos. Cada persona aporta ~42 señas "
-                     "del vocabulario: el intervalo es ancho.",
-        "por_persona": por_persona,
-        "media": _medias(por_persona),
-        "entorno": entorno(),
-    }
-    Path(salida).write_text(json.dumps(resultado, indent=2, ensure_ascii=False))
-    print(json.dumps(resultado["media"], indent=1, ensure_ascii=False))
+    return {"vocabulario": [g for g in lista if g in glosas],
+            "fuera_del_modelo": [g for g in lista if g not in glosas],
+            "por_persona": por_persona,
+            "media": _medias(por_persona)}
 
 
 def _medias(por_persona):
@@ -527,6 +546,7 @@ def main():
     vr = sub.add_parser("vocabulario-reducido")
     vr.add_argument("--corridas", nargs="+", default=["cuadros", "camara_x2"])
     vr.add_argument("--salida", default="resultados/simulacion_vivo_vocabulario.json")
+    vr.add_argument("--anterior", help="json de vocabulario-reducido cuya lista se mide también, con las mismas corridas")
     b7 = sub.add_parser("comparar-b7")
     b7.add_argument("--salida", default="resultados/b7_recortes.json")
     args = ap.parse_args()
@@ -539,7 +559,7 @@ def main():
     elif args.orden == "preparar-b7":
         preparar_b7(args.persona, args.senas)
     elif args.orden == "vocabulario-reducido":
-        vocabulario_reducido(args.corridas, args.salida)
+        vocabulario_reducido(args.corridas, args.salida, args.anterior)
     elif args.orden == "comparar-b7":
         escribir_b7(args.salida)
     else:
