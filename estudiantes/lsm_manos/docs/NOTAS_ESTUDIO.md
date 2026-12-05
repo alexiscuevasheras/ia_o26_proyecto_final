@@ -556,6 +556,131 @@ En vivo la página solo busca en recortes cuando falta una mano cuya
 muñeca se ve (en UAEMex se buscaba en toda foto con menos de dos manos): en reposo las manos
 quedan fuera de cuadro y buscar ahí costaría 6 detecciones por cuadro sin nada que hallar.
 
+## N8 · Qué señas confunde el modelo (2026-12-04)
+
+`src/lsm/palabras/analizar_errores.py` → `resultados/errores_por_glosa.json`. No entrena nada:
+junta las probabilidades que P9 ya guardó por persona (cada una de un modelo que no vio a esa
+persona) con los pesos del candidato congelado, que es la receta de la página. La media por
+persona da exactamente la de la confirmación de P9 (0.309 en 07–09, 0.373 en 01–09). Por glosa
+se usan los 9 pliegues, porque 07–09 solos dan unas 3 señas por glosa.
+
+**Lo que salió.** De 249 glosas, 30 no se aciertan nunca y ninguna siempre (la mejor, 8 de 9).
+La dificultad de cada glosa se repite en parte entre grupos de personas: el acierto por glosa de
+01–06 y el de 07–09 se correlacionan (Spearman 0.45, p = 5e-14). Pero quién hace la seña también
+pesa mucho: con la misma receta, la persona 07 acierta 0.15 y la 05, 0.47.
+
+**En qué se parecen los pares que confunde.** Una seña se describe con unos cuantos parámetros:
+la forma de la mano, su orientación, el lugar y el movimiento. Para cada glosa se midió cada uno
+en los puntos de UAEMex, más cuántas veces se ve la otra mano:
+- la **forma** sin importar cómo está girada la mano (los 30 números de geometría: flexión de
+  cada dedo y distancias entre puntas);
+- la **orientación**: hacia dónde apuntan los dedos y la palma;
+- el **lugar** medio de la muñeca respecto a los hombros;
+- el **movimiento**: el recorrido de la muñeca sin su lugar medio.
+
+Cada par de glosas recibe un percentil por componente: 0 es el par más parecido del vocabulario y
+0.5 es como uno al azar. En los ~31 mil pares, los 164 que el modelo confunde dos veces o más se
+parecen más que los que nunca confunde, en las cinco componentes. La medida es el AUC: la
+probabilidad de que un par confundido sea más parecido que uno no confundido.
+
+| Componente | AUC |
+|---|---|
+| Orientación | 0.75 |
+| Forma | 0.75 |
+| Lugar | 0.65 |
+| Cuántas manos se ven | 0.64 |
+| Movimiento | 0.61 |
+
+Los pares comparten glosas y no son independientes, así que se probó revolviendo las glosas. En
+1000 revueltas, el 95 % de los AUC al azar quedó abajo de 0.54 y ninguno llegó a los medidos
+(p ≤ 0.001). Es una asociación, no una prueba de qué usa la red por dentro. Pero es coherente con
+su entrada: de los 63 números de cada mano, 60 son sus puntos sin girar (llevan forma y orientación
+juntas) y solo 2 el lugar, y todos los miembros del ensamble agregan los 30 de geometría. Ejemplos
+(percentiles en el orden forma, orientación, lugar, movimiento):
+- **MAMÁ ↔ MUDO** se parecen en todo: 0.03, 0.15, 0.15, 0.02, y también en cuántas manos se ven (0.01).
+- **AUTOBÚS ↔ ESCUCHAR**: 0.04, 0.04, 0.17, 0.00.
+- **VASO ↔ VIDRIO** (6 errores): 0.17, 0.05, 0.01, 0.10.
+- **NOVIA ↔ SÁBADO**, el par más confundido (7 errores), se parece sobre todo en orientación (0.01)
+  y movimiento (0.06). En la forma de los dedos se parece menos (0.23).
+- **ELLA ↔ ELLAS**, la misma palabra en singular y plural, tienen la misma forma de mano (0.01),
+  aunque en promedio cambian de lugar (0.80).
+
+No todo se explica así. HERMANA ↔ HERMANO solo se parecen en orientación (0.11), y estas medias
+de toda la seña no dicen por qué se confunden.
+
+**En qué se fija la red.** `src/lsm/palabras/importancia_entradas.py` →
+`resultados/importancia_entradas.json`. Usa los modelos que no vieron a 07, 08 o 09 (los de la
+simulación en vivo). A cada seña se le cambia **una parte** de la entrada por la de otra seña al
+azar, en las dos manos y en las 3 extracciones, y se mide cuánto baja el top-1. Son 5 repeticiones
+y el top-1 normal es 0.31 en promedio:
+
+| Parte cambiada | Top-1 |
+|---|---|
+| Todo (control) | 0.00 |
+| La otra mano | 0.09 |
+| Orientación | 0.10 |
+| Forma | 0.12 |
+| Lugar y movimiento juntos | 0.22 |
+| Lugar | 0.24 |
+| Movimiento | 0.30 |
+
+La red se apoya sobre todo en las manos mismas, y casi nada en el movimiento de la muñeca: lo
+mismo que sugerían los pares confundidos. Las caídas son un piso, porque solo se cambian los
+cuadros donde se ve la mano en las dos señas.
+
+Con `--pagina` se mide igual el modelo publicado (`resultados/importancia_entradas_pagina.json`).
+Ese modelo entrenó también con los videos de ITESO, y se prueba en el dataset propio de webcam,
+que nunca vio y donde el movimiento sí se ve (30 cuadros por segundo). Eligiendo solo entre las
+glosas que grabó cada persona:
+
+| Parte cambiada | p1 | p2 |
+|---|---|---|
+| Nada | 0.39 | 0.43 |
+| Movimiento | 0.39 | 0.42 |
+| Lugar | 0.39 | 0.42 |
+| Otra mano | 0.30 | 0.39 |
+| Orientación | 0.34 | 0.31 |
+| Forma | 0.21 | 0.15 |
+
+Tampoco usa el movimiento: reconoce casi solo por la forma de la mano. Una razón probable está
+en los datos. La mayor parte del entrenamiento son las 249 glosas de UAEMex, con unas 13 fotos
+por seña (de 5 a 33), y el lugar depende de dónde se para cada persona. Con eso el recorrido de
+la muñeca es poco confiable, y a la red le basta la forma para la mayoría de las señas. Lo que
+sigue está en N15 (REPARTO).
+
+**La cara no se ve.** Las 12 glosas que nombran una parte de la cabeza o de la cara (BOCA, OJOS,
+NARIZ, OREJAS…) se aciertan en promedio 0.08, contra 0.39 del resto (Mann-Whitney p = 2e-5). Esa
+lista se armó después de ver la tabla, así que es exploratorio. La explicación probable es que
+esas señas se distinguen por qué parte de la cara toca o señala la mano, y la red no recibe ningún
+punto de la cara: el lugar entra solo como la muñeca respecto al centro de los hombros. Una
+feature con la punta del índice respecto a la nariz podría ayudar, pero habría que probarla con el
+protocolo de P9.
+
+**Errores del dataset.** Revisando las fotos de las personas 01–09 (la 10 y la 11 no se miran):
+- **8 pares de señas con todas sus fotos idénticas byte por byte y glosas distintas.** Cinco son de
+  la persona 01: HERMANA/HERMANO, JOVEN/NIÑO, MUDO/FUERTE, SAL/QUIERO-MÁS y
+  OLVIDAR/BAJA-CALIFORNIA. Las otras tres son COMER/PARAR (02), CAMISA/CAMIONETA (03) y
+  COMIDA/COMER (04). Ningún modelo puede acertar las dos de un par. Son 16 de 2,198 señas, entre
+  ellas 2 de las 9 de COMER, que está en nuestra lista de T5.
+- **OÍDO/MEJILLA de la persona 01 comparten 4 de sus 15 fotos.**
+- **Dos carpetas tienen el nombre de otra clase.**
+  - `228/07229` está entre las de DURANGO, pero su nombre dice GUANAJUATO. La persona 07 no tiene
+    otra GUANAJUATO, y el modelo pone GUANAJUATO en el lugar 6 de 249 y DURANGO en el 121: todo
+    indica que es una GUANAJUATO mal guardada.
+  - `249/08248` está entre las de ZACATECAS con nombre de YUCATÁN. No comparte fotos con la
+    `248/08248`, así que parece solo un nombre mal puesto.
+
+Varias son palabras que no tienen por qué parecerse, así que lo más probable es que se copiaron o
+guardaron mal al armar el dataset.
+
+### Dos preguntas (contestar sin ver el código)
+
+1. ¿Por qué el AUC de los ~31 mil pares respalda más la idea de «confunde lo que se parece» que
+   mirar solo los 20 pares más confundidos? (Pista: con 5 componentes, ¿qué tan seguido un par al
+   azar queda abajo del percentil 0.25 en al menos una?)
+2. Si dos señas tienen las mismas fotos y etiquetas distintas, ¿qué le pasa a la pérdida de
+   entrenamiento en esas dos señas, por mucho que entrenes?
+
 ## Hito 9 · Del clip a la cámara continua (2026-12-03)
 
 ### Qué hicimos y qué significa
