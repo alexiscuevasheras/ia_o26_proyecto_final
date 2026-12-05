@@ -607,6 +607,29 @@ juntas) y solo 2 el lugar, y todos los miembros del ensamble agregan los 30 de g
 No todo se explica así. HERMANA ↔ HERMANO solo se parecen en orientación (0.11), y estas medias
 de toda la seña no dicen por qué se confunden.
 
+**En qué se fija la red.** `src/lsm/palabras/importancia_entradas.py` →
+`resultados/importancia_entradas.json`. Usa los modelos que no vieron a 07, 08 o 09 (los de la
+simulación en vivo). A cada seña se le cambia **una parte** de la entrada por la de otra seña al
+azar, en las dos manos y en las 3 extracciones, y se mide cuánto baja el top-1. Son 5 repeticiones
+y el top-1 normal es 0.31 en promedio:
+
+| Parte cambiada | Top-1 |
+|---|---|
+| Todo (control) | 0.00 |
+| La otra mano | 0.09 |
+| Orientación | 0.10 |
+| Forma | 0.12 |
+| Lugar y movimiento juntos | 0.22 |
+| Lugar | 0.24 |
+| Movimiento | 0.30 |
+
+La red se apoya sobre todo en las manos mismas, y casi nada en el movimiento de la muñeca: lo
+mismo que sugerían los pares confundidos. Una razón probable está en los datos de entrenamiento.
+En UAEMex cada seña son unas 13 fotos (de 5 a 33), y el lugar depende de dónde se para cada
+persona. Con eso, el recorrido de la muñeca es poco confiable y la red aprendió a no depender de
+él. Las caídas son un piso, porque solo se cambian los cuadros donde se ve la mano en las dos
+señas. Lo que sigue está en N15 (REPARTO).
+
 **La cara no se ve.** Las 12 glosas que nombran una parte de la cabeza o de la cara (BOCA, OJOS,
 NARIZ, OREJAS…) se aciertan en promedio 0.08, contra 0.39 del resto (Mann-Whitney p = 2e-5). Esa
 lista se armó después de ver la tabla, así que es exploratorio. La explicación probable es que
