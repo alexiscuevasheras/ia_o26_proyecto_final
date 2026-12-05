@@ -19,10 +19,15 @@ Con «conadis» la raíz es el manifiesto de anotaciones (resultados/conadis_ano
 por video, la glosa (la dice el título del short), un alias de intérprete, el recorte que deja
 solo a la persona y el tramo de la seña. Los videos están en datos/crudos/conadis/videos/.
 
+Con «cicese» la raíz es la carpeta de videos del dataset «Mexican Sign Language Glosses (Dynamic
+Signs)» del CICESE (Zenodo 10.5281/zenodo.18330565, CC BY 4.0): <GLOSA>/<GLOSA>_<sujeto>.mp4, 12
+personas. Se extraen las 119 glosas; cuáles entran al vocabulario lo dice cicese_glosas.csv.
+
 Uso:
     python -m lsm.palabras.extraer uaemex datos/crudos/uaemex datos/secuencias_uaemex.npz
     python -m lsm.palabras.extraer iteso datos/crudos/iteso datos/secuencias_iteso.npz
     python -m lsm.palabras.extraer conadis resultados/conadis_anotaciones.json datos/secuencias_conadis.npz
+    python -m lsm.palabras.extraer cicese datos/crudos/cicese/videos datos/secuencias_cicese.npz
 """
 
 import argparse
@@ -97,6 +102,31 @@ def muestras_conadis(manifiesto, carpeta=CARPETA_CONADIS):
         r = v["recorte"]
         muestras.append(Muestra("conadis", v["glosa"], v["interprete"], v["id"], (carpeta / f"{v['id']}.mp4",),
                                 (r["x0"], r["y0"], r["x1"], r["y1"]), (v["t_inicio"], v["t_fin"])))
+    return muestras
+
+
+CARPETA_CICESE = Path("datos/crudos/cicese/videos")
+
+
+def muestras_cicese(raiz=CARPETA_CICESE):
+    """Un video por glosa y sujeto: <GLOSA>/<GLOSA>_<sujeto>.mp4 (el .7z de Zenodo agrega una carpeta
+    arriba). La clase es el nombre de la carpeta del CICESE (cicese_glosas.csv la traduce) y la
+    persona, el número de sujeto (0 intérprete, 11 persona sorda, 1–10 personas que no señan)."""
+    def igual(nombre):  # algunos archivos escriben la Ñ como «NY» (DAÑAR/DANYAR_0.mp4)
+        return unicodedata.normalize("NFC", nombre).replace("Ñ", "NY")
+
+    muestras, saltados = [], []
+    for video in sorted(Path(raiz).rglob("*.mp4")):
+        m = re.fullmatch(r"(.+)_(\d+)", unicodedata.normalize("NFC", video.stem))
+        carpeta = unicodedata.normalize("NFC", video.parent.name)
+        if m is None:
+            raise ValueError(f"nombre inesperado en CICESE: {video}")
+        if igual(m.group(1)) != igual(carpeta):  # TEMPERATURA/ trae copias exactas de FIEBRE_*.mp4
+            saltados.append(f"{carpeta}/{video.name}")
+            continue
+        muestras.append(Muestra("cicese", carpeta, m.group(2), f"{carpeta}/{carpeta}_{m.group(2)}", (video,)))
+    if saltados:
+        print(f"CICESE: se saltan {len(saltados)} videos con el nombre de otra glosa: {', '.join(saltados[:3])}…")
     return muestras
 
 
@@ -269,7 +299,7 @@ def guardar(salida, resultados):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("dataset", choices=("uaemex", "iteso", "conadis"))
+    ap.add_argument("dataset", choices=("uaemex", "iteso", "conadis", "cicese"))
     ap.add_argument("raiz", type=Path)
     ap.add_argument("salida", type=Path)
     ap.add_argument("--procesos", type=int, default=max(1, (os.cpu_count() or 2) - 1))
@@ -279,7 +309,8 @@ def main():
     ap.add_argument("--recortes", action="store_true", help="UAEMex: buscar las manos que falten en recortes")
     args = ap.parse_args()
 
-    muestras = {"uaemex": muestras_uaemex, "iteso": muestras_iteso, "conadis": muestras_conadis}[args.dataset](args.raiz)
+    muestras = {"uaemex": muestras_uaemex, "iteso": muestras_iteso, "conadis": muestras_conadis,
+                "cicese": muestras_cicese}[args.dataset](args.raiz)
     print(f"{args.dataset}: {len(muestras)} muestras", flush=True)
     resultados = []
     opciones = ("imagen", args.confianza_manos, args.video, args.recortes)
