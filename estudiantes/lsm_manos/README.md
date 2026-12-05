@@ -23,7 +23,9 @@ personas que el modelo no vio.**
    del ensamble que usa la página.
 2. **Dice «no sé».** En lugar de inventar una palabra, ofrece sus 3 mejores opciones. El umbral
    operativo es 0.30, elegido de la curva de validación por persona de P5 y guardado también en
-   `modelos/palabras.json` al recalibrar con `resultados/p5_no_se_pagina.json`.
+   `modelos/palabras.json` al recalibrar con `resultados/p5_no_se_pagina.json`. Se eligió con
+   datos de las mismas personas 01–09 usadas durante el desarrollo, así que su cobertura y
+   exactitud no son una confirmación independiente ni una promesa para una cámara nueva.
 
 > Estado: en desarrollo. P9 alcanza 30.9 % en la confirmación UAEMex 07–09; la prueba final sigue
 > pendiente. Los números de este README salen de `resultados/*.json`. P1–P3 y
@@ -217,7 +219,7 @@ elegir nada.
   | P4 | adaptación piloto con cuatro glosas de p1 y p2 | top-1 medio 0.833 sin adaptación y 0.967 con 5 ejemplos; resultado limitado a cuatro glosas, no extrapolable al vocabulario completo |
   | P5 | calibración y «no sé» | ECE de 0.367 a 0.029 con temperatura 2.47; ningún umbral llega a 90 % respondiendo al menos al 20 %; AUROC conocidas/desconocidas 0.566 |
   | P5, + ITESO al entrenar | calibración del modelo de la página | ECE de 0.433 a 0.017 con temperatura 2.78; AUROC 0.491 |
-  | P5, ensamble de P9 + ITESO | el modelo de la página | acierta **0.350** (señas de UAEMex, personas nuevas; el de P8, 0.229; la GRU sola con ITESO, 0.110); ECE 0.052 sin calibrar, 0.063 calibrado (temperatura 1.22); con umbral operativo 0.3 responde al 42 % y acierta el 55 % de las respondidas; AUROC 0.519. Es una elección exploratoria, no una garantía en vivo |
+  | P5, ensamble de P9 + ITESO | el modelo de la página | acierta **0.350** (señas de UAEMex, personas nuevas; la GRU sola con ITESO, 0.110); ECE 0.052 sin calibrar, 0.063 calibrado (temperatura 1.22); con umbral operativo 0.3 responde al 42 % y acierta el 55 % de las respondidas; AUROC 0.519. Es una elección exploratoria, no una garantía en vivo |
   | P6 | diagnóstico con personas conocidas (división al azar) | UAEMex 0.121; ITESO 0.974; ITESO con 7 ejemplos por glosa 0.876 |
   | P7 | umbral de manos de MediaPipe 0.3 → 0.1 en UAEMex | cuadros sin mano de 26.9 % a 15.1 %; GRU de 0.107 a 0.146 (8 de 9 personas mejoran, Wilcoxon p = 0.008) |
   | P8 | mejoras a la GRU, UAEMex, mismas particiones que P1 | ensamble **0.276 ± 0.090 (top-5 0.493)** frente a 0.175 del ensamble base de 3 GRU; frente a la GRU individual de P1 (0.146) mejoran las 9 personas (Wilcoxon p cruda = 0.004). Por partes: geometría de la mano + 3 semillas 0.210; + apagar cuadros 0.230; + cabeza lineal 0.253; con 6 GRU y la cabeza lineal con aumento 0.276. Son comparaciones exploratorias por variantes contra su referencia inmediata: al corregir las 23 pruebas con Holm, ninguna conserva p < 0.05 (`resultados/p8_holm.json`); el p = 0.004 frente a P1 es crudo y tampoco prueba por sí solo una mejora confirmatoria |
@@ -297,6 +299,8 @@ de UAEMex 07–09 por la cámara falsa de Chrome, con el mismo modelo y las mism
 imágenes para ambas reglas. La regla actual redujo 8.3 % las búsquedas en recortes
 por cuadro, mientras los FPS bajaron 1.4 % (21.32→21.03). El top-1 subió 3.3 puntos
 (37.5→40.8 %) y la cobertura de cortes bajó 3.3 puntos (80.8→77.5 %).
+El 40.8 % procede de personas que el modelo ya vio en sus pliegues de entrenamiento;
+no mide generalización a señantes nuevos.
 
 El criterio fijado pedía al menos 10 % más FPS, 20 % menos búsquedas y una caída
 menor a un punto en top-1 y cobertura. La comparación no lo cumple, así que no
@@ -325,8 +329,6 @@ el costo estructural baja 180→154. En 05–06 mantiene 59 omisiones, baja
 fragmentaciones 30→17 y fusiones 8→6; el costo baja 105→88. Las medianas
 máximas de los errores de borde por persona no empeoran. La regla pasa el
 criterio de cortes sobre puntos extraídos y está en `web/segmentador.js`.
-La candidata anterior (inicio 1.2/0.6 y cierre de cinco cuadros) se había
-rechazado por aumentar las fusiones de 8 a 9 en 05–06.
 
 Los errores de inicio y fin se calculan únicamente para parejas uno a uno, en
 cuadros, respecto a los límites del clip original, no a anotaciones humanas del
@@ -335,3 +337,13 @@ extremos: esa pausa artificial no garantiza manos abajo. Usa un marco corporal
 fijo por persona. Es exploratorio porque 01–06 ya se usaron antes; 05–06 no son una
 validación independiente pese a separar la búsqueda actual. No mide
 exactitud de reconocimiento, FPS ni desempeño real con cámara.
+
+### Cambios de la página del 2 de diciembre
+
+`web/index.html` y `web/grabar.html` avisan si los hombros no aparecen en el encuadre
+cuando hay manos a la vista: sin hombros, la posición de las manos no se normaliza bien.
+`web/manos.js` y `web/camara.js` descartan detecciones de manos alejadas de ambos brazos,
+por ejemplo una cara confundida con mano. El avatar limita el doblez de la muñeca,
+mantiene en cuadro las manos levantadas y evita que atraviesen la cara o la otra mano;
+también suaviza cinco cuadros para reducir el temblor. Son mejoras de presentación y
+extracción: todavía falta medir su efecto en una evaluación humana de extremo a extremo.

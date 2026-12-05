@@ -13,8 +13,9 @@ Proyecto final de Introducción a la IA (ITAM), equipo de Alexis Cuevas, Nadia M
 Murrieta: un traductor bidireccional Lengua de Señas Mexicana (LSM) ⇄ español que corre completo
 en el navegador.
 
-  - Señas → texto (web/index.html): cámara → MediaPipe (puntos del cuerpo y las manos) → una GRU
-    escrita desde cero en NumPy (y su espejo en JavaScript) reconoce palabras de 280 glosas; si
+  - Señas → texto (web/index.html): cámara → MediaPipe (puntos del cuerpo y las manos) → un
+    ensamble de GRU y redes convolucionales temporales, escritas desde cero en NumPy (y con
+    inferencia equivalente en JavaScript), reconoce palabras de 280 glosas; si
     la persona deletrea, la red densa de letras (unidad 10 del curso) reconoce el alfabeto.
     Subtítulos, voz, «no sé» con sus 3 mejores opciones y adaptación a quien la usa (al corregir
     una palabra se reentrena la capa de salida en el navegador).
@@ -60,7 +61,7 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
 
     make entorno        # .venv con numpy, pytest, torch (solo para comprobar gradientes),
                         # mediapipe 1.2.3 y scikit-learn (baselines). Pesa bastante.
-    make pruebas        # 98 pruebas de Python deben pasar
+    make pruebas        # ejecuta las pruebas de Python y JavaScript
     node --test tests/web/*.test.mjs   # 53 pruebas de JS deben pasar
 
   Todos los comandos de Python se corren desde estudiantes/lsm_manos con:
@@ -331,8 +332,8 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
      La confianza sí ordena: con umbral 0.15 responde al 24 % y acierta el 30 %.
      Distinguir señas conocidas de desconocidas: AUROC 0.566 (cerca del azar).
      Ensamble de la página con ITESO (resultados/p5_no_se_pagina.json, rehecho con el modelo de
-     P9): acierta 0.350 de las señas de UAEMex de personas nuevas (el de P8 acertaba 0.229; esa
-     versión del json está en el historial de git; la GRU sola con ITESO, 0.110). Sale bien
+     P9): acierta 0.350 de las señas de UAEMex de personas nuevas (la GRU sola con ITESO,
+     0.110). Sale bien
      calibrado de origen: ECE 0.052 sin calibrar y 0.063 calibrado sin trampa (τ 1.22; la
      temperatura ya casi no aporta). La regla original de P5 da umbral 0: ningún umbral llega a
      90 % respondiendo al menos al 20 %. Como punto operativo exploratorio se usa 0.3: responde
@@ -390,7 +391,8 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
        quedan fuera de cuadro y buscar costaría 6 detecciones más por cuadro sin nada que
        hallar). La simulación histórica ya midió rendimiento y acierto (resultados/simulacion_vivo.json); falta repetirla tras los cambios recientes.
 
-  Lectura (la importante para la tesis): la red y las features SÍ funcionan (98 % en ITESO). En
+  Lectura (la importante para la tesis): la red y las features funcionan con personas conocidas
+  en ITESO (top-1 0.974 en resultados/p6_personas_conocidas.json). En
   UAEMex falla igual con personas conocidas que con nuevas, así que su límite son sus datos, no
   generalizar a personas. P6 no separa del todo dos factores: 249 glosas contra 42, y que en
   ITESO la misma persona repite la seña. Corrección registrada: primero dijimos que el problema
@@ -532,8 +534,9 @@ Avance 2026-12-02 — B7, cámara falsa de Chrome
   FPS 21.32→21.03 (−1.4 %), top-1 37.5→40.8 % (+3.3 pp), cobertura
   80.8→77.5 % (−3.3 pp). No cumple el criterio fijado (+10 % FPS, −20 % búsquedas,
   caídas máximas de 1 pp en top-1 y cobertura); no se cambió la regla de producción.
-  Es exploratorio: 07–09 ya se usaron en P9 y Chrome sin interfaz no equivale a la
-  cámara física de cada usuario. Personas 10–11 no se cargaron.
+  Es exploratorio: el modelo vio a las personas 07–09 al entrenar los pliegues de P9,
+  por lo que 40.8 % no mide generalización a personas nuevas. Chrome sin interfaz no
+  equivale a la cámara física de cada usuario. Personas 10–11 no se cargaron.
 
 Avance 2026-12-01 — Bernardo: diagnóstico de cortes sin fotos
   PYTHONPATH=src .venv/bin/python -m lsm.palabras.diagnostico_cortes
@@ -545,16 +548,6 @@ Avance 2026-12-01 — Bernardo: diagnóstico de cortes sin fotos
   Es diagnóstico exploratorio con puntos existentes y pausas artificiales,
   no exactitud con cámara ni prueba independiente. B6 aún requiere comprobar
   reconocimiento y uso real. Las personas reservadas no se evalúan.
-
-Avance 2026-12-02 — selección reproducible de B6
-  El mismo comando ahora compara ocho reglas. Elige únicamente con 01–04 mediante
-  omisiones + fragmentaciones + 2 × fusiones y comprueba la candidata sin reajuste
-  en 05–06. La candidata 1.2/0.6 y cinco cuadros de cierre baja en 01–04 las
-  omisiones 77→66 y las fragmentaciones 43→30, sin cambiar 30 fusiones. En 05–06
-  mantiene 59 omisiones y baja fragmentaciones 30→17, pero sube fusiones 8→9.
-  Como viola la aceptación, se rechazó: web/segmentador.js conserva su regla.
-  Esta separación no vuelve independientes a 05–06, usados en trabajos previos.
-  Nunca se cargaron 07–11 para esta tarea.
 
 Avance 2026-12-02 — nueva regla de cortes B6
   Se amplió la búsqueda a doce reglas, conservando bajar > subir. Con 01–04 se
