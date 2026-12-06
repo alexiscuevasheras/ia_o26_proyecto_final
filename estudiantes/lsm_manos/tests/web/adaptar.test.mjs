@@ -72,6 +72,7 @@ test("N11: la página usa reemplazar al corregir y la práctica marca y borra so
   const senas = fuente("senas.js");
   const confirmar = senas.slice(senas.indexOf("function confirmar("), senas.indexOf("function olvidar("));
   assert.match(confirmar, /adaptacion\.reemplazar\(r\.ejemplo/);
+  assert.match(confirmar, /reconocidos\[i\] = \{[^}]*\bejemplo \}/, "la ficha guarda su ejemplo para reemplazarlo después");
   assert.doesNotMatch(confirmar, /adaptacion\.agregar\(/);
   const practicar = fuente("practicar.js");
   assert.match(practicar, /adaptacion\.agregar\([^)]*"practica"\)/);
