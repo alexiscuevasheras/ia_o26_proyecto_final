@@ -140,11 +140,28 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
   brazo (BRAZO). BOCA son vueltas seguidas sin pausa (se tomó la primera); BRAZO, 4 pasadas (se tomaron 2); PIES
   se hace de frente y luego de lado (se tomó la de frente). Las otras 15 partes del cuerpo del video no están en
   el vocabulario.
-- Manos en el avatar: en los pronombres MediaPipe ve una mano falsa en el estampado de la blusa (TÚ: dos manos en el
-  87 % de los cuadros) y el avatar llevaba el otro brazo hasta ahí. Por eso al canal se le aplica `sin_mano_ajena`
-  (como a CONADIS) y cada mano se queda en el brazo que le dio `extraer.py` por la muñeca del cuerpo más cercana
-  (`con_lado_de_la_pose`), en vez del seguimiento por continuidad, que mandaba la mano real al brazo izquierdo
-  cuando entraba sola cerca del centro (ÉL, ELLA, USTEDES y OREJAS se quedaban sin clip).
+- Limpieza de manos al extraer (`extraer.py`, solo para el canal). Revisado cuadro por cuadro dibujando los puntos
+  sobre el video:
+  - En los pronombres MediaPipe ve manos en el estampado de la blusa, y con **más** confianza que la mano real (en
+    YO, a 0.5 solo queda la falsa): subir la confianza no sirve. Lo que las separa es el color bajo los huesos de
+    la mano (`fraccion_de_piel`, YCrCb): mediana 1.00 en las reales y 0.21–0.36 en las falsas; se quitan las que
+    tienen menos de 0.5 (el valle del histograma). El rango de piel es fijo: con otra piel u otra luz hay que
+    volver a medirlo antes de usarlo en otro dataset.
+  - `acomodar_manos`, por seña: se quita la mano que queda a más de 1 ancho de hombros de las dos muñecas cuando la
+    pose ve las dos (en PIES, el dibujo del pie de la orilla del video era la «mano izquierda»); dos manos casi
+    encimadas son la misma; y si la pose no ve la muñeca izquierda (en los pronombres la mano izquierda está abajo,
+    fuera del cuadro) solo hay una mano, la derecha (B es diestra), y si quedan dos (la cara o el cuello también
+    son piel) se queda la que sigue de donde iba.
+  - Resultado: en los pronombres queda solo la mano derecha (69–91 % de los cuadros; antes había dos manos en
+    hasta 87 %), y las señas del cuerpo pierden sus segundas manos falsas. NOSOTROS se queda con mano en 12 % de
+    los cuadros (la mano va casi fuera del cuadro): no sirve para el avatar ni aporta para entrenar.
+  - En el avatar el canal ya no usa `sin_mano_ajena` (en los pronombres la pose pone el brazo derecho fuera del
+    cuadro y quitaría la mano real) y respeta el brazo que le dio `extraer.py` (`con_lado_de_la_pose`), en vez
+    del seguimiento por continuidad, que mandaba la mano real al brazo izquierdo cuando entraba sola.
+  - Se probó y no funcionó: confirmar cada mano con un recorte ampliado (a 0.5 se pierden las reales), la quiralidad
+    3D (las falsas también salen «derechas») y quedarse con la pista que más se mueve (la falsa tiembla y suma más
+    recorrido que la real quieta). Queda un detalle en YO: al inicio, 5 cuadros toman el antebrazo mientras la mano
+    sube borrosa.
 - Uso: para el avatar (prioridad 2, como ITESO y CONADIS; las grabaciones propias siguen primero; para que la
   página los use hay que regenerar `modelos/animaciones.json` agregando `datos/secuencias_canal.npz` a
   `--secuencias`). Una persona y una repetición por seña: no sirve para entrenar ni para evaluar el reconocimiento.

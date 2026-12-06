@@ -139,12 +139,34 @@ _detectores = None
 _confianza_manos = CONFIANZA_MANOS
 _fotos_como_video = False
 _recortes = False
+_solo_piel = False
 SEPARACION_MINIMA = 0.08  # entre muñecas, en fracción de la imagen: más cerca es la misma mano
 
+# Canal (alias B): en el video de pronombres MediaPipe ve manos en el estampado de la blusa, y con más
+# confianza que la mano real (en YO, a 0.5 solo queda la falsa), así que subir la confianza no sirve.
+# Lo que sí las separa es el color bajo los huesos de la mano: en las reales casi todo es piel (mediana
+# 1.00) y en las falsas, tela blanca con estampado (0.21–0.36). PIEL_MINIMA es el valle del histograma
+# de los pronombres (casi nada entre 0.5 y 0.9). Solo se usa donde se comprobó: el rango de piel en
+# YCrCb es fijo y con otra piel u otra luz habría que volver a medirlo.
+SOLO_PIEL_EN = {"canal"}
+PIEL_MINIMA = 0.5
+PIEL_CR, PIEL_CB, PIEL_Y_MINIMA = (135, 175), (80, 130), 60
+HUESOS_MANO = [(0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8), (5, 9), (9, 10), (10, 11), (11, 12),
+               (9, 13), (13, 14), (14, 15), (15, 16), (13, 17), (17, 18), (18, 19), (19, 20), (0, 17)]
+# Y después, por seña (acomodar_manos): una mano que queda lejos de las dos muñecas del cuerpo cuando la
+# pose ve las dos es otra cosa (en PIES, el dibujo del pie de la orilla del video); dos manos casi encimadas
+# son la misma detectada dos veces; y si la pose no ve la muñeca del brazo no dominante (los pronombres: la
+# mano izquierda está abajo, fuera del cuadro) solo hay una mano, la dominante: si quedan dos (la otra suele
+# ser la cara o el cuello, que también son piel), la que sigue de donde iba. B es diestra.
+DOMINANTE_CANAL = 1
+LEJOS_DE_LAS_MUNECAS = 1.0  # anchos de hombro
+ENCIMADAS = 0.5  # distancia entre los centros de dos manos, en largos de palma: menos es la misma mano
+MUNECA_VISIBLE = 0.5
 
-def _iniciar(modo, confianza_manos=CONFIANZA_MANOS, fotos_como_video=False, recortes=False):
-    global _detectores, _confianza_manos, _fotos_como_video, _recortes
-    _confianza_manos, _fotos_como_video, _recortes = confianza_manos, fotos_como_video, recortes
+
+def _iniciar(modo, confianza_manos=CONFIANZA_MANOS, fotos_como_video=False, recortes=False, solo_piel=False):
+    global _detectores, _confianza_manos, _fotos_como_video, _recortes, _solo_piel
+    _confianza_manos, _fotos_como_video, _recortes, _solo_piel = confianza_manos, fotos_como_video, recortes, solo_piel
     corriendo = vision.RunningMode.VIDEO if modo == "video" else vision.RunningMode.IMAGE
     manos = vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(
         base_options=BaseOptions(model_asset_path=str(MODELO_MANOS)), running_mode=corriendo,
@@ -178,12 +200,69 @@ def puntos_de_cuadro(rgb, tiempo_ms=None):
     detectadas = _manos_de(r_manos)
     if _recortes and tiempo_ms is None and len(detectadas) < 2:
         detectadas += manos_en_recortes(rgb, manos_det, detectadas)
+    if _solo_piel:
+        detectadas = [(mano, mundo) for mano, mundo in detectadas if fraccion_de_piel(rgb, mano) >= PIEL_MINIMA]
     manos = np.full((2, 21, 3), np.nan, np.float32)
     manos_3d = np.full((2, 21, 3), np.nan, np.float32)
     for mano, mundo in detectadas:
         lado = lado_de_mano(mano, cuerpo, manos)
         manos[lado], manos_3d[lado] = mano, mundo
     return cuerpo, manos, cuerpo_3d, manos_3d
+
+
+def fraccion_de_piel(rgb, mano):
+    """Fracción de puntos sobre los huesos de la mano (5 por hueso) con color de piel en YCrCb."""
+    alto, ancho = rgb.shape[:2]
+    ycc = cv2.cvtColor(np.ascontiguousarray(rgb), cv2.COLOR_RGB2YCrCb)
+    t = np.linspace(0, 1, 5)[:, None]
+    puntos = np.concatenate([mano[u, :2] * (1 - t) + mano[v, :2] * t for u, v in HUESOS_MANO])
+    x = np.clip((puntos[:, 0] * ancho).astype(int), 0, ancho - 1)
+    y = np.clip((puntos[:, 1] * alto).astype(int), 0, alto - 1)
+    Y, cr, cb = ycc[y, x].T.astype(int)
+    piel = (cr >= PIEL_CR[0]) & (cr <= PIEL_CR[1]) & (cb >= PIEL_CB[0]) & (cb <= PIEL_CB[1]) & (Y > PIEL_Y_MINIMA)
+    return float(piel.mean())
+
+
+def _muneca_visible(cuerpo, brazo):
+    w = cuerpo[(MUNECA_IZQ, MUNECA_DER)[brazo]]
+    return bool(np.isfinite(w[:2]).all() and 0 <= w[0] <= 1 and 0 <= w[1] <= 1 and w[3] >= MUNECA_VISIBLE)
+
+
+def acomodar_manos(cuerpo, manos, manos_3d, aspecto, dominante=DOMINANTE_CANAL, lejos=LEJOS_DE_LAS_MUNECAS):
+    """Copias de `manos` y `manos_3d` (F, 2, 21, 3) con las reglas de arriba, cuadro por cuadro."""
+    manos, manos_3d = manos.copy(), manos_3d.copy()
+    a = np.array([aspecto, 1.0])
+    hombros = np.linalg.norm((cuerpo[:, 11, :2] - cuerpo[:, 12, :2]) * a, axis=1)
+    ancho = float(np.nanmedian(hombros)) if np.isfinite(hombros).any() else 0.25
+    nd = 1 - dominante
+    ultima = None  # dónde iba la mano dominante
+    quitar = lambda f, s: (manos[f, s].fill(np.nan), manos_3d[f, s].fill(np.nan))
+    for f in range(len(manos)):
+        visibles = [b for b in (0, 1) if _muneca_visible(cuerpo[f], b)]
+        vistas = lambda: [s for s in (0, 1) if np.isfinite(manos[f, s, 0, 0])]
+        if len(visibles) == 2:
+            for s in vistas():
+                d = min(np.linalg.norm((manos[f, s, 0, :2] - cuerpo[f, (MUNECA_IZQ, MUNECA_DER)[b], :2]) * a) for b in (0, 1))
+                if d / ancho > lejos:
+                    quitar(f, s)
+        if len(vistas()) == 2:
+            palma = np.mean([np.linalg.norm((manos[f, s, 9, :2] - manos[f, s, 0, :2]) * a) for s in (0, 1)])
+            centros = [manos[f, s, :, :2].mean(axis=0) * a for s in (0, 1)]
+            if np.linalg.norm(centros[0] - centros[1]) < ENCIMADAS * palma:
+                quitar(f, nd)
+        if nd not in visibles and vistas():
+            if len(vistas()) == 2:
+                referencia = ultima if ultima is not None else cuerpo[f, (MUNECA_IZQ, MUNECA_DER)[dominante], :2] * a
+                lejana = max((0, 1), key=lambda s: np.linalg.norm(manos[f, s, 0, :2] * a - referencia)
+                             if np.isfinite(referencia).all() else s == nd)
+                quitar(f, lejana)
+            s = vistas()[0]
+            if s != dominante:
+                manos[f, dominante], manos_3d[f, dominante] = manos[f, s].copy(), manos_3d[f, s].copy()
+                quitar(f, s)
+        if np.isfinite(manos[f, dominante, 0, 0]):
+            ultima = manos[f, dominante, 0, :2] * a
+    return manos, manos_3d
 
 
 def _manos_de(resultado):
@@ -240,7 +319,7 @@ def procesar(muestra):
             tiempo = int(1000 * i / FPS_ITESO) if _fotos_como_video else None
             cuadros.append(puntos_de_cuadro(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), tiempo))
     else:
-        _iniciar("video", _confianza_manos)  # VIDEO exige tiempos crecientes: detectores nuevos por video
+        _iniciar("video", _confianza_manos, solo_piel=muestra.dataset in SOLO_PIEL_EN)  # detectores nuevos por video
         cap = cv2.VideoCapture(str(muestra.archivos[0]))
         fps = cap.get(cv2.CAP_PROP_FPS) or 30
         paso = max(1, round(fps / FPS_ITESO))
@@ -259,7 +338,10 @@ def procesar(muestra):
         cap.release()
     if not cuadros:
         return muestra, None
-    return muestra, ([np.stack(c) for c in zip(*cuadros)], aspecto)
+    campos = [np.stack(c) for c in zip(*cuadros)]
+    if muestra.dataset in SOLO_PIEL_EN:
+        campos[1], campos[3] = acomodar_manos(campos[0], campos[1], campos[3], aspecto)
+    return muestra, (campos, aspecto)
 
 
 def reducir(bgr, lado_mayor=960):

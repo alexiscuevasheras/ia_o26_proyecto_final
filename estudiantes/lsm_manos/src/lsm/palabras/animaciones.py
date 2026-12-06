@@ -626,13 +626,13 @@ def elegir_candidato(lista):
 # salía en espejo, BUENAS-NOCHES y BUENAS-TARDES se veían mal). En CONADIS la pose es buena, así que
 # se quita la mano cuya muñeca queda mucho más cerca de la muñeca del OTRO brazo que de la suya. Dos
 # manos juntas de verdad (POR-FAVOR) tienen cerca las dos muñecas del cuerpo y se quedan.
-# En el canal (alias B) MediaPipe ve una mano falsa en el estampado de la blusa en los pronombres
-# (TÚ: dos manos en el 87 % de los cuadros) y el avatar llevaba el otro brazo hasta ahí.
-SIN_MANO_AJENA_EN = {"conadis", "canal"}
-# Y en el canal, quitada la mano falsa, el seguimiento por continuidad (seguir_manos) ponía la mano
-# real en el brazo izquierdo cuando entraba sola desde abajo cerca del centro (ÉL, ELLA, USTEDES y
-# OREJAS se quedaban sin clip). Ahí la pose es buena y extraer.py ya puso cada mano del lado de la
-# muñeca del cuerpo más cercana, así que se respeta ese lado.
+SIN_MANO_AJENA_EN = {"conadis"}
+# El canal (alias B) ya sale limpio de extraer.py (manos falsas por color de piel, dibujos del video,
+# manos repetidas y la mano dominante cuando la pose no ve la otra muñeca; ver acomodar_manos). Aquí
+# solo se respeta el brazo que le dio extraer.py a cada mano: el seguimiento por continuidad
+# (seguir_manos) ponía la mano real en el brazo izquierdo cuando entraba sola desde abajo cerca del
+# centro (ÉL, ELLA, USTEDES y OREJAS se quedaban sin clip). No se le aplica sin_mano_ajena: en los
+# pronombres la pose pone el brazo derecho fuera del cuadro y quitaría la mano real.
 LADO_DE_LA_POSE_EN = {"canal"}
 AJENA_FACTOR = 2.0  # la muñeca propia queda más de 2 veces más lejos que la ajena…
 AJENA_MINIMO = 0.15  # …y a más de 0.15 (fracción de la imagen) de la mano
