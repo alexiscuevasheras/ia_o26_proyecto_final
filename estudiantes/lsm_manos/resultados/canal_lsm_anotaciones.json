@@ -1,6 +1,6 @@
 {
   "que_es": "Videos públicos de un canal de YouTube de enseñanza de LSM, usados con autorización por escrito de la dueña del canal, con la misma condición que CONADIS: en el repo no hay caras ni video, solo estas anotaciones y, fuera del repo, los puntos de MediaPipe. La intérprete se identifica solo por alias, nunca por nombre.",
-  "como_se_anoto": "Cada video enseña varias señas: aparece la palabra en pantalla y la intérprete hace la seña dos veces. Se descartan el saludo, el título, las explicaciones y la despedida. Para cada palabra se miró la hoja de contacto (una foto cada 0.25 s, y cada 0.1 s en las dudosas) junto con la velocidad de la punta del índice (MediaPipe): el tramo va desde que la mano empieza a subir hasta justo antes de la repetición; si no se ve repetición, la seña completa. Una regla automática fallaba en varias, así que los cortes son a mano; la integrante del equipo los revisó en video uno por uno (2026-12-06).",
+  "como_se_anoto": "Cada video enseña varias señas: aparece la palabra en pantalla y la intérprete hace la seña dos veces. Se descartan el saludo, el título, las explicaciones y la despedida. Para cada palabra se miró la hoja de contacto (una foto cada 0.25 s, y cada 0.1 s en las dudosas) junto con la velocidad de la punta del índice (MediaPipe): el tramo va desde que la mano empieza a subir hasta justo antes de la repetición; si no se ve repetición, la seña completa. Una regla automática fallaba en varias, así que los cortes son a mano; la integrante del equipo los revisó en video uno por uno (2026-12-06). En el video de partes del cuerpo las señas que solo señalan (ojo, nariz, oreja) no se repiten: la intérprete se queda quieta varios segundos mientras sale el letrero, así que el tramo es la subida de la mano más 1 s quieta; en las que se mueven, la repetición se buscó con la altura de la mano (palmaditas), la vuelta del dedo alrededor de la cara o la boca, o por dónde va la mano sobre el otro brazo.",
   "interpretes": {
     "B": "dueña del canal (alias)"
   },
@@ -70,6 +70,72 @@
         }
       ],
       "sin_anotar": "los posesivos (MI, TU, SU, NUESTRO), que no están en el vocabulario"
+    },
+    {
+      "id": "S4CY17MjgPk",
+      "url": "https://www.youtube.com/watch?v=S4CY17MjgPk",
+      "tema": "partes del cuerpo",
+      "interprete": "B",
+      "resolucion": "626x360, 29 fps",
+      "senas": [
+        {
+          "glosa": "CABEZA",
+          "texto": "Cabeza",
+          "t_inicio": 28.5,
+          "t_fin": 30.1,
+          "nota": "palmaditas con la palma en la cabeza; repite (otra tanda) en 30.4 s"
+        },
+        {
+          "glosa": "CARA",
+          "texto": "Cara",
+          "t_inicio": 34.2,
+          "t_fin": 36.35,
+          "nota": "el índice da una vuelta alrededor de la cara; la segunda vuelta empieza en 37.0 s"
+        },
+        {
+          "glosa": "OJOS",
+          "texto": "Ojo",
+          "t_inicio": 47.05,
+          "t_fin": 48.7,
+          "nota": "señala el ojo; se queda quieta casi 4 s (se deja 1 s)"
+        },
+        {
+          "glosa": "NARIZ",
+          "texto": "Nariz",
+          "t_inicio": 53.3,
+          "t_fin": 54.9,
+          "nota": "señala la nariz; se queda quieta unos 3 s (se deja 1 s)"
+        },
+        {
+          "glosa": "BOCA",
+          "texto": "Boca",
+          "t_inicio": 59.35,
+          "t_fin": 60.7,
+          "nota": "vueltas del índice sobre la boca sin pausa (unas 5); se toma la primera"
+        },
+        {
+          "glosa": "OREJAS",
+          "texto": "Oreja",
+          "t_inicio": 65.8,
+          "t_fin": 68.0,
+          "nota": "sube por la mandíbula hasta la oreja y se queda señalando 4 s (se deja 1 s)"
+        },
+        {
+          "glosa": "BRAZO",
+          "texto": "Brazo",
+          "t_inicio": 104.0,
+          "t_fin": 107.25,
+          "nota": "la mano derecha baja por el brazo izquierdo 4 veces seguidas; se toman las 2 primeras pasadas (la seña hecha una vez)"
+        },
+        {
+          "glosa": "PIES",
+          "texto": "Pie",
+          "t_inicio": 145.55,
+          "t_fin": 147.5,
+          "nota": "una mano sobre la otra, de frente; en 147.6 s la repite girando las manos (de lado)"
+        }
+      ],
+      "sin_anotar": "cuerpo, frente, cuello, pecho, hombro, espalda, estómago, codo, mano, dedo, pierna y rodilla, que no están en el vocabulario"
     }
   ]
 }

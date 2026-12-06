@@ -133,8 +133,18 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
 - Video de pronombres (626×360, 30 fps): YO, TÚ, ÉL, ELLA, NOSOTROS, USTEDES y ELLOS/ELLAS (la misma seña para
   las dos glosas). ELLA son dos partes: señalar a un lado y el índice en la barbilla. En NOSOTROS la mano queda
   casi fuera del cuadro. Los posesivos (MI, TU, SU, NUESTRO) no se anotaron porque no están en el vocabulario.
-- Uso: para el avatar (prioridad 2, como ITESO y CONADIS; las grabaciones propias siguen primero). Una persona y
-  una repetición por seña: no sirve para entrenar ni para evaluar el reconocimiento.
+- Video de partes del cuerpo (626×360, 29 fps): CABEZA, CARA, OJOS, NARIZ, BOCA, OREJAS, BRAZO y PIES. Aquí las
+  señas que solo señalan (ojo, nariz, oreja) no se repiten: la intérprete se queda quieta varios segundos mientras
+  sale el letrero, así que el tramo es la subida más 1 s quieta. En las que se mueven, la repetición se buscó con la
+  altura de la mano (palmaditas de CABEZA), la vuelta del dedo (CARA, BOCA) o por dónde va la mano sobre el otro
+  brazo (BRAZO). BOCA son vueltas seguidas sin pausa (se tomó la primera); BRAZO, 4 pasadas (se tomaron 2); PIES
+  se hace de frente y luego de lado (se tomó la de frente). Las otras 15 partes del cuerpo del video no están en
+  el vocabulario. OREJAS no entra al avatar todavía: el seguimiento por continuidad (`seguir_manos`) pone la mano
+  derecha en el brazo izquierdo porque entra al cuadro cerca del centro (el problema de la N14), así que no pasa el
+  filtro de mano levantada y se queda la animación de UAEMex.
+- Uso: para el avatar (prioridad 2, como ITESO y CONADIS; las grabaciones propias siguen primero; para que la
+  página los use hay que regenerar `modelos/animaciones.json` agregando `datos/secuencias_canal.npz` a
+  `--secuencias`). Una persona y una repetición por seña: no sirve para entrenar ni para evaluar el reconocimiento.
 - Reproducir: `yt-dlp --js-runtimes node -f 134 -o "datos/crudos/canal_lsm/%(id)s.%(ext)s" <url>` y luego
   `python -m lsm.palabras.extraer canal resultados/canal_lsm_anotaciones.json datos/secuencias_canal.npz`.
 
