@@ -710,3 +710,27 @@ avatar. Ninguno de esos cambios reemplaza la evaluación humana pendiente.
 1. ¿Por qué 0.309 con cortes exactos puede bajar a 0.193 cuando hay que segmentar?
 2. ¿Qué demuestran las cifras de B6 sobre puntos extraídos, y qué prueba con cámara falta?
 3. ¿Por qué el umbral 0.30 necesita sesiones nuevas antes de afirmar su cobertura real?
+
+## P14 · ¿Entrenar también con el CICESE? (N16, 2026-12-06)
+
+`src/lsm/palabras/experimentos/p14_cicese.py` → `resultados/p14_cicese.json`. El CICESE trae video de 12 personas
+para 19 glosas nuestras (docs/DATOS.md, P4). Los datos se repartieron antes de entrenar:
+- **Validación** (decide): las sesiones de T5 que p1 y p2 grabaron después de P13, 220 señas que nadie había usado.
+- **Prueba final** (no se toca): la sesión de Alexis y uaemex-10/11, hasta que el modelo quede congelado.
+
+Las reglas también se fijaron antes de entrenar, con dos correcciones hechas antes de ver resultados:
+- la prueba cuenta **celdas persona × glosa**, porque las 10 repeticiones de una glosa son casi una sola prueba;
+- la guarda de UAEMex tolera **0.012** y no 0.005, porque 0.005 es menos que el ruido entre dos entrenamientos de la misma
+  receta. Ojo: con 0.005 el CICESE no habría pasado (bajó 0.011).
+
+| | Validación | p1 | p2 | 5 glosas del CICESE | 6 glosas restantes | UAEMex 01–06 |
+|---|---|---|---|---|---|---|
+| Sin CICESE | 0.173 | | | 0.28 | 0.08 | 0.405 |
+| Con CICESE | **0.427** | +0.21 | +0.30 | **0.87** | 0.06 | 0.395 |
+
+En celdas, 9 mejoran y 3 empeoran (p = 0.010): **pasa**. La mejora casi toda está en las glosas que trae el CICESE: más
+personas y video para esas palabras. En las demás no ayuda; en el dataset propio anterior baja de 0.208 a 0.186. Revolver el
+movimiento sigue sin costar nada. La red usa todavía más la forma de la mano, así que el CICESE no le enseñó a usar el
+movimiento: le enseñó esas palabras con más personas.
+
+Pregunta: si la mejora está solo en las 5 glosas que trae el CICESE, ¿qué datos harían falta para mejorar las demás?
