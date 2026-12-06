@@ -2,9 +2,9 @@
 
 Contexto: N8 y P13 mostraron que el modelo de la página casi no usa el movimiento y que la mayor
 parte de su entrenamiento (UAEMex) son ~13 fotos por seña con el cuerpo mal detectado. El CICESE
-(Zenodo 10.5281/zenodo.18330565, CC BY 4.0; docs/DATOS.md, P4) trae video de 12 personas para 20
-glosas nuestras (conjunto.TIPOS_CICESE; 5 de ellas de la lista T5: GRACIAS, POR-FAVOR, NOS-VEMOS,
-SORDO, BONITO).
+(Zenodo 10.5281/zenodo.18330565, CC BY 4.0; docs/DATOS.md, P4) trae video de 12 personas para 19
+glosas nuestras (20 carpetas: BRAZO y BRAZOS van a BRAZO; conjunto.TIPOS_CICESE; 5 de ellas de la
+lista T5: GRACIAS, POR-FAVOR, NOS-VEMOS, SORDO, BONITO).
 
 DATOS DE VALIDACIÓN Y DE PRUEBA (decidido el 2026-12-06 con el equipo, antes de entrenar):
 - Validación (decide): las sesiones de T5 grabadas después de P13 por p1 (2026-12-05, dos sesiones)
@@ -21,8 +21,17 @@ PROTOCOLO (fijado antes de entrenar; no se cambia después de ver resultados):
   signos permutados sobre las celdas persona × glosa (comun.prueba_por_celdas: las 10 repeticiones
   de una glosa, grabadas seguidas, no son independientes) da p < P_MAXIMA (0.05); y además
 - UAEMex (guarda): en los pliegues 01–06 (cada uno entrenado con las otras personas de 01–09, como
-  P9), cicese entrena también con el CICESE y su top-1 medio no baja más de TOLERANCIA_UAEMEX (0.005)
+  P9), cicese entrena también con el CICESE y su top-1 medio no baja más de TOLERANCIA_UAEMEX (0.012)
   contra el candidato de P9 (datos/p9_confirmacion_cache, que la simulación en vivo reproduce).
+  Cambio del 2026-12-06, antes de ver ningún resultado (solo había terminado un pliegue de UAEMex y
+  nadie lo había leído): la primera versión usaba 0.005, como P13. La revisión mostró que eso es
+  menos que el ruido entre dos entrenamientos de la misma receta. Al agregar el CICESE cambian todas
+  las barajas y los aumentos, así que cicese es otra realización al azar contra una base fija. Con
+  las semillas de P9 y P10, la diferencia entre dos ensambles completos tiene una desviación de
+  ~0.006, y con 0.005 un CICESE neutro fallaría la guarda ~1 de cada 5 veces. 0.012 son ~2
+  desviaciones.
+- Con dos personas la prueba tiene poca potencia: si cicese no pasa, se reporta como «no se
+  demostró que ayude», no como «no ayuda».
 - Si pasa, el modelo de la página se reentrena con el CICESE; la prueba final (p4 y uaemex-10/11) se
   corre una sola vez al final, con el modelo congelado.
 - DIAGNÓSTICO (no decide): top-1 en las 5 glosas de T5 que tiene el CICESE y en las otras 6; top-1 en
@@ -56,7 +65,7 @@ CACHE = Path("datos/p14_cache")
 SALIDA = Path("resultados/p14_cicese.json")
 MEJORA_WEBCAM = 0.02
 P_MAXIMA = 0.05
-TOLERANCIA_UAEMEX = 0.005
+TOLERANCIA_UAEMEX = 0.012  # ~2 desviaciones del ruido entre entrenamientos (ver el protocolo)
 REPETICIONES = 3
 PARTES = ("movimiento", "trayectoria", "forma", "orientacion")
 PROCESOS = 3
