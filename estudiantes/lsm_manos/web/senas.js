@@ -90,11 +90,14 @@ function mostrarAdaptacion() {
   practica.mostrarProgreso();
 }
 
-/** La persona eligió la glosa correcta: se corrige y la red se adapta a ella. */
+/**
+ * La persona eligió la glosa correcta: se corrige y la red se adapta a ella. Si ya había
+ * corregido esta misma ficha, su ejemplo anterior se reemplaza: una seña, un ejemplo (N11).
+ */
 function confirmar(i, glosa) {
   const r = reconocidos[i];
-  reconocidos[i] = { ...r, tipo: "glosa", glosa };
-  adaptacion.agregar(r.resumen, glosa);
+  const ejemplo = adaptacion.reemplazar(r.ejemplo ?? null, r.resumen, glosa, "traducir");
+  reconocidos[i] = { ...r, tipo: "glosa", glosa, ejemplo };
   mostrarAdaptacion();
   $("mejores").replaceChildren();
   mostrarReconocidos();
