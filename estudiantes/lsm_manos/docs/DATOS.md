@@ -120,6 +120,24 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
 - Uso: para el avatar (misma prioridad que ITESO, encima de las fotos de UAEMex). Una sola persona y
   una repetición por seña: no sirve para evaluar por persona.
 
+## P5. Palabras: videos de un canal de enseñanza de LSM (alias B)
+
+- Fuente: videos públicos de YouTube de un canal de enseñanza de LSM, usados con autorización por escrito de su
+  dueña (fecha: pendiente de anotar), con la misma condición que CONADIS: en el repo no hay caras ni video, solo
+  `resultados/canal_lsm_anotaciones.json`. Los videos se quedan en `datos/crudos/canal_lsm/` y los puntos en
+  `datos/secuencias_canal.npz`, los dos fuera de Git. La intérprete es la alias B; nunca se escribe su nombre.
+- Cada video enseña varias señas: aparece la palabra en pantalla y la intérprete la hace dos veces. Se anota solo
+  la primera (de que la mano sube a justo antes de la repetición) y se descartan el saludo, el título, las
+  explicaciones y la despedida. Los cortes son a mano (hoja de contacto cada 0.25 s y velocidad de la punta del
+  índice) y los revisó una integrante del equipo en video.
+- Video de pronombres (626×360, 30 fps): YO, TÚ, ÉL, ELLA, NOSOTROS, USTEDES y ELLOS/ELLAS (la misma seña para
+  las dos glosas). ELLA son dos partes: señalar a un lado y el índice en la barbilla. En NOSOTROS la mano queda
+  casi fuera del cuadro. Los posesivos (MI, TU, SU, NUESTRO) no se anotaron porque no están en el vocabulario.
+- Uso: para el avatar (prioridad 2, como ITESO y CONADIS; las grabaciones propias siguen primero). Una persona y
+  una repetición por seña: no sirve para entrenar ni para evaluar el reconocimiento.
+- Reproducir: `yt-dlp --js-runtimes node -f 134 -o "datos/crudos/canal_lsm/%(id)s.%(ext)s" <url>` y luego
+  `python -m lsm.palabras.extraer canal resultados/canal_lsm_anotaciones.json datos/secuencias_canal.npz`.
+
 ## Vocabulario
 
 `src/lsm/palabras/vocabulario.csv` asigna a cada clase una glosa en español y sinónimos (para la

@@ -80,7 +80,7 @@ EJES = np.array([1.0, -1.0, -1.0])
 # que la página (y a quien practica le sirve imitar a alguien como él); ITESO antes que las
 # fotos de UAEMex. Entre las del mismo origen decide el medoide.
 # CONADIS: video continuo de intérpretes, como ITESO (no fotos sueltas como UAEMex).
-PRIORIDAD = {"propio": 3, "iteso": 2, "conadis": 2, "uaemex": 1}
+PRIORIDAD = {"propio": 3, "iteso": 2, "conadis": 2, "canal": 2, "uaemex": 1}
 # Solo en estas glosas el clip de CONADIS se usa en el avatar: se ve mejor que el de UAEMex (o igual
 # y más fiel a la seña), medido como lo dibuja la página (herramientas/medir_avatar.mjs;
 # resultados/conadis_avatar.json). En BUENAS-TARDES (los antebrazos se cruzan y la profundidad de

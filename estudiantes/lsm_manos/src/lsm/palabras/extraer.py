@@ -19,10 +19,15 @@ Con «conadis» la raíz es el manifiesto de anotaciones (resultados/conadis_ano
 por video, la glosa (la dice el título del short), un alias de intérprete, el recorte que deja
 solo a la persona y el tramo de la seña. Los videos están en datos/crudos/conadis/videos/.
 
+Con «canal» la raíz es resultados/canal_lsm_anotaciones.json: videos de un canal de enseñanza de LSM
+(autorizado por su dueña) con varias señas cada uno; por seña, la glosa y el tramo (sin la
+repetición). Los videos están en datos/crudos/canal_lsm/.
+
 Uso:
     python -m lsm.palabras.extraer uaemex datos/crudos/uaemex datos/secuencias_uaemex.npz
     python -m lsm.palabras.extraer iteso datos/crudos/iteso datos/secuencias_iteso.npz
     python -m lsm.palabras.extraer conadis resultados/conadis_anotaciones.json datos/secuencias_conadis.npz
+    python -m lsm.palabras.extraer canal resultados/canal_lsm_anotaciones.json datos/secuencias_canal.npz
 """
 
 import argparse
@@ -97,6 +102,24 @@ def muestras_conadis(manifiesto, carpeta=CARPETA_CONADIS):
         r = v["recorte"]
         muestras.append(Muestra("conadis", v["glosa"], v["interprete"], v["id"], (carpeta / f"{v['id']}.mp4",),
                                 (r["x0"], r["y0"], r["x1"], r["y1"]), (v["t_inicio"], v["t_fin"])))
+    return muestras
+
+
+CARPETA_CANAL = Path("datos/crudos/canal_lsm")
+
+
+def muestras_canal(manifiesto, carpeta=CARPETA_CANAL):
+    """Una muestra por seña anotada: el mismo video con su tramo (sin la repetición). La clase es la
+    glosa y la persona, el alias de la intérprete (nunca su nombre)."""
+    import json
+    muestras = []
+    for v in json.loads(Path(manifiesto).read_text())["videos"]:
+        recorte = v.get("recorte")
+        caja = None if recorte is None else (recorte["x0"], recorte["y0"], recorte["x1"], recorte["y1"])
+        for n, s in enumerate(v["senas"]):
+            video = carpeta / f"{v['id']}.mp4"
+            muestras.append(Muestra("canal", s["glosa"], v["interprete"], f"{v['id']}/{n:02d}", (video,), caja,
+                                    (s["t_inicio"], s["t_fin"])))
     return muestras
 
 
@@ -269,7 +292,7 @@ def guardar(salida, resultados):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("dataset", choices=("uaemex", "iteso", "conadis"))
+    ap.add_argument("dataset", choices=("uaemex", "iteso", "conadis", "canal"))
     ap.add_argument("raiz", type=Path)
     ap.add_argument("salida", type=Path)
     ap.add_argument("--procesos", type=int, default=max(1, (os.cpu_count() or 2) - 1))
@@ -279,7 +302,8 @@ def main():
     ap.add_argument("--recortes", action="store_true", help="UAEMex: buscar las manos que falten en recortes")
     args = ap.parse_args()
 
-    muestras = {"uaemex": muestras_uaemex, "iteso": muestras_iteso, "conadis": muestras_conadis}[args.dataset](args.raiz)
+    muestras = {"uaemex": muestras_uaemex, "iteso": muestras_iteso, "conadis": muestras_conadis,
+                "canal": muestras_canal}[args.dataset](args.raiz)
     print(f"{args.dataset}: {len(muestras)} muestras", flush=True)
     resultados = []
     opciones = ("imagen", args.confianza_manos, args.video, args.recortes)

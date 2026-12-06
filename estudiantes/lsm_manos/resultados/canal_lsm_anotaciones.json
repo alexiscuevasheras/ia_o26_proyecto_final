@@ -1,0 +1,75 @@
+{
+  "que_es": "Videos públicos de un canal de YouTube de enseñanza de LSM, usados con autorización por escrito de la dueña del canal, con la misma condición que CONADIS: en el repo no hay caras ni video, solo estas anotaciones y, fuera del repo, los puntos de MediaPipe. La intérprete se identifica solo por alias, nunca por nombre.",
+  "como_se_anoto": "Cada video enseña varias señas: aparece la palabra en pantalla y la intérprete hace la seña dos veces. Se descartan el saludo, el título, las explicaciones y la despedida. Para cada palabra se miró la hoja de contacto (una foto cada 0.25 s, y cada 0.1 s en las dudosas) junto con la velocidad de la punta del índice (MediaPipe): el tramo va desde que la mano empieza a subir hasta justo antes de la repetición; si no se ve repetición, la seña completa. Una regla automática fallaba en varias, así que los cortes son a mano; la integrante del equipo los revisó en video uno por uno (2026-12-06).",
+  "interpretes": {
+    "B": "dueña del canal (alias)"
+  },
+  "videos": [
+    {
+      "id": "wlHCaHZ7MHo",
+      "url": "https://www.youtube.com/watch?v=wlHCaHZ7MHo",
+      "tema": "pronombres y posesivos",
+      "interprete": "B",
+      "resolucion": "626x360, 30 fps",
+      "senas": [
+        {
+          "glosa": "YO",
+          "texto": "YO",
+          "t_inicio": 22.8,
+          "t_fin": 24.25,
+          "nota": "señala su pecho; repite en 24.3 s"
+        },
+        {
+          "glosa": "TU",
+          "texto": "TÚ",
+          "t_inicio": 28.4,
+          "t_fin": 31.4,
+          "nota": "señala al frente; no se ve repetición (seña completa)"
+        },
+        {
+          "glosa": "EL",
+          "texto": "ÉL",
+          "t_inicio": 32.85,
+          "t_fin": 35.95,
+          "nota": "señala a un lado; no se ve repetición (seña completa)"
+        },
+        {
+          "glosa": "ELLA",
+          "texto": "ELLA",
+          "t_inicio": 37.85,
+          "t_fin": 41.35,
+          "nota": "señala a un lado y pone el índice en la barbilla (marca de mujer); una sola seña"
+        },
+        {
+          "glosa": "NOSOTROS",
+          "texto": "NOSOTROS",
+          "t_inicio": 43.85,
+          "t_fin": 45.0,
+          "nota": "arco a la altura del pecho; la mano queda casi fuera del cuadro por abajo"
+        },
+        {
+          "glosa": "USTEDES",
+          "texto": "USTEDES",
+          "t_inicio": 49.7,
+          "t_fin": 51.85,
+          "nota": "del centro al lado señalando al frente; repite en 51.9 s"
+        },
+        {
+          "glosa": "ELLOS",
+          "texto": "ELLOS/ELLAS",
+          "t_inicio": 56.25,
+          "t_fin": 57.85,
+          "nota": "la misma seña para ELLOS y ELLAS; repite en 57.9 s"
+        },
+        {
+          "glosa": "ELLAS",
+          "texto": "ELLOS/ELLAS",
+          "t_inicio": 56.25,
+          "t_fin": 57.85,
+          "nota": "la misma seña para ELLOS y ELLAS; repite en 57.9 s"
+        }
+      ],
+      "sin_anotar": "los posesivos (MI, TU, SU, NUESTRO), que no están en el vocabulario"
+    }
+  ]
+}
