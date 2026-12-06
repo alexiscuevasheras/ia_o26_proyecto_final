@@ -42,3 +42,30 @@ def test_una_muestra_por_sena_con_su_tramo(tmp_path):
 
 def test_la_clase_del_canal_ya_es_la_glosa():
     assert conjunto.glosa_de({}, "canal", "NOSOTROS") == "NOSOTROS"
+
+
+def _sena_con_una_mano(x):
+    """Cinco cuadros con hombros fijos y solo la mano derecha (ranura 1), en x (fracción de la imagen)."""
+    import numpy as np
+    cuerpo = np.full((5, 33, 4), np.nan)
+    cuerpo[:, 11, :2], cuerpo[:, 12, :2] = [0.6, 0.4], [0.4, 0.4]
+    cuerpo[:, 23, :2], cuerpo[:, 24, :2] = [0.58, 0.9], [0.42, 0.9]
+    manos = np.full((5, 2, 21, 3), np.nan)
+    manos[:, 1, :, 0], manos[:, 1, :, 1], manos[:, 1, :, 2] = x, 0.7, 0.0
+    manos[:, 1, 9, 1] = 0.62  # palma de largo distinto de cero
+    return cuerpo, manos
+
+
+def test_en_el_canal_la_mano_se_queda_en_el_lado_de_la_pose():
+    """Una mano derecha que entra sola cerca del centro, un poco hacia el lado izquierdo de la imagen:
+    el seguimiento por continuidad la manda al brazo izquierdo; con el lado de la pose se queda en el derecho."""
+    import numpy as np
+    from lsm.palabras.animaciones import LADO_DE_LA_POSE_EN, con_lado_de_la_pose
+    from lsm.palabras.secuencias import preparar_sena
+    assert "canal" in LADO_DE_LA_POSE_EN
+    cuerpo, manos = _sena_con_una_mano(0.56)
+    _, _, _, origen = preparar_sena(cuerpo, manos, 1.0)
+    assert (origen[:, 0] == 1).all(), "si esto cambia, la prueba ya no muestra el problema"
+    m, _, _, origen = con_lado_de_la_pose(cuerpo, manos, 1.0)
+    assert (origen == [-1, 1]).all()
+    assert np.isnan(m[:, 0]).all() and np.isfinite(m[:, 1]).all()

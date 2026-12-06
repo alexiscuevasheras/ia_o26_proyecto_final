@@ -65,7 +65,7 @@ from ..entrenar import cargar_landmarks
 from ..features import normalizar
 from .conjunto import (centros_por_persona, cortes, dominancia_por_persona, glosa_de, leer_secuencias,
                        leer_vocabulario, personas_de)
-from .secuencias import preparar_sena, reordenar, secuencia
+from .secuencias import corregir_aspecto, marco_del_cuerpo, preparar_sena, reordenar, secuencia
 
 FPS = 15
 CUERPO_INDICES = [0, 2, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 23, 24]
@@ -626,9 +626,25 @@ def elegir_candidato(lista):
 # salía en espejo, BUENAS-NOCHES y BUENAS-TARDES se veían mal). En CONADIS la pose es buena, así que
 # se quita la mano cuya muñeca queda mucho más cerca de la muñeca del OTRO brazo que de la suya. Dos
 # manos juntas de verdad (POR-FAVOR) tienen cerca las dos muñecas del cuerpo y se quedan.
-SIN_MANO_AJENA_EN = {"conadis"}
+# En el canal (alias B) MediaPipe ve una mano falsa en el estampado de la blusa en los pronombres
+# (TÚ: dos manos en el 87 % de los cuadros) y el avatar llevaba el otro brazo hasta ahí.
+SIN_MANO_AJENA_EN = {"conadis", "canal"}
+# Y en el canal, quitada la mano falsa, el seguimiento por continuidad (seguir_manos) ponía la mano
+# real en el brazo izquierdo cuando entraba sola desde abajo cerca del centro (ÉL, ELLA, USTEDES y
+# OREJAS se quedaban sin clip). Ahí la pose es buena y extraer.py ya puso cada mano del lado de la
+# muñeca del cuerpo más cercana, así que se respeta ese lado.
+LADO_DE_LA_POSE_EN = {"canal"}
 AJENA_FACTOR = 2.0  # la muñeca propia queda más de 2 veces más lejos que la ajena…
 AJENA_MINIMO = 0.15  # …y a más de 0.15 (fracción de la imagen) de la mano
+
+
+def con_lado_de_la_pose(cuerpo, manos, aspecto, centro_respaldo=None):
+    """Como preparar_sena, pero cada mano se queda en el brazo que le dio extraer.py (la muñeca del
+    cuerpo más cercana) en vez de seguirla por continuidad."""
+    cuerpo, manos = corregir_aspecto(cuerpo, manos, aspecto)
+    centro, escala = marco_del_cuerpo(cuerpo, manos, centro_respaldo)
+    origen = np.where(np.isfinite(manos[:, :, 0, 0]), np.array([0, 1]), -1)
+    return manos, centro, escala, origen
 
 
 def sin_mano_ajena(cuerpo, manos, factor=AJENA_FACTOR, minimo=AJENA_MINIMO):
@@ -662,7 +678,8 @@ def animaciones_de_glosas(rutas):
             manos_crudas = z["manos"][a:b]
             if z["dataset"][i] in SIN_MANO_AJENA_EN:
                 manos_crudas = sin_mano_ajena(z["cuerpo"][a:b], manos_crudas)
-            manos, centro, escala, origen = preparar_sena(z["cuerpo"][a:b], manos_crudas, aspecto, respaldo.get(p))
+            preparar = con_lado_de_la_pose if z["dataset"][i] in LADO_DE_LA_POSE_EN else preparar_sena
+            manos, centro, escala, origen = preparar(z["cuerpo"][a:b], manos_crudas, aspecto, respaldo.get(p))
             d = dominante[p]
             altura = (manos[:, d, 0, 1] - centro[1]) / escala
             if np.mean(altura < ARRIBA) < MINIMO_ARRIBA:  # NaN cuenta como no vista

@@ -139,9 +139,12 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
   altura de la mano (palmaditas de CABEZA), la vuelta del dedo (CARA, BOCA) o por dónde va la mano sobre el otro
   brazo (BRAZO). BOCA son vueltas seguidas sin pausa (se tomó la primera); BRAZO, 4 pasadas (se tomaron 2); PIES
   se hace de frente y luego de lado (se tomó la de frente). Las otras 15 partes del cuerpo del video no están en
-  el vocabulario. OREJAS no entra al avatar todavía: el seguimiento por continuidad (`seguir_manos`) pone la mano
-  derecha en el brazo izquierdo porque entra al cuadro cerca del centro (el problema de la N14), así que no pasa el
-  filtro de mano levantada y se queda la animación de UAEMex.
+  el vocabulario.
+- Manos en el avatar: en los pronombres MediaPipe ve una mano falsa en el estampado de la blusa (TÚ: dos manos en el
+  87 % de los cuadros) y el avatar llevaba el otro brazo hasta ahí. Por eso al canal se le aplica `sin_mano_ajena`
+  (como a CONADIS) y cada mano se queda en el brazo que le dio `extraer.py` por la muñeca del cuerpo más cercana
+  (`con_lado_de_la_pose`), en vez del seguimiento por continuidad, que mandaba la mano real al brazo izquierdo
+  cuando entraba sola cerca del centro (ÉL, ELLA, USTEDES y OREJAS se quedaban sin clip).
 - Uso: para el avatar (prioridad 2, como ITESO y CONADIS; las grabaciones propias siguen primero; para que la
   página los use hay que regenerar `modelos/animaciones.json` agregando `datos/secuencias_canal.npz` a
   `--secuencias`). Una persona y una repetición por seña: no sirve para entrenar ni para evaluar el reconocimiento.
