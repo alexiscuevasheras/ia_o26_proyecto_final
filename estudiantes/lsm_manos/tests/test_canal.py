@@ -21,6 +21,10 @@ def test_el_manifiesto_es_coherente():
         for s in v["senas"]:
             assert s["glosa"] in glosas, s["glosa"]
             assert 0 <= s["t_inicio"] < s["t_fin"]
+            if "parte_de" in s:  # p. ej. BUENOS, la primera parte de BUENOS-DIAS: va dentro de su tramo
+                padre = [x for x in v["senas"] if x["glosa"] == s["parte_de"]]
+                assert padre and padre[0]["t_inicio"] <= s["t_inicio"] and s["t_fin"] <= padre[0]["t_fin"], s
+                continue
             tramos.append((s["t_inicio"], s["t_fin"]))
         distintos = sorted(set(tramos))
         for (a1, b1), (a2, b2) in zip(distintos, distintos[1:]):
@@ -149,3 +153,17 @@ def test_el_canal_se_extrae_solo_con_piel_y_acomodado():
     from lsm.palabras.extraer import SOLO_PIEL_EN
     from lsm.palabras.animaciones import SIN_MANO_AJENA_EN
     assert "canal" in SOLO_PIEL_EN and "canal" not in SIN_MANO_AJENA_EN
+
+
+def test_la_piel_tambien_se_reconoce_por_el_color_de_la_cara():
+    """En videos con otra luz la piel queda fuera del rango fijo; cerca del color de la cara sí cuenta."""
+    import cv2
+    import numpy as np
+    from lsm.palabras.extraer import fraccion_de_piel
+    azulada = np.array([[[190, 137, 148]]], np.uint8)  # (Y, Cr, Cb) de la cara en Días y Meses: Cb fuera del rango fijo
+    rgb = np.repeat(np.repeat(cv2.cvtColor(azulada, cv2.COLOR_YCrCb2RGB), 100, 0), 100, 1)
+    mano = _mano_en(0.5, 0.8, 0.1)
+    assert fraccion_de_piel(rgb, mano) == 0.0
+    assert fraccion_de_piel(rgb, mano, cara=(185, 135, 150)) == 1.0
+    blanca = np.full((100, 100, 3), 245, np.uint8)  # la tela blanca no se parece a ninguna de las dos
+    assert fraccion_de_piel(blanca, mano, cara=(185, 135, 150)) == 0.0
