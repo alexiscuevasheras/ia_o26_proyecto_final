@@ -1,6 +1,6 @@
 // Medidas del cuerpo del avatar, en un solo lugar y sin three.js. avatar.js dibuja con ellas
-// (crearCabeza, el torso, las falanges) y senalar.js las usa para saber dónde está la piel al tocar
-// y para que la mano no atraviese la cabeza. Antes había una copia en cada archivo y nada las
+// (crearCabeza, el torso, las falanges, el brazo, el cuello y el pantalón), senalar.js las usa para saber
+// dónde está la piel al tocar y colision.js (N18) para que nada se atraviese. Antes había una copia en cada archivo y nada las
 // mantenía iguales: si alguien agrandaba la oreja dibujada, el dedo entraba en ella sin que nada
 // lo notara (revisión de N17).
 
@@ -18,6 +18,29 @@ export const PERFIL_TORSO = [
   [0.165, -0.06], [0.17, 0.0], [0.15, 0.035], [0.09, 0.06], [0.055, 0.07], [0.0, 0.07],
 ];
 export const APLANADO_TORSO = 0.62;
+// Pantalón, igual que el torso: sigue más abajo de lo que se ve (el encuadre es de la cintura para arriba).
+export const PERFIL_PANTALON = [[0.0, -1.0], [0.145, -1.0], [0.145, -0.55], [0.14, -0.46], [0.0, -0.46]];
+
+// Brazo y cuello (metros con hombros de 0.36 m; se escalan con k). La articulación del hombro va
+// `adentroHombro` hacia el centro (el hombro redondea el torso) y su esfera, `bajaHombro` más abajo. El
+// antebrazo se afina hacia la muñeca (FINO) y la manga llega a `largoPuno` del antebrazo. El cuello va de
+// `baseCuello` (desde el centro de los hombros) a `arribaCuello` radios de la cabeza bajo su centro.
+export const BRAZO = {
+  hombro: 0.05, adentroHombro: 0.03, bajaHombro: 0.01, brazo: 0.048, codo: 0.046, antebrazo: 0.041, puno: 0.043, largoPuno: 0.18,
+};
+export const CUELLO = { radio: 0.055, base: [0, 0.05, -0.01], arriba: 0.6 };
+
+// Volúmenes de la palma, en el marco de la mano (x al índice, y a los dedos, z a la palma)
+// y en largos de palma: el cuerpo de la palma, el talón junto a la muñeca, la eminencia
+// tenar (bajo el pulgar) y la hipotenar (del lado del meñique).
+export const VOLUMENES_PALMA = [
+  { centro: [-0.04, 0.5, -0.01], radios: [0.3, 0.42, MEDIO_GROSOR_PALMA] },
+  { centro: [-0.02, 0.12, 0.0], radios: [0.24, 0.16, MEDIO_GROSOR_PALMA] },
+  { centro: [0.13, 0.36, 0.07], radios: [0.14, 0.24, 0.12] },
+  { centro: [-0.2, 0.42, 0.05], radios: [0.1, 0.32, 0.1] },
+];
+// Grosor de los nudillos (cilindros entre los nudillos del índice al meñique), en largos de palma.
+export const RADIO_NUDILLOS = 0.1;
 
 // Piezas de la cabeza que se tocan, en el marco de la cabeza (x a la izquierda de la persona, y
 // arriba, z adelante) y en radios de la cabeza: elipsoides con centro y radios. El cabello es un

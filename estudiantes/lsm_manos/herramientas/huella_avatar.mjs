@@ -14,10 +14,14 @@ import { datosSinteticos } from "../tests/web/sinteticos.mjs";
 
 /** {nombre: huella} de lo dibujado por el avatar de `raiz` con la tabla apagada y piezas = false. */
 export async function huellaSinTabla(raiz) {
-  const { M, S } = await cargarAvatar(raiz);
+  const { M, S, L, X } = await cargarAvatar(raiz);
   const [activas, opciones] = [new Set(S.ACTIVAS), { ...S.OPCIONES_SENALAR }];
+  const mano = L.OPCIONES_MANO ? { ...L.OPCIONES_MANO } : null;
+  const cruces = X.OPCIONES_CRUCES ? { ...X.OPCIONES_CRUCES } : null;
   S.ACTIVAS.clear();
   S.OPCIONES_SENALAR.piezas = false;
+  if (L.OPCIONES_MANO) L.OPCIONES_MANO.activo = false; // N18 apagado: los límites de la mano cambian lo dibujado a propósito
+  if (X.OPCIONES_CRUCES) X.OPCIONES_CRUCES.activo = false; // N18 (cruces y largos fijos) apagado, por lo mismo
   try {
     const datos = datosSinteticos();
     const avatar = M.crear(datos);
@@ -39,6 +43,8 @@ export async function huellaSinTabla(raiz) {
   } finally {
     for (const g of activas) S.ACTIVAS.add(g);
     Object.assign(S.OPCIONES_SENALAR, opciones);
+    if (mano) Object.assign(L.OPCIONES_MANO, mano);
+    if (cruces) Object.assign(X.OPCIONES_CRUCES, cruces);
   }
 }
 

@@ -1,5 +1,5 @@
 // El avatar de web/avatar.js sin navegador ni three.js, para medirlo (medir_avatar.mjs) y probarlo
-// (tests/web/senalar.test.mjs). Copia por nombre las funciones reales de avatar.js de la carpeta que
+// (tests/web/senalar.test.mjs, tests/web/mano_avatar.test.mjs, medir_mano.mjs). Copia por nombre las funciones reales de avatar.js de la carpeta que
 // se le pase (así se comparan dos versiones) y las corre con stubs de three.js. También arma la línea
 // de tiempo de la página (construirLinea, con letras y transiciones), que vive dentro de crearAvatar.
 //
@@ -10,13 +10,18 @@ import { pathToFileURL } from "node:url";
 const SENALAR_DE_AQUI = new URL("../web/senalar.js", import.meta.url).href;
 
 // Las que no existen en todas las versiones de avatar.js (para poder medir main o una copia vieja).
-const OPCIONALES = new Set(["promedioMovilManos", "RADIO_ANTEBRAZO", "mezclarManos", "prepararClips", "RADIOS_MUESTRAS", "FINO"]);
+// N18 (cruces): calcularBrazo, fijarCodos, contextoCruces, resolverTransicion… solo existen desde la parte de cruces.
+// (girarConAntebrazo solo existió antes de la revisión de N18: se copia si está, para medir esa versión)
+const NUEVAS_N18 = ["resolverClip", "calcularBrazo", "girarConAntebrazo", "actualizarBrazosAntes", "fijarCodos", "contextoCruces", "resolverTransicion", "conPlanDeTransicion",
+  "transicionGuardada", "alfaEn"];
+const OPCIONALES = new Set(["promedioMovilManos", "RADIO_ANTEBRAZO", "mezclarManos", "prepararClips", "RADIOS_MUESTRAS", "FINO", "planearSiFalta", "planearClip",
+  "MUESTRAS_TRANSICION", "MOVIMIENTO_PARA_MEDIO", "VARIACION_DE_LARGO", "TRANSICIONES", "MUESTRAS_LETRA", ...NUEVAS_N18]);
 const FUNCS = ["mediana", "mezclarManos", "mezclarPoses", "copiarPose", "orientarMano", "codoIK", "puntoDeTrazo", "crearEsqueleto",
-  "crearReposo", "rellenarManos", "promedioMovil", "promedioMovilManos", "suavizar", "prepararClip", "prepararClips",
-  "actualizarCabeza", "actualizarCuerpo"];
+  "crearReposo", "rellenarManos", "promedioMovil", "promedioMovilManos", "suavizar", "prepararClip", "planearSiFalta", "planearClip", "prepararClips",
+  "actualizarCabeza", "actualizarCuerpo", ...NUEVAS_N18];
 const CONSTS = ["PALMA_AVATAR", "RADIOS_MUESTRAS", "RADIO_ANTEBRAZO", "TRANSICION", "CAMBIO_LETRA", "LETRA", "LETRA_CON_TRAZO", "A_REPOSO",
-  "BASE_DE_MOVIMIENTO", "TRAZOS", "DIGRAFOS", "ESPACIO_DELETREO", "POLO_CODO", "TORSO_CODO", "PESOS", "suave", "FINO", "mezclarManos"];
-const ANIDADAS = ["poseDeLetra", "piezasDeLetra", "construirLinea", "poseDeClip"]; // dentro de crearAvatar
+  "BASE_DE_MOVIMIENTO", "TRAZOS", "DIGRAFOS", "ESPACIO_DELETREO", "POLO_CODO", "TORSO_CODO", "PESOS", "suave", "FINO", "mezclarManos", "MUESTRAS_TRANSICION", "MOVIMIENTO_PARA_MEDIO", "VARIACION_DE_LARGO", "TRANSICIONES", "MUESTRAS_LETRA"];
+const ANIDADAS = ["poseDeLetra", "piezasDeLetra", "construirLinea", "recorrerCorrida", "poseDeClip"]; // dentro de crearAvatar
 
 /** Stubs de las piezas de three.js: cada segmento guarda sus extremos en `__seg`. */
 export function partesStub() {
@@ -40,6 +45,10 @@ export async function cargarAvatar(raiz, { REG = {} } = {}) {
   const S = await import(tieneTabla ? pathToFileURL(rutaS).href : SENALAR_DE_AQUI);
   const rutaK = `${raiz}/web/cuerpo.js`;
   const K = existsSync(rutaK) ? await import(pathToFileURL(rutaK).href) : {}; // medidas del cuerpo (desde la revisión de N17)
+  const rutaL = `${raiz}/web/limites.js`;
+  const L = existsSync(rutaL) ? await import(pathToFileURL(rutaL).href) : {}; // límites de la mano (desde N18)
+  const rutaX = `${raiz}/web/colision.js`;
+  const X = existsSync(rutaX) ? await import(pathToFileURL(rutaX).href) : {}; // choques (desde N18, parte de cruces)
   const SRC = readFileSync(`${raiz}/web/avatar.js`, "utf8");
   const funcion = (nombre, sangria = "") => {
     const i = SRC.indexOf(`\n${sangria}function ${nombre}(`);
@@ -68,12 +77,18 @@ export async function cargarAvatar(raiz, { REG = {} } = {}) {
   const nombresS = importS ? importS[1].split(",").map((x) => x.trim()).filter(Boolean) : [];
   const importK = SRC.match(/import\s*\{([^}]*)\}\s*from\s*"\.\/cuerpo\.js"/);
   const nombresK = importK ? importK[1].split(",").map((x) => x.trim()).filter(Boolean) : [];
+  const importL = SRC.match(/import\s*\{([^}]*)\}\s*from\s*"\.\/limites\.js"/);
+  const nombresL = (importL ? importL[1].split(",").map((x) => x.trim()).filter(Boolean) : []).filter((x) => x !== "limitarMano");
+  const importX = SRC.match(/import\s*\{([^}]*)\}\s*from\s*"\.\/colision\.js"/);
+  const nombresX = importX ? importX[1].split(",").map((x) => x.trim()).filter(Boolean) : [];
   const envueltas = ["limitarMuneca", "codoNatural"];
   const nombresC = Object.keys(C).filter((k) => !envueltas.includes(k));
   const cuerpo = `
 const { ${nombresC.join(", ")} } = C;
 ${nombresS.length ? `const { ${nombresS.join(", ")} } = S;` : ""}
 ${nombresK.length ? `const { ${nombresK.join(", ")} } = K;` : ""}
+${nombresL.length ? `const { ${nombresL.join(", ")} } = L;` : ""}
+${nombresX.length ? `const { ${nombresX.join(", ")} } = X;` : ""}
 // La tabla llama varias veces a codoNatural y limitarMuneca por brazo y cuadro: se guarda el doblez
 // de la última llamada de cada brazo (el lado sale del polo del codo).
 const codoNatural = (args) => { REG.lado = args.polo[0] > 0 ? 0 : 1; return C.codoNatural(args); };
@@ -83,6 +98,13 @@ const limitarMuneca = (mano, codo, muneca) => {
   }
   return C.limitarMuneca(mano, codo, muneca);
 };
+// N18: el doblez antes de limitar, también con limitarMano (limites.js)
+const limitarMano = (mano, args) => {
+  if (REG.porBrazo) {
+    REG.porBrazo[REG.lado] = Math.acos(Math.max(-1, Math.min(1, punto(unitario(restar(args.muneca, args.codo)), unitario(restar(mano.puntos[9], mano.puntos[0]))))));
+  }
+  return L.limitarMano(mano, args);
+};
 const colocarSegmento = (m, a, b) => { m.__seg = [a, b]; };
 const colocarEsfera = () => {}; const orientarObjeto = () => {};
 const actualizarMano = (m, anatomica) => { m.ultima = anatomica; };
@@ -90,6 +112,7 @@ ${CONSTS.map(constante).join("\n")}
 ${FUNCS.map((f) => funcion(f)).join("\n")}
 const M = { mediana, mezclarPoses, copiarPose, crearEsqueleto, crearReposo, prepararClip, actualizarCuerpo, PALMA_AVATAR, TRANSICION, A_REPOSO, suave,
   RADIO_ANTEBRAZO: typeof RADIO_ANTEBRAZO === "undefined" ? 0.041 : RADIO_ANTEBRAZO,
+  calcularBrazo: typeof calcularBrazo === "function" ? calcularBrazo : null, contextoCruces: typeof contextoCruces === "function" ? contextoCruces : null,
   prepararClips: typeof prepararClips === "function" ? prepararClips
     : (datos, esqueleto, relajada) => new Map(Object.entries(datos.glosas).map(([g, glosa]) => [g, prepararClip(glosa, esqueleto, relajada)])) };
 /** Lo que crearAvatar arma antes de la escena, más su línea de tiempo (construirLinea). */
@@ -107,8 +130,8 @@ M.crear = function crear(datos) {
   return { esqueleto, reposo, relajada, clips, construirLinea, poseDeClip, fijarVisible: (p) => { poseVisible = p; } };
 };
 return M;`;
-  const M = new Function("C", "S", "K", "REG", cuerpo)(C, S, K, REG);
-  return { C, S, K, M, tieneTabla, REG, fuente: SRC };
+  const M = new Function("C", "S", "K", "L", "X", "REG", cuerpo)(C, S, K, L, X, REG);
+  return { C, S, K, L, X, M, tieneTabla, REG, fuente: SRC };
 }
 
 /**

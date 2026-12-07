@@ -222,7 +222,7 @@ export function repartirFlexion(angulos, rangos) {
 }
 
 /** Ángulos de un dedo largo en los datos `P` (puntos b..b+3): [nudillo, abducción, medio, punta]. */
-function angulosDeDedo(P, b, f, n) {
+function angulosDeDedo(P, b, f, n, recorte = null) {
   const lado = cruz(f, n);
   const segmento = (i) => unitario(restar(P[b + i + 1], P[b + i]));
   const proximal = segmento(0);
@@ -235,6 +235,12 @@ function angulosDeDedo(P, b, f, n) {
   const L = LIMITES;
   const rango = (nombre) => L[nombre].map(grados);
   const [n1, n2, n3] = repartirFlexion([nudillo, intermedia, punta], [rango("nudillo"), rango("medio"), rango("punta")]);
+  if (recorte) {
+    // lo que quedó fuera de los rangos (sin contar lo que repartirFlexion pasó a otra articulación)
+    const fuera = (a, [bajo, alto]) => Math.max(0, bajo - a, a - alto);
+    recorte.total += Math.max(0, Math.abs(nudillo + intermedia + punta - n1 - n2 - n3)) + fuera(abduccion, rango("abduccion"))
+      + Math.max(0, -nudillo - grados(20)) + Math.max(0, -intermedia) + Math.max(0, -punta - grados(5));
+  }
   // Los tendones acoplan la punta con la articulación del medio (≈ 2/3 de su flexión);
   // MediaPipe casi nunca dobla la punta y los dedos enroscados se ven como garras.
   const acoplada = Math.min(Math.max(n3, (2 / 3) * n2), rango("punta")[1]);
@@ -296,21 +302,34 @@ function construirMano(origen, ejes, palma, angulos, metacarpianoPulgar) {
  * (pulgar a meñique), la normal de la palma en la falange distal.
  */
 export function anatomizar(datos, { derecha, palma }) {
-  if (!derecha) {
-    const reflejada = anatomizar(datos.map(espejo), { derecha: true, palma });
-    return { puntos: reflejada.puntos.map(espejo), palmares: reflejada.palmares.map(espejo) };
-  }
+  return manoConAngulos(datos, { derecha, palma }, angulosDeMano(datos, derecha));
+}
+
+/**
+ * La postura de los dedos que anatomizar saca de 21 puntos (derecha si `derecha`), ya dentro de los
+ * rangos de LIMITES: {angulos, pulgar}, con `angulos` por dedo en radianes ({1: [nudillo, punta] del
+ * pulgar, 5/9/13/17: [nudillo, abducción, medio, punta]}) y `pulgar`, la dirección del metacarpiano del
+ * pulgar en el marco de la mano (marcoMano, de la mano reflejada si es izquierda). `exceso` (radianes):
+ * cuánto quedaron los datos fuera de los rangos (lo que se recortó), para saber si la forma es rara (N18).
+ */
+export function angulosDeMano(datos, derecha) {
+  if (!derecha) return angulosDeMano(datos.map(espejo), true);
   const ejes = marcoMano(datos);
   const [, , z] = ejes;
   const P = datos.map((p) => restar(p, datos[0]));
   const angulos = {};
+  const recorte = { total: 0 };
   for (const b of DEDOS.slice(1)) {
     const f = unitario(enMundo(ejes, NUDILLOS[b]));
-    angulos[b] = angulosDeDedo(P, b, f, perpendicular(z, f, ejes[1]));
+    angulos[b] = angulosDeDedo(P, b, f, perpendicular(z, f, ejes[1]), recorte);
   }
+  const antes = DEDOS.slice(1).reduce((s, b) => s + Math.abs(angulos[b][1]), 0);
   sinDedosCruzados(angulos);
+  recorte.total += Math.abs(DEDOS.slice(1).reduce((s, b) => s + Math.abs(angulos[b][1]), 0) - antes);
   const neutro = enMundo(ejes, PULGAR_NEUTRO);
-  const metacarpiano = enCono(unitario(restar(P[2], P[1])), neutro, grados(LIMITES.pulgarCono));
+  const crudo = unitario(restar(P[2], P[1]));
+  const metacarpiano = enCono(crudo, neutro, grados(LIMITES.pulgarCono));
+  recorte.total += Math.acos(acotar(punto(crudo, metacarpiano), -1, 1));
   const n = perpendicular(restar(enMundo(ejes, CENTRO_PALMA), enMundo(ejes, BASE_PULGAR)), metacarpiano, z);
   const proximal = unitario(restar(P[3], P[2]));
   const nudilloPulgar = flexion(proximal, metacarpiano, n);
@@ -320,7 +339,21 @@ export function anatomizar(datos, { derecha, palma }) {
     acotar(nudilloPulgar, grados(LIMITES.pulgarNudillo[0]), grados(LIMITES.pulgarNudillo[1])),
     acotar(puntaPulgar, grados(LIMITES.pulgarPunta[0]), grados(LIMITES.pulgarPunta[1])),
   ];
-  return construirMano(datos[0], ejes, palma, angulos, metacarpiano);
+  recorte.total += Math.abs(nudilloPulgar - angulos[1][0]) + Math.abs(puntaPulgar - angulos[1][1]);
+  return { angulos, pulgar: [punto(metacarpiano, ejes[0]), punto(metacarpiano, ejes[1]), punto(metacarpiano, ejes[2])], exceso: recorte.total };
+}
+
+/**
+ * La mano anatómica con la muñeca y el marco de los 21 puntos `datos` y la postura de dedos `dedos`
+ * ({angulos, pulgar} de angulosDeMano). Con dedos = angulosDeMano(datos) es anatomizar(datos).
+ */
+export function manoConAngulos(datos, { derecha, palma }, dedos) {
+  if (!derecha) {
+    const reflejada = manoConAngulos(datos.map(espejo), { derecha: true, palma }, dedos);
+    return { puntos: reflejada.puntos.map(espejo), palmares: reflejada.palmares.map(espejo) };
+  }
+  const ejes = marcoMano(datos);
+  return construirMano(datos[0], ejes, palma, dedos.angulos, unitario(enMundo(ejes, dedos.pulgar)));
 }
 
 /** Mano derecha relajada (dedos un poco doblados) en su propio marco: muñeca en el origen. */
@@ -333,6 +366,81 @@ export function manoRelajada(palma) {
 
 // ---------- Codo ----------
 
+/**
+ * Los codos posibles de un brazo de largos `brazo` y `antebrazo` con el hombro y la muñeca dados: un
+ * círculo alrededor del eje hombro–muñeca. Devuelve la función alfa → codo; alfa = 0 es el lado de `polo`.
+ * Con la muñeca fuera del alcance, el círculo es el del brazo casi estirado (el antebrazo no se estira:
+ * quien llama debe acercar la muñeca).
+ */
+export function circuloDelCodo({ hombro, muneca, brazo, antebrazo, polo }) {
+  const hacia = restar(muneca, hombro);
+  const d = acotar(norma(hacia), Math.abs(brazo - antebrazo) + 1e-3, brazo + antebrazo - 1e-3);
+  const u = unitario(hacia);
+  const coseno = (brazo ** 2 + d ** 2 - antebrazo ** 2) / (2 * brazo * d);
+  const centro = sumar(hombro, escalar(u, brazo * coseno));
+  const radio = brazo * Math.sqrt(Math.max(0, 1 - coseno ** 2));
+  const v1 = perpendicular(polo, u, [0, -1, 0]);
+  const v2 = cruz(u, v1);
+  return (alfa) => sumar(centro, escalar(sumar(escalar(v1, Math.cos(alfa)), escalar(v2, Math.sin(alfa))), radio));
+}
+
+/** El codo en el ángulo `alfa` del círculo (circuloDelCodo). */
+export const codoEnAlfa = (brazo, alfa) => circuloDelCodo(brazo)(alfa);
+
+/**
+ * El codo del círculo (circuloDelCodo, largos fijos) más cercano al punto `p`, y su ángulo: {codo, alfa}.
+ * N18: el plan guarda el codo como punto y no como ángulo, porque el lado de `polo` desde donde se mide el
+ * ángulo gira de golpe cuando el brazo apunta cerca de él (y mezclar ángulos de dos cuadros lo hacía brincar).
+ */
+/**
+ * N18: el codo a fracción t entre los codos `a` y `b` (puntos), girando sobre el círculo de los largos fijos
+ * de este hombro y esta muñeca: mezclar los puntos en línea recta pasaba cerca del eje hombro–muñeca, donde
+ * el codo da media vuelta de golpe.
+ */
+export function codoEntre({ hombro, muneca, brazo, antebrazo, polo }, a, b, t) {
+  const hacia = restar(muneca, hombro);
+  const d = acotar(norma(hacia), Math.abs(brazo - antebrazo) + 1e-3, brazo + antebrazo - 1e-3);
+  const u = unitario(hacia);
+  const coseno = (brazo ** 2 + d ** 2 - antebrazo ** 2) / (2 * brazo * d);
+  const centro = sumar(hombro, escalar(u, brazo * coseno));
+  const radio = brazo * Math.sqrt(Math.max(0, 1 - coseno ** 2));
+  const v1 = perpendicular(polo, u, [0, -1, 0]);
+  const dir = (p) => {
+    const q = restar(p, centro);
+    const fuera = restar(q, escalar(u, punto(q, u)));
+    return norma(fuera) > 1e-9 ? unitario(fuera) : v1;
+  };
+  const [ea, eb] = [dir(a), dir(b)];
+  let angulo = Math.atan2(punto(cruz(ea, eb), u), punto(ea, eb));
+  // casi opuestos: por el lado del polo (el codo pasa por abajo y afuera, no por arriba)
+  if (Math.abs(angulo) > (170 * Math.PI) / 180) {
+    const mitad = (s) => girarEn(ea, u, (s * Math.abs(angulo)) / 2);
+    angulo = punto(mitad(1), v1) >= punto(mitad(-1), v1) ? Math.abs(angulo) : -Math.abs(angulo);
+  }
+  return sumar(centro, escalar(girarEn(ea, u, angulo * t), radio));
+}
+
+/** v girado `angulo` alrededor de `eje` (unitario). */
+function girarEn(v, eje, angulo) {
+  const [c, s] = [Math.cos(angulo), Math.sin(angulo)];
+  return sumar(sumar(escalar(v, c), escalar(cruz(eje, v), s)), escalar(eje, punto(eje, v) * (1 - c)));
+}
+
+export function codoCercano({ hombro, muneca, brazo, antebrazo, polo }, p) {
+  const hacia = restar(muneca, hombro);
+  const d = acotar(norma(hacia), Math.abs(brazo - antebrazo) + 1e-3, brazo + antebrazo - 1e-3);
+  const u = unitario(hacia);
+  const coseno = (brazo ** 2 + d ** 2 - antebrazo ** 2) / (2 * brazo * d);
+  const centro = sumar(hombro, escalar(u, brazo * coseno));
+  const radio = brazo * Math.sqrt(Math.max(0, 1 - coseno ** 2));
+  const v1 = perpendicular(polo, u, [0, -1, 0]);
+  const v2 = cruz(u, v1);
+  const q = restar(p, centro);
+  const fuera = restar(q, escalar(u, punto(q, u)));
+  const dir = norma(fuera) > 1e-9 ? unitario(fuera) : v1;
+  return { codo: sumar(centro, escalar(dir, radio)), alfa: Math.atan2(punto(dir, v2), punto(dir, v1)) };
+}
+
 const MUESTRAS_CODO = 48;
 // Cuánto puede girar el codo alrededor del eje hombro–muñeca de un cuadro dibujado al
 // siguiente (~360°/s a 60 fps). El costo de abajo tiene varios valles y, buscando en todo el
@@ -344,6 +452,9 @@ const MUESTRAS_PASO_CODO = 25;
 const MEJORA_PARA_DESLIZAR = 1; // cuánto más barato debe ser un valle lejano para ir hacia él
 const DOBLEZ_LIBRE = grados(45); // la muñeca se dobla esto sin que se note forzada
 const CODO_AFUERA = 0.12; // m: más cerca del centro del pecho, el codo se ve encogido
+// Cuánto pesa (por radián²) la mano fuera de sus topes de giro y doblez (N18): 20° de más pesan como
+// unos 25° de muñeca doblada de más.
+const PESO_EXCESO_MANO = 1.5;
 
 /**
  * Codo de un brazo de largos `brazo` y `antebrazo` que deja la muñeca en `muneca`. Con
@@ -351,19 +462,17 @@ const CODO_AFUERA = 0.12; // m: más cerca del centro del pecho, el codo se ve e
  * el que deja el antebrazo más alineado con la mano (`ejeMano`, de la muñeca hacia los
  * dedos), sin subir el codo sobre el hombro, meterlo en el torso ni juntarlo al centro
  * del pecho, cerca del polo natural (abajo y afuera; su x dice qué lado es afuera) y
- * del codo del cuadro anterior (`alfaAnterior`).
+ * del codo del cuadro anterior (`alfaAnterior`). `excesoDeMano(codo)` (opcional, N18): cuánto (radianes)
+ * quedaría la mano fuera de los topes humanos de giro y doblez con ese codo; el codo se mueve (el hombro
+ * gira el brazo) antes que torcer la mano. `paso` (opcional): cuánto se busca y se desliza desde el codo
+ * anterior (por omisión MAX_PASO_CODO, lo de un cuadro dibujado; limites.js lo usa por cuadro del clip).
+ * `choque(codo)` (opcional, N18, colision.js): cuánto cuesta que el brazo con ese codo atraviese el torso, el
+ * pantalón o el otro brazo; con él, la caja `torso` ya no hace falta. `soloCerca` (N18): con el codo anterior,
+ * buscar solo a `paso` de él (sin ir hacia un valle lejano).
  * Devuelve {codo, alfa}.
  */
-export function codoNatural({ hombro, muneca, ejeMano, brazo, antebrazo, polo, alfaAnterior = null, torso }) {
-  const hacia = restar(muneca, hombro);
-  const d = acotar(norma(hacia), Math.abs(brazo - antebrazo) + 1e-3, brazo + antebrazo - 1e-3);
-  const u = unitario(hacia);
-  const coseno = (brazo ** 2 + d ** 2 - antebrazo ** 2) / (2 * brazo * d);
-  const centro = sumar(hombro, escalar(u, brazo * coseno));
-  const radio = brazo * Math.sqrt(Math.max(0, 1 - coseno ** 2));
-  const v1 = perpendicular(polo, u, [0, -1, 0]);
-  const v2 = cruz(u, v1);
-  const enCirculo = (alfa) => sumar(centro, escalar(sumar(escalar(v1, Math.cos(alfa)), escalar(v2, Math.sin(alfa))), radio));
+export function codoNatural({ hombro, muneca, ejeMano, brazo, antebrazo, polo, alfaAnterior = null, torso, excesoDeMano = null, paso = MAX_PASO_CODO, choque = null, soloCerca = false }) {
+  const enCirculo = circuloDelCodo({ hombro, muneca, brazo, antebrazo, polo });
   const puntaje = (alfa) => {
     const codo = enCirculo(alfa);
     const doblez = Math.acos(acotar(punto(unitario(restar(muneca, codo)), ejeMano), -1, 1));
@@ -374,24 +483,31 @@ export function codoNatural({ hombro, muneca, ejeMano, brazo, antebrazo, polo, a
     if (torso && Math.abs(codo[0]) < torso.ancho && codo[2] < torso.frente && codo[1] > torso.abajo) {
       costo += 4 + 200 * (torso.frente - codo[2]) ** 2;
     }
+    if (excesoDeMano) costo += PESO_EXCESO_MANO * excesoDeMano(codo) ** 2;
+    if (choque) costo += choque(codo);
     return costo;
   };
   const buscar = (candidatos) => candidatos.reduce((m, alfa) => {
     const costo = puntaje(alfa);
     return costo < m.costo ? { alfa, costo } : m;
   }, { alfa: candidatos[0], costo: Infinity });
+  if (soloCerca && alfaAnterior !== null) {
+    const local = buscar(Array.from({ length: MUESTRAS_PASO_CODO }, (_, i) => alfaAnterior + paso * (2 * i / (MUESTRAS_PASO_CODO - 1) - 1)));
+    const alfa = Math.atan2(Math.sin(local.alfa), Math.cos(local.alfa));
+    return { codo: enCirculo(alfa), alfa };
+  }
   const global = buscar(Array.from({ length: MUESTRAS_CODO }, (_, i) => -Math.PI + (2 * Math.PI * i) / MUESTRAS_CODO));
   let mejor = global.alfa;
   if (alfaAnterior !== null) {
     const local = buscar(Array.from({ length: MUESTRAS_PASO_CODO },
-      (_, i) => alfaAnterior + MAX_PASO_CODO * (2 * i / (MUESTRAS_PASO_CODO - 1) - 1)));
+      (_, i) => alfaAnterior + paso * (2 * i / (MUESTRAS_PASO_CODO - 1) - 1)));
     mejor = local.alfa;
     // Si cerca solo hay un valle malo (p. ej. con el codo dentro del torso, cuyo costo es un
     // escalón sin pendiente) y lejos uno mucho mejor, el codo se desliza hacia él a MAX_PASO_CODO
     // por cuadro en vez de quedarse atorado (revisión de N12: hasta 300 cuadros atorado en CERRAR).
     if (global.costo < local.costo - MEJORA_PARA_DESLIZAR) {
       const hacia = Math.atan2(Math.sin(global.alfa - alfaAnterior), Math.cos(global.alfa - alfaAnterior));
-      mejor = alfaAnterior + Math.sign(hacia) * Math.min(Math.abs(hacia), MAX_PASO_CODO);
+      mejor = alfaAnterior + Math.sign(hacia) * Math.min(Math.abs(hacia), paso);
     }
   }
   mejor = Math.atan2(Math.sin(mejor), Math.cos(mejor)); // de vuelta a (−π, π]
