@@ -89,8 +89,8 @@ def permutar(X, j, parte):
     Y = X.copy()
     if parte == "todo":
         return X[j].copy()
-    if parte == "otra_mano":
-        Y[..., POR_MANO:] = X[j][..., POR_MANO:]
+    if parte == "otra_mano":  # solo la mano: columnas extra como la nariz de N15 son de la persona
+        Y[..., POR_MANO:2 * POR_MANO] = X[j][..., POR_MANO:2 * POR_MANO]
         return Y
     otra = X[j]
     for b in (0, POR_MANO):

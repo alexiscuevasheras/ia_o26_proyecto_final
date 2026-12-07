@@ -43,7 +43,9 @@ export function adaptarSalida(modelo, ejemplos, { eta = ETA, pasos = PASOS } = {
 /**
  * Los ejemplos que la persona ha dado (al practicar o al corregir) y el modelo adaptado
  * con ellos. Cada cambio vuelve a adaptar desde los parámetros originales, así quitar
- * un ejemplo deja la red exactamente como si nunca se hubiera dado.
+ * un ejemplo deja la red exactamente como si nunca se hubiera dado. Cada ejemplo recuerda
+ * de dónde vino («traducir» o «practica»), para que reiniciar la práctica no borre las
+ * correcciones del modo de traducir (N11).
  */
 export class Adaptacion {
   constructor(modelo) {
@@ -53,11 +55,25 @@ export class Adaptacion {
   }
 
   /** Agrega { resumen, glosa } y devuelve el ejemplo (sirve para quitarlo después). */
-  agregar(resumen, glosa) {
+  agregar(resumen, glosa, origen = "traducir") {
     const k = this.modelo.glosas.indexOf(glosa);
     if (k < 0) throw new Error(`la glosa ${glosa} no está en el modelo`);
-    const ejemplo = { resumen, k, glosa };
+    const ejemplo = { resumen, k, glosa, origen };
     this.ejemplos.push(ejemplo);
+    this.aplicar();
+    return ejemplo;
+  }
+
+  /**
+   * Corrige otra vez la misma seña: quita su ejemplo anterior (si había) y agrega el nuevo,
+   * en un solo paso. Sin esto, tocar una opción y luego otra dejaba dos ejemplos con la misma
+   * seña y glosas distintas, que se contradicen al adaptar (N11).
+   */
+  reemplazar(anterior, resumen, glosa, origen = "traducir") {
+    const k = this.modelo.glosas.indexOf(glosa);
+    if (k < 0) throw new Error(`la glosa ${glosa} no está en el modelo`);
+    const ejemplo = { resumen, k, glosa, origen };
+    this.ejemplos = [...this.ejemplos.filter((e) => e !== anterior), ejemplo];
     this.aplicar();
     return ejemplo;
   }
@@ -67,8 +83,9 @@ export class Adaptacion {
     this.aplicar();
   }
 
-  olvidar() {
-    this.ejemplos = [];
+  /** Sin argumento olvida todo; con `origen`, solo los ejemplos de ahí. */
+  olvidar(origen = null) {
+    this.ejemplos = origen === null ? [] : this.ejemplos.filter((e) => e.origen !== origen);
     this.aplicar();
   }
 

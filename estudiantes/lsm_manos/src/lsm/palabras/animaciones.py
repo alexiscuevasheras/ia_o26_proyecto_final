@@ -65,7 +65,7 @@ from ..entrenar import cargar_landmarks
 from ..features import normalizar
 from .conjunto import (centros_por_persona, cortes, dominancia_por_persona, glosa_de, leer_secuencias,
                        leer_vocabulario, personas_de)
-from .secuencias import preparar_sena, reordenar, secuencia
+from .secuencias import corregir_aspecto, marco_del_cuerpo, preparar_sena, reordenar, secuencia
 
 FPS = 15
 CUERPO_INDICES = [0, 2, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 23, 24]
@@ -80,7 +80,7 @@ EJES = np.array([1.0, -1.0, -1.0])
 # que la página (y a quien practica le sirve imitar a alguien como él); ITESO antes que las
 # fotos de UAEMex. Entre las del mismo origen decide el medoide.
 # CONADIS: video continuo de intérpretes, como ITESO (no fotos sueltas como UAEMex).
-PRIORIDAD = {"propio": 3, "iteso": 2, "conadis": 2, "uaemex": 1}
+PRIORIDAD = {"propio": 3, "iteso": 2, "conadis": 2, "canal": 2, "uaemex": 1}
 # Solo en estas glosas el clip de CONADIS se usa en el avatar: se ve mejor que el de UAEMex (o igual
 # y más fiel a la seña), medido como lo dibuja la página (herramientas/medir_avatar.mjs;
 # resultados/conadis_avatar.json). En BUENAS-TARDES (los antebrazos se cruzan y la profundidad de
@@ -627,8 +627,24 @@ def elegir_candidato(lista):
 # se quita la mano cuya muñeca queda mucho más cerca de la muñeca del OTRO brazo que de la suya. Dos
 # manos juntas de verdad (POR-FAVOR) tienen cerca las dos muñecas del cuerpo y se quedan.
 SIN_MANO_AJENA_EN = {"conadis"}
+# El canal (alias B) ya sale limpio de extraer.py (manos falsas por color de piel, dibujos del video,
+# manos repetidas y la mano dominante cuando la pose no ve la otra muñeca; ver acomodar_manos). Aquí
+# solo se respeta el brazo que le dio extraer.py a cada mano: el seguimiento por continuidad
+# (seguir_manos) ponía la mano real en el brazo izquierdo cuando entraba sola desde abajo cerca del
+# centro (ÉL, ELLA, USTEDES y OREJAS se quedaban sin clip). No se le aplica sin_mano_ajena: en los
+# pronombres la pose pone el brazo derecho fuera del cuadro y quitaría la mano real.
+LADO_DE_LA_POSE_EN = {"canal"}
 AJENA_FACTOR = 2.0  # la muñeca propia queda más de 2 veces más lejos que la ajena…
 AJENA_MINIMO = 0.15  # …y a más de 0.15 (fracción de la imagen) de la mano
+
+
+def con_lado_de_la_pose(cuerpo, manos, aspecto, centro_respaldo=None):
+    """Como preparar_sena, pero cada mano se queda en el brazo que le dio extraer.py (la muñeca del
+    cuerpo más cercana) en vez de seguirla por continuidad."""
+    cuerpo, manos = corregir_aspecto(cuerpo, manos, aspecto)
+    centro, escala = marco_del_cuerpo(cuerpo, manos, centro_respaldo)
+    origen = np.where(np.isfinite(manos[:, :, 0, 0]), np.array([0, 1]), -1)
+    return manos, centro, escala, origen
 
 
 def sin_mano_ajena(cuerpo, manos, factor=AJENA_FACTOR, minimo=AJENA_MINIMO):
@@ -662,7 +678,8 @@ def animaciones_de_glosas(rutas):
             manos_crudas = z["manos"][a:b]
             if z["dataset"][i] in SIN_MANO_AJENA_EN:
                 manos_crudas = sin_mano_ajena(z["cuerpo"][a:b], manos_crudas)
-            manos, centro, escala, origen = preparar_sena(z["cuerpo"][a:b], manos_crudas, aspecto, respaldo.get(p))
+            preparar = con_lado_de_la_pose if z["dataset"][i] in LADO_DE_LA_POSE_EN else preparar_sena
+            manos, centro, escala, origen = preparar(z["cuerpo"][a:b], manos_crudas, aspecto, respaldo.get(p))
             d = dominante[p]
             altura = (manos[:, d, 0, 1] - centro[1]) / escala
             if np.mean(altura < ARRIBA) < MINIMO_ARRIBA:  # NaN cuenta como no vista

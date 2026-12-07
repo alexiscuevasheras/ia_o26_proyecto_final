@@ -222,7 +222,7 @@ export function crearPractica({ traductor, adaptacion, vocabulario, camaraEncend
     const intento = sesion.recibir(evento);
     if (!intento) return;
     cancelarTemporizadores();
-    intento.ejemplo = adaptacion.agregar(evento.resumen, intento.glosa);
+    intento.ejemplo = adaptacion.agregar(evento.resumen, intento.glosa, "practica");
     alCambiarAdaptacion();
     avisar("Listo. Mira abajo lo que entendió la red.");
     mostrarResultado(intento, evento.tipo);
@@ -235,10 +235,11 @@ export function crearPractica({ traductor, adaptacion, vocabulario, camaraEncend
     mostrarObjetivo();
   }
 
+  // Reinicia solo la práctica: las correcciones del modo de traducir se quedan (N11).
   function reiniciar() {
     cancelarTemporizadores();
     sesion.reiniciar();
-    adaptacion.olvidar();
+    adaptacion.olvidar("practica");
     alCambiarAdaptacion();
     sesion.sugerir();
     mostrarObjetivo();
