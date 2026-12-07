@@ -290,7 +290,12 @@ para nuestras mejoras es P8 frente a P9 sobre las mismas personas 07–09.
 
 ## Créditos
 
-Ver `docs/DATOS.md` para las citas de los datasets (D1, UAEMex, MX-ITESO-100) y de MediaPipe.
+Ver `docs/DATOS.md` para las citas completas de los datasets y de MediaPipe: D1, UAEMex, MX-ITESO-100,
+los shorts de CONADIS, el canal de enseñanza de LSM (con autorización de su dueña) y el CICESE.
+
+- CICESE, «Mexican Sign Language Glosses (Dynamic Signs)», Zenodo,
+  https://doi.org/10.5281/zenodo.18330565, licencia CC BY 4.0. Se usa para entrenar en P14
+  (`resultados/p14_cicese.json`); los videos no se suben al repo.
 
 ### B7: rendimiento de búsqueda en recortes
 
