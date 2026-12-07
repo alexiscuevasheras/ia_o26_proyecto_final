@@ -60,6 +60,10 @@ def modelo_a_json(modelo, glosas, redondear=True):
         return {"params": {k: numeros(v) for k, v in p.items() if k not in ("V", "c")}, "estandar": estandar(m.estandar),
                 "geometria": m.config.geometria, "invertir": m.config.invertir}
 
+    if any(getattr(m.config, "cara_movimiento", False) for m in ensamble.modelos):
+        # La página (web/secuencias.js, web/gru.js) todavía no arma la nariz ni calcula
+        # con_cara_y_movimiento: un modelo así daría probabilidades sin sentido en la página.
+        raise ValueError("N15: la página todavía no sabe calcular cara_movimiento; no se puede exportar")
     grus, tcns, bloques, c, lineal = [], [], {"gru": [], "tcn": [], "lineal": []}, 0, None
     for m, (_, peso) in zip(ensamble.modelos, ensamble.miembros):
         if isinstance(m, ModeloLineal):

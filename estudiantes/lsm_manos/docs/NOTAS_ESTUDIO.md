@@ -710,3 +710,35 @@ avatar. Ninguno de esos cambios reemplaza la evaluación humana pendiente.
 1. ¿Por qué 0.309 con cortes exactos puede bajar a 0.193 cuando hay que segmentar?
 2. ¿Qué demuestran las cifras de B6 sobre puntos extraídos, y qué prueba con cámara falta?
 3. ¿Por qué el umbral 0.30 necesita sesiones nuevas antes de afirmar su cobertura real?
+
+## P13 · ¿Darle a la red el lugar y el movimiento ya calculados? (N15, 2026-12-05)
+
+`src/lsm/palabras/experimentos/p13_lugar_movimiento.py` → `resultados/p13_lugar_movimiento.json`.
+Las reglas se fijaron antes de entrenar. Hubo una corrección, también antes de ver resultados: la
+prueba de webcam cuenta celdas persona × glosa y no señas sueltas, porque las 10 repeticiones de
+una glosa, grabadas seguidas, se parecen tanto que son casi una sola prueba.
+
+Se probaron dos ideas:
+- **A:** la red recibe la nariz y, por mano, la muñeca respecto a la nariz y su velocidad.
+- **B:** al entrenar se tapa la forma de la mano en el 25 % de las señas.
+
+Para decidir, cada variante se entrenó con UAEMex e ITESO y se probó en las grabaciones de webcam
+(p1 y p2), con UAEMex 01–06 como guarda.
+
+| | Webcam | Celdas mejor / peor | UAEMex 01–06 | Caída al revolver el movimiento |
+|---|---|---|---|---|
+| Receta actual | 0.208 | | 0.405 | 0.00 |
+| A | 0.228 (p1 −0.007, p2 +0.052) | 9 / 2 (p = 0.36) | 0.378 | 0.00 |
+| B | 0.220 (p1 −0.004, p2 +0.030) | 6 / 5 (p = 0.66) | 0.386 | 0.00 |
+
+**Ninguna pasa.** Las dos empeoran UAEMex y la red sigue sin usar el movimiento. La receta actual
+entrenada aquí elige lo mismo que el modelo publicado en el 97.8 % de las señas, así que la
+comparación es justa.
+
+Una explicación probable sale de N8. En UAEMex, que es la mayor parte del entrenamiento, cada seña
+son unas 13 fotos y MediaPipe ve el cuerpo en ~30 % de ellas: ni la nariz ni el recorrido de la
+muñeca son confiables ahí. Darle esos números ya calculados no inventa la información que falta.
+Lo que falta es video con movimiento real de muchas personas, como el CICESE o las sesiones de T5.
+
+Pregunta: si una idea sube la webcam 2 puntos pero solo para una de las dos personas, ¿por qué no
+basta para adoptarla?

@@ -145,13 +145,13 @@ def filtrada(normal, recortes):
     return z
 
 
-def _secuencias_de(z, t):
+def _secuencias_de(z, t, nariz=False):
     """(X, personas) de un .npz ya leído: dominancia y centro de respaldo por persona."""
     personas = personas_de(z)
     respaldo = centros_por_persona(z, personas)
     dominante = dominancia_por_persona(z, personas, respaldo)
     X = np.stack([secuencia(z["cuerpo"][a:b], z["manos"][a:b], float(z["aspecto"][i]), dominante[personas[i]], t,
-                            respaldo.get(personas[i])) for i, (a, b) in enumerate(cortes(z))])
+                            respaldo.get(personas[i]), nariz) for i, (a, b) in enumerate(cortes(z))])
     return X, personas
 
 
@@ -162,20 +162,22 @@ def extracciones_de(z, z_recortes):
     return [z, z_recortes, filtrada(z, z_recortes)]
 
 
-def cargar(rutas, t=T, recortes=None):
+def cargar(rutas, t=T, recortes=None, nariz=False):
     """Une uno o más .npz de extraer.py en un solo conjunto. Con `recortes` (la
-    extracción con recortes del primer archivo), X es (n, 3, T, D)."""
+    extracción con recortes del primer archivo), X es (n, 3, T, D). Con `nariz` (N15), D lleva
+    al final las 2 columnas de la nariz (secuencias.cuadros)."""
     vocabulario = leer_vocabulario()
     partes = []
     for k, ruta in enumerate(rutas):
         z = leer_secuencias(ruta)
         if recortes is None:
-            X, personas = _secuencias_de(z, t)
+            X, personas = _secuencias_de(z, t, nariz)
         elif k == 0:
-            X = np.stack([_secuencias_de(v, t)[0] for v in extracciones_de(z, leer_secuencias(recortes))], axis=1)
+            X = np.stack([_secuencias_de(v, t, nariz)[0] for v in extracciones_de(z, leer_secuencias(recortes))],
+                         axis=1)
             personas = personas_de(z)
         else:
-            X, personas = _secuencias_de(z, t)
+            X, personas = _secuencias_de(z, t, nariz)
             X = np.repeat(X[:, None], len(EXTRACCIONES), axis=1)
         glosas = np.array([glosa_de(vocabulario, d, c) for d, c in zip(z["dataset"], z["clase"])])
         partes.append(Secuencias(X, glosas, personas, z["dataset"], z["ident"]))
