@@ -803,3 +803,12 @@ trayectoria. Las dos señales apuntan a que el canal ayuda, pero la validación 
 glosas no tiene la fuerza para demostrarlo. Probarlo otra vez exigiría datos de validación nuevos y
 una regla fijada antes; no se puede repetir con estos mismos.
 
+**Nota para no olvidar (acordado con el equipo el 2026-12-07): volver a probar el canal DESPUÉS de la N14.**
+Hoy la red recibe las manos repartidas por el seguimiento por continuidad, y en 25 de las 268 señas del
+canal (9 %) ese seguimiento pone la mano derecha en el brazo izquierdo: la red aprende de esas señas con
+la mano volteada. La N14 (asignación híbrida, PR #44) arregla eso. El orden es: primero el experimento de
+la N14 (su regla ya está escrita); si pasa, la receta cambia y entonces se vuelve a preguntar por el canal.
+Al revés no sería justo, porque el canal seguiría llegando con las manos confundidas. Y para esa segunda
+prueba conviene validación nueva (otras personas grabando, N2): preguntarle dos veces lo mismo a las
+mismas sesiones de T5 la va gastando.
+
