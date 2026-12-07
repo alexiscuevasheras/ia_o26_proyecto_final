@@ -151,6 +151,14 @@ SEPARACION_MINIMA = 0.08  # entre muñecas, en fracción de la imagen: más cerc
 SOLO_PIEL_EN = {"canal"}
 PIEL_MINIMA = 0.5
 PIEL_CR, PIEL_CB, PIEL_Y_MINIMA = (135, 175), (80, 130), 60
+# El rango fijo se midió con los dos primeros videos; en otros videos del canal la imagen tira a azul o a
+# rosa y hasta la cara queda fuera (Interrogativas: 0 % de manos reales pasaban; Días y Meses, 31 %). Por
+# eso un punto también es piel si su color queda a ±PIEL_CERCA_DE_LA_CARA (en Cr y en Cb) del color de las
+# mejillas de ella en ese video (color_de_la_cara). La unión de las dos reglas deja pasar 98–100 % de las
+# manos reales en ocho videos, también las levantadas frente a la ventana que la luz pinta de azul, y
+# ninguna de las 163 manos falsas de la blusa (la más alta llega a 0.49).
+PIEL_CERCA_DE_LA_CARA = 10
+_cara = None  # color (Y, Cr, Cb) de la cara en el video que se está extrayendo
 HUESOS_MANO = [(0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8), (5, 9), (9, 10), (10, 11), (11, 12),
                (9, 13), (13, 14), (14, 15), (15, 16), (13, 17), (17, 18), (18, 19), (19, 20), (0, 17)]
 # Y después, por seña (acomodar_manos): una mano que queda lejos de las dos muñecas del cuerpo cuando la
@@ -201,7 +209,7 @@ def puntos_de_cuadro(rgb, tiempo_ms=None):
     if _recortes and tiempo_ms is None and len(detectadas) < 2:
         detectadas += manos_en_recortes(rgb, manos_det, detectadas)
     if _solo_piel:
-        detectadas = [(mano, mundo) for mano, mundo in detectadas if fraccion_de_piel(rgb, mano) >= PIEL_MINIMA]
+        detectadas = [(mano, mundo) for mano, mundo in detectadas if fraccion_de_piel(rgb, mano, _cara) >= PIEL_MINIMA]
     manos = np.full((2, 21, 3), np.nan, np.float32)
     manos_3d = np.full((2, 21, 3), np.nan, np.float32)
     for mano, mundo in detectadas:
@@ -210,8 +218,9 @@ def puntos_de_cuadro(rgb, tiempo_ms=None):
     return cuerpo, manos, cuerpo_3d, manos_3d
 
 
-def fraccion_de_piel(rgb, mano):
-    """Fracción de puntos sobre los huesos de la mano (5 por hueso) con color de piel en YCrCb."""
+def fraccion_de_piel(rgb, mano, cara=None):
+    """Fracción de puntos sobre los huesos de la mano (5 por hueso) con color de piel en YCrCb: dentro del
+    rango fijo o, si se da `cara` (Y, Cr, Cb), cerca del color de la cara."""
     alto, ancho = rgb.shape[:2]
     ycc = cv2.cvtColor(np.ascontiguousarray(rgb), cv2.COLOR_RGB2YCrCb)
     t = np.linspace(0, 1, 5)[:, None]
@@ -219,8 +228,40 @@ def fraccion_de_piel(rgb, mano):
     x = np.clip((puntos[:, 0] * ancho).astype(int), 0, ancho - 1)
     y = np.clip((puntos[:, 1] * alto).astype(int), 0, alto - 1)
     Y, cr, cb = ycc[y, x].T.astype(int)
-    piel = (cr >= PIEL_CR[0]) & (cr <= PIEL_CR[1]) & (cb >= PIEL_CB[0]) & (cb <= PIEL_CB[1]) & (Y > PIEL_Y_MINIMA)
-    return float(piel.mean())
+    piel = (cr >= PIEL_CR[0]) & (cr <= PIEL_CR[1]) & (cb >= PIEL_CB[0]) & (cb <= PIEL_CB[1])
+    if cara is not None:
+        piel |= (np.abs(cr - cara[1]) <= PIEL_CERCA_DE_LA_CARA) & (np.abs(cb - cara[2]) <= PIEL_CERCA_DE_LA_CARA)
+    return float((piel & (Y > PIEL_Y_MINIMA)).mean())
+
+
+_pose_imagen = None
+
+
+def color_de_la_cara(video, t_inicio, t_fin, muestras=8):
+    """Mediana (Y, Cr, Cb) de las dos mejillas (entre el ojo y la comisura de cada lado, lejos de la nariz,
+    que la mano suele tapar) en `muestras` cuadros del tramo; None si la pose no ve la cara."""
+    global _pose_imagen
+    if _pose_imagen is None:
+        _pose_imagen = vision.PoseLandmarker.create_from_options(vision.PoseLandmarkerOptions(
+            base_options=BaseOptions(model_asset_path=str(MODELO_CUERPO)), running_mode=vision.RunningMode.IMAGE))
+    cap = cv2.VideoCapture(str(video))
+    colores = []
+    for t in np.linspace(t_inicio, t_fin, muestras):
+        cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000)
+        ok, bgr = cap.read()
+        if not ok:
+            continue
+        r = _pose_imagen.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))))
+        if not r.pose_landmarks:
+            continue
+        lm, (alto, ancho) = r.pose_landmarks[0], bgr.shape[:2]
+        for ojo, boca in ((2, 9), (5, 10)):
+            x, y = int((lm[ojo].x + lm[boca].x) / 2 * ancho), int((lm[ojo].y + lm[boca].y) / 2 * alto)
+            parche = bgr[max(0, y - 3):y + 4, max(0, x - 3):x + 4]
+            if parche.size:
+                colores.append(np.median(cv2.cvtColor(parche, cv2.COLOR_BGR2YCrCb).reshape(-1, 3), axis=0))
+    cap.release()
+    return np.median(colores, axis=0) if colores else None
 
 
 def _muneca_visible(cuerpo, brazo):
@@ -319,7 +360,9 @@ def procesar(muestra):
             tiempo = int(1000 * i / FPS_ITESO) if _fotos_como_video else None
             cuadros.append(puntos_de_cuadro(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), tiempo))
     else:
+        global _cara
         _iniciar("video", _confianza_manos, solo_piel=muestra.dataset in SOLO_PIEL_EN)  # detectores nuevos por video
+        _cara = color_de_la_cara(muestra.archivos[0], *muestra.tramo) if muestra.dataset in SOLO_PIEL_EN and muestra.tramo else None
         cap = cv2.VideoCapture(str(muestra.archivos[0]))
         fps = cap.get(cv2.CAP_PROP_FPS) or 30
         paso = max(1, round(fps / FPS_ITESO))
@@ -329,6 +372,8 @@ def procesar(muestra):
             if not ok:
                 break
             t = i / fps
+            if muestra.tramo and t > muestra.tramo[1] + 1e-6:
+                break  # el resto del video ya no es de esta seña (en el canal, cada video trae muchas)
             fuera = muestra.tramo and not (muestra.tramo[0] - 1e-6 <= t <= muestra.tramo[1] + 1e-6)
             if i % paso == 0 and not fuera:
                 bgr = reducir(recortar(bgr, muestra.recorte))
