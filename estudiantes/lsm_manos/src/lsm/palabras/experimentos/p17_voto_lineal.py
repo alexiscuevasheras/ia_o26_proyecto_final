@@ -65,7 +65,8 @@ import numpy as np
 
 from .. import modelos as M
 from ..modelos import combinar, softmax_filas
-from .comun import entrenar_en_procesos, guardar_clave, log_seguro, prueba_por_celdas
+from . import validacion
+from .comun import entrenar_en_procesos, guardar_clave, log_seguro, preparar, prueba_por_celdas
 from .p9_confirmacion import SELECCION
 from .p14_cicese import CACHE as CACHE_P14
 from .p14_cicese import WEBCAM, datos_guarda, datos_webcam, sesiones_de_validacion
@@ -202,7 +203,9 @@ def filas_t5():
 
 def comprobar_reproduccion_t5():
     """«actual» sobre T5 = lo que guardó P14 «cicese» (datos/p14_cache/cicese/webcam.npz)."""
-    X, y, _, _, _, glosas = datos_webcam()
+    X, y, _, dataset, ident, glosas = datos_webcam()
+    validacion.comprobar_entrenamiento(dataset[np.isin(dataset, ["uaemex", "iteso", "cicese"])],
+                                       ident[np.isin(dataset, ["uaemex", "iteso", "cicese"])])
     filas = filas_t5()
     p14 = leer_npz(CACHE_P14 / "cicese" / f"{WEBCAM}.npz")
     assert [str(g) for g in p14["glosas"]] == list(glosas) and np.array_equal(p14["y"], y[filas])
@@ -215,8 +218,22 @@ def comprobar_reproduccion_t5():
 
 
 def datos_corpus(glosas):
-    """(X, y, persona) del corpus de 22 señas, cargado como las sesiones propias, con y en `glosas`."""
-    raise NotImplementedError("falta unir la rama del corpus (nadia/n20-corpus22-validacion)")
+    """(X, y, persona) del corpus22 procesado como las sesiones de T5, con y en `glosas`. Se carga junto
+    con T5 y se comprueba que las señas de T5 salen idénticas a las de datos_webcam; luego su única
+    extracción se repite, como conjunto.cargar hace con las sesiones propias."""
+    datos, _, _, _ = preparar(list(validacion.ARCHIVOS))
+    X_w, _, _, _, ident_w, _ = datos_webcam()
+    filas = filas_t5()
+    E = X_w.shape[1]
+    orden = {str(i): k for k, i in enumerate(datos.ident)}
+    k = [orden[str(i)] for i in ident_w[filas]]
+    assert all(np.array_equal(X_w[filas][:, e], datos.X[k]) for e in range(E)), \
+        "T5 no sale igual que en datos_webcam: el corpus no se estaría procesando como T5"
+    c = datos.dataset == "corpus22"
+    persona = datos.persona[c].astype(str)
+    assert tuple(sorted(set(persona))) == validacion.PERSONAS_CORPUS22 and c.sum() == 687
+    indice = {g: j for j, g in enumerate(glosas)}
+    return np.repeat(datos.X[c][:, None], E, axis=1), np.array([indice[g] for g in datos.glosa[c]]), persona
 
 
 def salidas_validacion(datos_corpus):
@@ -296,11 +313,14 @@ def decidir(datos_corpus):
     reproduccion = {"t5": comprobar_reproduccion_t5()[0], "guarda": comprobar_reproduccion_guarda()}
     v = salidas_validacion(datos_corpus)
     persona, y = v["persona"], v["y"]
-    assert len(set(persona)) == len(PERSONAS_T5) + len(PERSONAS_CORPUS), sorted(set(persona))
+    assert tuple(sorted(set(persona))) == tuple(sorted(validacion.PERSONAS)), sorted(set(persona))
+    assert len(validacion.PERSONAS) == len(PERSONAS_T5) + len(PERSONAS_CORPUS)
     logps = list(v["logp"])
     bien = {var: recombinar(logps, pesos(var)).argmax(1) == y for var in VARIANTES}
     por_persona = {var: top1_por_persona(bien[var], persona) for var in VARIANTES}
     promedio = {var: float(np.mean(list(por_persona[var].values()))) for var in VARIANTES}
+    resumen = {var: validacion.resumir(recombinar(logps, pesos(var)), y, persona) for var in VARIANTES}
+    assert all(abs(resumen[var]["top1_macro"] - promedio[var]) < 1e-12 for var in VARIANTES)
     guarda = {var: top1_guarda(var) for var in VARIANTES}
     guarda_media = {var: float(np.mean(list(guarda[var].values()))) for var in VARIANTES}
     comparaciones = {}
@@ -311,10 +331,10 @@ def decidir(datos_corpus):
                             "prueba_por_celdas": celdas}
     pasan = [c for c in CANDIDATAS if comparaciones[c]["pasa"]]
     elegida = elegir(pasan, promedio)
-    es_t5 = np.isin(persona, [q for q in set(persona) if q.endswith(PERSONAS_T5)])
     diagnostico = {  # no decide
-        "top1_t5_y_corpus_por_variante": {var: {"t5": float(bien[var][es_t5].mean()),
-                                                "corpus": float(bien[var][~es_t5].mean())} for var in VARIANTES},
+        "top1_macro_t5_y_corpus22_por_variante": {var: {"t5": resumen[var]["top1_macro_t5"],
+                                                        "corpus22": resumen[var]["top1_macro_corpus22"]}
+                                                  for var in VARIANTES},
         "top1_por_persona_de_cada_bloque_solo": {
             bloque: top1_por_persona(recombinar(logps, [float(t == bloque) for t, _ in MIEMBROS]).argmax(1) == y, persona)
             for bloque in ("gru", "tcn", "lineal")}}
