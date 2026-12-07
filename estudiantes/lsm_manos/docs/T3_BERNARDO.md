@@ -76,3 +76,78 @@ pesos de cada puerta se acumulan en todos los momentos porque comparten parámet
    clasificador: MediaPipe pierde manos. La tasa de detección mide directamente ese
    mecanismo. Elegir por acierto de P1 en las mismas personas habría mezclado el efecto
    del detector con errores de la red y gastado más la validación.
+
+## Hito 7 · Geometría y ensamble
+
+1. **¿Por qué ayudan los ángulos?** Para huesos `u,v`, el coseno del ángulo es
+   `(u·v)/(‖u‖‖v‖)`. Una rotación rígida preserva productos punto y normas, y una
+   escala uniforme cancela en el cociente. La red recibe así una descripción de flexión
+   menos sensible a orientación y tamaño entre personas. Una cámara con perspectiva,
+   oclusiones y errores de puntos sí puede alterar el ángulo observado.
+2. **¿Por qué se puede juntar el ensamble en una capa?** Para cada modelo,
+   `log softmax(z_i)=z_i-logΣ_j exp(z_{ij})`. El segundo término es un escalar igual
+   para todas las clases. Al sumar con pesos `w_i` y aplicar softmax, todos esos
+   escalares se cancelan. Por tanto,
+   `softmax(Σ_i w_i log softmax(z_i))=softmax(Σ_i w_i z_i)`.
+   Si cada `z_i=V_i r_i+c_i`, la página concatena los resúmenes `r_i` y usa una sola
+   matriz de salida con bloques `w_i V_i` y sesgo `Σ_i w_i c_i`. Eso permite adaptar
+   la salida del ensamble sin cambiar sus modelos internos.
+3. **¿Por qué `0.276` puede ser optimista?** Los tramos de la cabeza lineal se
+   eligieron mirando las mismas personas con que se reporta el promedio de P8.
+   Seleccionar el mejor entre variantes selecciona también ruido favorable. Para
+   estimar la receta fija había que medirla sin volver a elegir tramos en personas
+   aparte. P9 registra para P8 fijo `0.211` en 07–09; es menor que `0.276` de 01–09,
+   aunque el grupo es pequeño y difícil. El candidato P9, distinto de P8, dio
+   `0.309` en esas mismas personas.
+
+## Hito 8 · Confirmación y extracción múltiple
+
+1. **¿Por qué Wilcoxon da `p=0.25` con tres personas?** Incluso si las tres
+   diferencias van a favor, bajo signos equiprobables hay `2³=8` patrones; los
+   extremos de las dos colas ocupan dos, así que la menor p bilateral exacta es
+   `2/8=0.25`. La confirmación no da significancia al 5 %, pero sí muestra que
+   una receta congelada mejora en las tres personas 07–09 que no decidieron P9:
+   P8 `0.211` frente a P9 `0.309`. Es evidencia fuera de selección, limitada por `n=3`.
+2. **¿Por qué dropout invertido no necesita corrección al predecir?** Si se conserva
+   una unidad `r` con probabilidad `1-p`, durante entrenamiento se usa
+   `r̃=m r/(1-p)`, con `m∈{0,1}`. Entonces
+   `E[r̃]=(1-p)r/(1-p)+p·0=r`. Al predecir se usa `r` directamente; multiplicarlo
+   otra vez por `1-p` reduciría la activación de forma indebida.
+3. **¿Qué ocurre si se ven ambas manos en vivo?** Las extracciones normal y con
+   recortes pueden producir puntos iguales o casi iguales. Su promedio se aproxima
+   al resumen de una sola extracción: en ese caso no hay una ganancia mecánica por
+   promediar en inferencia. El entrenamiento con extracciones distintas aún puede
+   hacer al modelo más tolerante a manos faltantes; la magnitud de esa ventaja en
+   webcam real se debe medir, no deducir de las fotos.
+
+## N8 · Confusiones y errores del dataset
+
+1. **¿Por qué analizar ~31 mil pares y no solo los 20 peores?** Los 20 se
+   escogieron por confusión y entre cinco componentes es fácil hallar alguna
+   semejanza llamativa: aun suponiendo componentes independientes, la probabilidad
+   de que un par al azar caiga bajo el percentil `0.25` en al menos uno es
+   `1-0.75⁵≈0.763`. Los AUC sobre todos los pares comparan pares confundidos con
+   no confundidos; revolver glosas sirve de control frente a dependencias entre
+   pares. Los AUC medidos (`0.61`–`0.75`) muestran asociación, no causalidad.
+2. **¿Qué pasa con fotos idénticas y etiquetas distintas?** El modelo recibe
+   exactamente `x` pero se le exige dos salidas. Un clasificador determinista no
+   puede acertar ambas. La entropía cruzada mínima para ese `x` asigna a cada
+   etiqueta su frecuencia empírica; si son dos ejemplos balanceados, la pérdida
+   mínima media es `log 2`, no cero. Entrenar más no recupera información ausente.
+
+## Hito 9 · Segmentación y «no sé»
+
+1. **¿Por qué `0.309` baja a `0.193`?** `0.309` usa cortes exactos y puntos ya
+   extraídos; `0.193` deja que la tubería encuentre dónde empieza y termina cada
+   seña. Omisiones, señas partidas y fusiones cambian el clip que recibe la red y
+   hasta la cantidad de decisiones. La diferencia mide la tubería en esa simulación,
+   no una caída aislada de la red ni una prueba con webcam física.
+2. **¿Qué demuestra B6 y qué falta?** En el diagnóstico con puntos extraídos,
+   la regla nueva bajó el costo de cortes en selección `180→154` y comprobación
+   `105→88`; en 05–06 las fusiones bajaron `8→6`. Como 05–06 se habían usado
+   antes, la comprobación es exploratoria. Falta medir cortes y acierto completos
+   con la cámara real bajo una regla fijada antes de ver esas sesiones.
+3. **¿Por qué el umbral `0.30` necesita datos nuevos?** Se escogió mirando 01–09.
+   Ajustar y evaluar cobertura y exactitud entre respuestas ahí mismo favorece
+   valores de suerte. Hay que congelarlo y contar respuestas, aciertos y rechazos
+   en sesiones nuevas de N4, antes y después de adaptación, sin retocarlo con ellas.
