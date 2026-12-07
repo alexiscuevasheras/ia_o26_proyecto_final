@@ -151,3 +151,62 @@ pesos de cada puerta se acumulan en todos los momentos porque comparten parámet
    Ajustar y evaluar cobertura y exactitud entre respuestas ahí mismo favorece
    valores de suerte. Hay que congelarlo y contar respuestas, aciertos y rechazos
    en sesiones nuevas de N4, antes y después de adaptación, sin retocarlo con ellas.
+
+## P13 · Lugar y movimiento calculados
+
+**¿Por qué una subida de dos puntos para una de dos personas no basta?** El promedio
+webcam `0.208→0.228` esconde que p1 cae `0.007` y p2 sube `0.052` con la variante A.
+Las diez repeticiones contiguas de una glosa no son diez personas independientes:
+en celdas persona × glosa la evidencia es débil (`9` mejoran, `2` empeoran,
+`p=0.36`). Además, UAEMex 01–06 baja `0.405→0.378` y no se ve uso del
+movimiento al revolverlo. Incumple la regla fijada; adoptarla por el promedio
+sería elegir después de ver los datos.
+
+## P14 · Añadir video de CICESE
+
+**¿Qué datos harían falta para mejorar las glosas sin CICESE?** Video real de esas
+glosas, hecho por varias personas independientes, con manos y movimiento visibles
+y etiquetas revisadas. Hay que separar personas y sesiones para entrenar,
+seleccionar y evaluar; repetir cuadros de las mismas cinco glosas que ya mejoraron
+no aporta evidencia para las demás. La mejora de P14 se concentra en sus cinco
+glosas compartidas (`0.28→0.87`); las otras seis de la validación quedan alrededor
+de `0.08→0.06`. T5 aporta más glosas grabadas con webcam, pero sus tandas de
+validación ya se usaron para decidir P14 y no pueden convertirse retroactivamente
+en prueba final.
+
+## P15 · Canal de enseñanza
+
+**¿Cómo explicar que suba la media y aun así no pase?** La variante con canal
+sube `0.427→0.468` en las 11 glosas de validación y no incumple la guarda de
+UAEMex, pero solo cambian seis de 22 celdas persona × glosa (`4` a favor,
+`2` en contra; `p=0.44`). La regla exigía `p<0.05`, así que el resultado es
+«no se demostró una mejora», no «se demostró que el canal no sirve». La
+validación usada ya no sirve para volver a escoger entre variantes; se requieren
+sesiones nuevas y la corrección previa de asignación de manos N14 si se prueba
+otra receta.
+
+## N3 · Persona frente a cámara
+
+**¿Por qué adaptar con señas de la otra persona ayuda a separarlos?** p1 y p2
+grabaron con el mismo tipo de página y formato de puntos, pero son señantes
+distintos. Si una capa adaptada con p2 mejora al evaluar a p1 en las mismas
+glosas (`0.378→0.717` entre ellas), parte del cambio útil se transfiere entre
+personas y es compatible con una corrección del dominio webcam frente a fotos,
+no solo con memorizar a p2. No es una separación causal perfecta: comparten
+condiciones de captura, repertorio y posiblemente estilo de grabación. Además,
+las glosas no adaptadas pueden empeorar (`0.200→0.125` en cuatro celdas de p1).
+Para comprobar generalización harían falta más personas y una evaluación nueva.
+N3 se midió con el conjunto anterior de 500 señas; las tandas posteriores de T5
+no entraron en esos resultados y reconstruir el NPZ local no los cambia.
+
+## Ensayo antes de presentar
+
+- Explicar en dos minutos la diferencia entre **selección**, confirmación 07–09
+  y prueba final 10–11, sin llamar «prueba final» al piloto de webcam.
+- Derivar en papel `δ=ŷ-y`, la ruta de `h̄` y los cuatro términos que llegan a
+  `h_{t-1}`; verificar signos y dimensiones.
+- Defender qué mide cada denominador: top-1 con cortes exactos, top-1 tras
+  segmentar, cobertura de «no sé» y exactitud solo entre respuestas.
+- Identificar una limitación real sin excusas: pocas personas y glosas compartidas,
+  repeticiones seguidas, y prueba final reservada. El ensayo oral aún corresponde
+  a Bernardo; este documento registra solo la preparación escrita.
