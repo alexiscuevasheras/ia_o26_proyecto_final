@@ -766,3 +766,42 @@ movimiento sigue sin costar nada. La red usa todavía más la forma de la mano, 
 movimiento: le enseñó esas palabras con más personas.
 
 Pregunta: si la mejora está solo en las 5 glosas que trae el CICESE, ¿qué datos harían falta para mejorar las demás?
+
+## P16 · ¿Asignar las manos por la pose? (N14, paso B, 2026-12-07)
+
+**Pregunta.** MediaPipe a veces ve dos veces la misma mano, o la mano entra sola cerca del centro, y el
+seguimiento por continuidad la pone en el brazo que no es (en el canal pasa en 9 % de las señas). La
+asignación híbrida (`secuencias.ASIGNACION = "hibrida"`) deja cada mano en el brazo de la muñeca de la pose
+cuando hay hombros plausibles y quita la mano puesta en el brazo ajeno. Sin reentrenar (paso A, exploratorio)
+había subido el dataset propio anterior de 0.210 a 0.258.
+
+**Protocolo** (`src/lsm/palabras/experimentos/p16_asignacion.py`, actualizado y aprobado por el equipo antes
+de reentrenar): receta de hoy (UAEMex 01–09, ITESO y CICESE); continuidad es la variante «cicese» de P14
+(comprobado: entradas idénticas bit por bit); decide la validación de T5 con la regla de P14 (+0.02, ninguna
+persona baja, prueba por celdas p < 0.05) y guarda de UAEMex 01–06 (no bajar más de 0.012); si pasa,
+confirmación una vez en 07–09. Una revisión independiente, antes de ver resultados, encontró que la mano
+dominante se votaba por extracción y con la híbrida uaemex-02 entraba espejada en «recortes»; se corrigió
+(`conjunto.dominancia_de_extracciones`, un solo voto por persona con las tres extracciones), se borró lo poco
+entrenado y se volvió a entrenar.
+
+**Resultado** (`resultados/p16_asignacion.json`): **no pasa; no se adopta** (no hizo falta la confirmación).
+
+| | continuidad | híbrida |
+|---|---|---|
+| validación, top-1 | 0.427 | 0.455 (+0.027) |
+| p1 / p2 | | +0.027 / +0.027 |
+| celdas que mejoran / empeoran (de 22) | | 3 / 1, p = 0.37 |
+| UAEMex 01–06 (guarda) | 0.395 | 0.374 (−0.021) |
+
+Fallan dos condiciones: la prueba por celdas (solo 4 de 22 celdas cambian) y la guarda de UAEMex, que baja en
+5 de los 6 pliegues (01 0.439→0.447, 02 0.238→0.234, 03 0.414→0.336, 04 0.388→0.376, 05 0.465→0.449,
+06 0.424→0.403). Es lo que el paso A ya advertía con un modelo barato: en UAEMex la pose es mala (ropa negra,
+caras pixeladas) y, aunque los hombros parezcan plausibles en 42 % de sus señas, poner las manos según esa
+pose las confunde más de lo que arregla. En la webcam, donde la pose es buena, sí ayuda un poco (y en el
+propio anterior 0.186 → 0.210, diagnóstico).
+
+**Qué sigue.** La receta no cambia, así que la nueva prueba del canal que se acordó «si la N14 pasa» no se
+dispara. Una idea que NO se probó (sería otra hipótesis, con su regla y de preferencia validación nueva):
+usar la asignación por pose solo en los datos con buena pose (webcam, ITESO, CICESE, el canal) y dejar la
+continuidad en UAEMex.
+

@@ -14,7 +14,8 @@ A. Sin reentrenar (`sin-reentrenar`): el modelo de la página (modelos/palabras.
    top-5 por persona, entre todas las glosas y solo entre las de la persona, y prueba de McNemar.
    Sirve para decidir si vale la pena reentrenar, no para declarar una mejora.
 
-B. Reentrenando (lo corre el equipo; mismo protocolo que P9/P10/P11):
+B. Reentrenando. ACTUALIZADO el 2026-12-07 antes de reentrenar y corrido en p16_asignacion.py (P16), que es el
+   protocolo que vale; lo de abajo es la versión del 2026-12-04, que nadie había corrido:
    1. Cambiar web/secuencias.js igual que secuencias.py (ASIGNACION y sinManoAjena) y
       extender la prueba de paridad (tests/test_paridad_palabras.py + exportar.generar_paridad)
       para que cubra un cuadro con la mano duplicada y uno sin hombros. HECHO (2026-12-04):
