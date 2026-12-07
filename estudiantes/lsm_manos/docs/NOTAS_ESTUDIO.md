@@ -767,6 +767,51 @@ movimiento: le enseñó esas palabras con más personas.
 
 Pregunta: si la mejora está solo en las 5 glosas que trae el CICESE, ¿qué datos harían falta para mejorar las demás?
 
+## P15 · ¿Entrenar también con el canal de enseñanza de LSM? (2026-12-07)
+
+**Pregunta.** El canal (alias B, docs/DATOS.md, P5) da 268 señas de 173 glosas cortadas a mano y
+revisadas una por una: una sola persona y casi siempre una repetición por seña, pero trae ejemplos de
+las 11 glosas de la validación (NOS-VEMOS 8, GRACIAS 6, las demás 1 o 2). ¿Agregarlo a la receta de hoy
+(UAEMex 01–09, ITESO y CICESE, que aprobó P14) hace que la red reconozca mejor a nuestras personas con
+webcam?
+
+**Protocolo** (`src/lsm/palabras/experimentos/p15_canal.py`, fijado y aprobado por el equipo antes de
+entrenar): el mismo de P14. La base es la variante «cicese» de P14, ya entrenada (se comprobó que las
+glosas y las etiquetas sean idénticas); la variante canal agrega las 267 señas del canal cuya glosa ya
+está en la red (ESTAR queda fuera). Decide la validación de T5 (p1 y p2, 220 señas, que ya decidieron
+P14): pasa si sube al menos 0.02, ninguna persona baja y la prueba de signos por celdas persona × glosa
+da p < 0.05; guarda: UAEMex 01–06 no baja más de 0.012.
+
+**Resultado** (`resultados/p15_canal.json`): **no pasa.**
+
+| | base | canal |
+|---|---|---|
+| validación, top-1 | 0.427 | 0.468 (+0.041) |
+| p1 / p2 | | +0.064 / +0.018 |
+| celdas que mejoran / empeoran (de 22) | | 4 / 2, p = 0.44 |
+| UAEMex 01–06 (guarda) | 0.395 | 0.399 (+0.004) |
+
+Las condiciones (a), (b) y la guarda se cumplen; falla (c): solo 6 de las 22 celdas cambian, y con eso
+la prueba no puede distinguir la mejora del azar. Como dice el protocolo, se reporta como «no se
+demostró que ayude», no como «no ayuda».
+
+**Diagnóstico (no decide).** En GRACIAS y NOS-VEMOS, las glosas con más señas del canal, el top-1 pasa
+de 0.750 a 0.825; en las otras 9, de 0.356 a 0.389. En el dataset propio anterior (500 señas, ya usado
+en P12 y P13, por eso no puede decidir) sube de 0.186 a 0.348. Revolver el movimiento sigue sin cambiar
+casi nada (0.006–0.009): el canal no hace que la red use el movimiento; lo que cambia es la forma y la
+trayectoria. Las dos señales apuntan a que el canal ayuda, pero la validación de dos personas y 11
+glosas no tiene la fuerza para demostrarlo. Probarlo otra vez exigiría datos de validación nuevos y
+una regla fijada antes; no se puede repetir con estos mismos.
+
+**Nota para no olvidar (acordado con el equipo el 2026-12-07): volver a probar el canal DESPUÉS de la N14.**
+Hoy la red recibe las manos repartidas por el seguimiento por continuidad, y en 25 de las 268 señas del
+canal (9 %) ese seguimiento pone la mano derecha en el brazo izquierdo: la red aprende de esas señas con
+la mano volteada. La N14 (asignación híbrida, PR #44) arregla eso. El orden es: primero el experimento de
+la N14 (su regla ya está escrita); si pasa, la receta cambia y entonces se vuelve a preguntar por el canal.
+Al revés no sería justo, porque el canal seguiría llegando con las manos confundidas. Y para esa segunda
+prueba conviene validación nueva (otras personas grabando, N2): preguntarle dos veces lo mismo a las
+mismas sesiones de T5 la va gastando.
+
 ## N3 · ¿Cuánto ayuda adaptar, y cuánto nos reconoce la receta de P9? (2026-12-07)
 
 Es medición, no decide la receta. Datos: solo el dataset propio anterior (`datos/secuencias_propias.npz`): p1 con 270
