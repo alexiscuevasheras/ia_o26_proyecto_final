@@ -120,6 +120,79 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
 - Uso: para el avatar (misma prioridad que ITESO, encima de las fotos de UAEMex). Una sola persona y
   una repetición por seña: no sirve para evaluar por persona.
 
+## P4. Palabras: CICESE «Mexican Sign Language Glosses (Dynamic Signs)»
+
+- Fuente: Zenodo, https://doi.org/10.5281/zenodo.18330565 (CICESE, Ensenada; publicado el
+  2026-01-21). Licencia CC BY 4.0: se puede usar citando la fuente. Un .7z de 2.67 GB (md5
+  eb2d79005661728a2e94150f4b8d8bdd) con un video MP4 por glosa y sujeto, de frente y con fondo verde.
+- 119 glosas, sobre todo médicas y de emergencia, y 12 sujetos: 0 es intérprete profesional, 11 es
+  una persona sorda y 1–10 son personas que no señan e imitaron un video modelo. Cada sujeto hizo
+  cada glosa una vez; en 27 glosas falta el sujeto 11 y en 7 el 0.
+- Error del dataset: la carpeta TEMPERATURA trae 10 copias exactas de los videos de FIEBRE
+  (FIEBRE_*.mp4, mismo md5); `extraer.muestras_cicese` salta todo video con el nombre de otra
+  glosa. Algunos archivos escriben la Ñ como «NY» (DAÑAR/DANYAR_0.mp4).
+- Qué entra (`src/lsm/palabras/cicese_glosas.csv`): 17 glosas «exacta», con el mismo nombre que una
+  nuestra con datos (entre ellas GRACIAS, POR-FAVOR, NOS-VEMOS, YO, SORDO y BONITO de T5), y 3
+  «comprobada» (AYUDA → AYUDAR, CARRO → COCHE, BRAZOS → BRAZO). Para comprobarlas, el modelo de la
+  página pone la glosa candidata en su top-5 en ≥ 92 % de sus videos; las «rechazadas» quedan en
+  ≤ 8 % (BOMBEROS, COMO, ROSTRO). ESTAR queda como «nueva» porque el modelo no tiene ejemplos, igual
+  que HOLA, que viene en el dataset y no está en el vocabulario. `resultados/cicese_revision.json`.
+- Calidad: mediana de 30 cuadros por seña a 15 fps (de 7 a 138), alguna mano en el 90 % de los
+  cuadros y cuerpo en el 100 %. El modelo de la página, que nunca vio a estas personas, acierta
+  0.123 en las 17 glosas exactas eligiendo entre las 280, y 0.576 eligiendo solo entre ellas.
+- Los videos (se ven las caras) se quedan en `datos/crudos/cicese/videos/` y los puntos en
+  `datos/secuencias_cicese.npz`, los dos fuera de Git. Reproducir: bajar el .7z de Zenodo,
+  descomprimirlo en `datos/crudos/cicese/videos/` y correr
+  `python -m lsm.palabras.extraer cicese datos/crudos/cicese/videos datos/secuencias_cicese.npz`.
+
+## P5. Palabras: videos de un canal de enseñanza de LSM (alias B)
+
+- Fuente: videos públicos de YouTube de un canal de enseñanza de LSM, usados con autorización por escrito de su
+  dueña (fecha: pendiente de anotar), con la misma condición que CONADIS: en el repo no hay caras ni video, solo
+  `resultados/canal_lsm_anotaciones.json`. Los videos se quedan en `datos/crudos/canal_lsm/` y los puntos en
+  `datos/secuencias_canal.npz`, los dos fuera de Git. La intérprete es la alias B; nunca se escribe su nombre.
+- Cada video enseña varias señas: aparece la palabra en pantalla y la intérprete la hace dos veces. Se anota solo
+  la primera (de que la mano sube a justo antes de la repetición) y se descartan el saludo, el título, las
+  explicaciones y la despedida. Los cortes son a mano (hoja de contacto cada 0.25 s y velocidad de la punta del
+  índice) y los revisó una integrante del equipo en video.
+- Video de pronombres (626×360, 30 fps): YO, TÚ, ÉL, ELLA, NOSOTROS, USTEDES y ELLOS/ELLAS (la misma seña para
+  las dos glosas). ELLA son dos partes: señalar a un lado y el índice en la barbilla. En NOSOTROS la mano queda
+  casi fuera del cuadro. Los posesivos (MI, TU, SU, NUESTRO) no se anotaron porque no están en el vocabulario.
+- Video de partes del cuerpo (626×360, 29 fps): CABEZA, CARA, OJOS, NARIZ, BOCA, OREJAS, BRAZO y PIES. Aquí las
+  señas que solo señalan (ojo, nariz, oreja) no se repiten: la intérprete se queda quieta varios segundos mientras
+  sale el letrero, así que el tramo es la subida más 1 s quieta. En las que se mueven, la repetición se buscó con la
+  altura de la mano (palmaditas de CABEZA), la vuelta del dedo (CARA, BOCA) o por dónde va la mano sobre el otro
+  brazo (BRAZO). BOCA son vueltas seguidas sin pausa (se tomó la primera); BRAZO, 4 pasadas (se tomaron 2); PIES
+  se hace de frente y luego de lado (se tomó la de frente). Las otras 15 partes del cuerpo del video no están en
+  el vocabulario.
+- Limpieza de manos al extraer (`extraer.py`, solo para el canal). Revisado cuadro por cuadro dibujando los puntos
+  sobre el video:
+  - En los pronombres MediaPipe ve manos en el estampado de la blusa, y con **más** confianza que la mano real (en
+    YO, a 0.5 solo queda la falsa): subir la confianza no sirve. Lo que las separa es el color bajo los huesos de
+    la mano (`fraccion_de_piel`, YCrCb): mediana 1.00 en las reales y 0.21–0.36 en las falsas; se quitan las que
+    tienen menos de 0.5 (el valle del histograma). El rango de piel es fijo: con otra piel u otra luz hay que
+    volver a medirlo antes de usarlo en otro dataset.
+  - `acomodar_manos`, por seña: se quita la mano que queda a más de 1 ancho de hombros de las dos muñecas cuando la
+    pose ve las dos (en PIES, el dibujo del pie de la orilla del video era la «mano izquierda»); dos manos casi
+    encimadas son la misma; y si la pose no ve la muñeca izquierda (en los pronombres la mano izquierda está abajo,
+    fuera del cuadro) solo hay una mano, la derecha (B es diestra), y si quedan dos (la cara o el cuello también
+    son piel) se queda la que sigue de donde iba.
+  - Resultado: en los pronombres queda solo la mano derecha (69–91 % de los cuadros; antes había dos manos en
+    hasta 87 %), y las señas del cuerpo pierden sus segundas manos falsas. NOSOTROS se queda con mano en 12 % de
+    los cuadros (la mano va casi fuera del cuadro): no sirve para el avatar ni aporta para entrenar.
+  - En el avatar el canal ya no usa `sin_mano_ajena` (en los pronombres la pose pone el brazo derecho fuera del
+    cuadro y quitaría la mano real) y respeta el brazo que le dio `extraer.py` (`con_lado_de_la_pose`), en vez
+    del seguimiento por continuidad, que mandaba la mano real al brazo izquierdo cuando entraba sola.
+  - Se probó y no funcionó: confirmar cada mano con un recorte ampliado (a 0.5 se pierden las reales), la quiralidad
+    3D (las falsas también salen «derechas») y quedarse con la pista que más se mueve (la falsa tiembla y suma más
+    recorrido que la real quieta). Queda un detalle en YO: al inicio, 5 cuadros toman el antebrazo mientras la mano
+    sube borrosa.
+- Uso: para el avatar (prioridad 2, como ITESO y CONADIS; las grabaciones propias siguen primero; para que la
+  página los use hay que regenerar `modelos/animaciones.json` agregando `datos/secuencias_canal.npz` a
+  `--secuencias`). Una persona y una repetición por seña: no sirve para entrenar ni para evaluar el reconocimiento.
+- Reproducir: `yt-dlp --js-runtimes node -f 134 -o "datos/crudos/canal_lsm/%(id)s.%(ext)s" <url>` y luego
+  `python -m lsm.palabras.extraer canal resultados/canal_lsm_anotaciones.json datos/secuencias_canal.npz`.
+
 ## Vocabulario
 
 `src/lsm/palabras/vocabulario.csv` asigna a cada clase una glosa en español y sinónimos (para la

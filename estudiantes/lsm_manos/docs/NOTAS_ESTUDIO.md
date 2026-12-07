@@ -711,6 +711,62 @@ avatar. Ninguno de esos cambios reemplaza la evaluación humana pendiente.
 2. ¿Qué demuestran las cifras de B6 sobre puntos extraídos, y qué prueba con cámara falta?
 3. ¿Por qué el umbral 0.30 necesita sesiones nuevas antes de afirmar su cobertura real?
 
+## P13 · ¿Darle a la red el lugar y el movimiento ya calculados? (N15, 2026-12-05)
+
+`src/lsm/palabras/experimentos/p13_lugar_movimiento.py` → `resultados/p13_lugar_movimiento.json`.
+Las reglas se fijaron antes de entrenar. Hubo una corrección, también antes de ver resultados: la
+prueba de webcam cuenta celdas persona × glosa y no señas sueltas, porque las 10 repeticiones de
+una glosa, grabadas seguidas, se parecen tanto que son casi una sola prueba.
+
+Se probaron dos ideas:
+- **A:** la red recibe la nariz y, por mano, la muñeca respecto a la nariz y su velocidad.
+- **B:** al entrenar se tapa la forma de la mano en el 25 % de las señas.
+
+Para decidir, cada variante se entrenó con UAEMex e ITESO y se probó en las grabaciones de webcam
+(p1 y p2), con UAEMex 01–06 como guarda.
+
+| | Webcam | Celdas mejor / peor | UAEMex 01–06 | Caída al revolver el movimiento |
+|---|---|---|---|---|
+| Receta actual | 0.208 | | 0.405 | 0.00 |
+| A | 0.228 (p1 −0.007, p2 +0.052) | 9 / 2 (p = 0.36) | 0.378 | 0.00 |
+| B | 0.220 (p1 −0.004, p2 +0.030) | 6 / 5 (p = 0.66) | 0.386 | 0.00 |
+
+**Ninguna pasa.** Las dos empeoran UAEMex y la red sigue sin usar el movimiento. La receta actual
+entrenada aquí elige lo mismo que el modelo publicado en el 97.8 % de las señas, así que la
+comparación es justa.
+
+Una explicación probable sale de N8. En UAEMex, que es la mayor parte del entrenamiento, cada seña
+son unas 13 fotos y MediaPipe ve el cuerpo en ~30 % de ellas: ni la nariz ni el recorrido de la
+muñeca son confiables ahí. Darle esos números ya calculados no inventa la información que falta.
+Lo que falta es video con movimiento real de muchas personas, como el CICESE o las sesiones de T5.
+
+Pregunta: si una idea sube la webcam 2 puntos pero solo para una de las dos personas, ¿por qué no
+basta para adoptarla?
+
+## P14 · ¿Entrenar también con el CICESE? (N16, 2026-12-06)
+
+`src/lsm/palabras/experimentos/p14_cicese.py` → `resultados/p14_cicese.json`. El CICESE trae video de 12 personas
+para 19 glosas nuestras (docs/DATOS.md, P4). Los datos se repartieron antes de entrenar:
+- **Validación** (decide): las sesiones de T5 que p1 y p2 grabaron después de P13, 220 señas que nadie había usado.
+- **Prueba final** (no se toca): la sesión de Alexis y uaemex-10/11, hasta que el modelo quede congelado.
+
+Las reglas también se fijaron antes de entrenar, con dos correcciones hechas antes de ver resultados:
+- la prueba cuenta **celdas persona × glosa**, porque las 10 repeticiones de una glosa son casi una sola prueba;
+- la guarda de UAEMex tolera **0.012** y no 0.005, porque 0.005 es menos que el ruido entre dos entrenamientos de la misma
+  receta. Ojo: con 0.005 el CICESE no habría pasado (bajó 0.011).
+
+| | Validación | p1 | p2 | 5 glosas del CICESE | 6 glosas restantes | UAEMex 01–06 |
+|---|---|---|---|---|---|---|
+| Sin CICESE | 0.173 | | | 0.28 | 0.08 | 0.405 |
+| Con CICESE | **0.427** | +0.21 | +0.30 | **0.87** | 0.06 | 0.395 |
+
+En celdas, 9 mejoran y 3 empeoran (p = 0.010): **pasa**. La mejora casi toda está en las glosas que trae el CICESE: más
+personas y video para esas palabras. En las demás no ayuda; en el dataset propio anterior baja de 0.208 a 0.186. Revolver el
+movimiento sigue sin costar nada. La red usa todavía más la forma de la mano, así que el CICESE no le enseñó a usar el
+movimiento: le enseñó esas palabras con más personas.
+
+Pregunta: si la mejora está solo en las 5 glosas que trae el CICESE, ¿qué datos harían falta para mejorar las demás?
+
 ## N17 · Tabla para señalar en el avatar (2026-12-06)
 
 #### Qué hace

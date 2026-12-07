@@ -45,9 +45,11 @@ import numpy as np
 from ..features import normalizar
 
 T = 16
+NARIZ = 0
 HOMBRO_IZQ, HOMBRO_DER = 11, 12
 POR_MANO = 2 + 60 + 1
 D = 2 * POR_MANO
+CANALES_NARIZ = 3  # N15: la nariz (x, y, creíble), al final de x cuando se pide (secuencia(..., nariz=True))
 HUECO_MAXIMO = 3  # cuadros seguidos sin mano que todavía se interpolan
 DEDOS = ((0, 1, 2, 3, 4), (0, 5, 6, 7, 8), (0, 9, 10, 11, 12), (0, 13, 14, 15, 16), (0, 17, 18, 19, 20))
 PUNTAS = (4, 8, 12, 16, 20)
@@ -170,16 +172,46 @@ def mano_que_mas_se_mueve(manos):
     return int(movimiento(manos, 1) >= movimiento(manos, 0))
 
 
-def cuadros(cuerpo, manos, aspecto, dominante=None, centro_respaldo=None):
+NARIZ_CREIBLE_Y = (-1.5, -0.2)  # la nariz, entre 0.2 y 1.5 anchos de hombro arriba de los hombros…
+NARIZ_CREIBLE_X = 0.6  # …y a menos de 0.6 a un lado: en UAEMex MediaPipe a veces la pone en el pecho
+
+
+def posicion_de_la_nariz(cuerpo, centro, escala, espejo):
+    """N15: (x, y, creíble) de la nariz respecto al centro de los hombros, en anchos de hombro y con
+    el mismo espejo que la muñeca (cuerpo ya corregido por la proporción). Solo cuentan los cuadros
+    con hombros plausibles y la nariz en un lugar posible respecto a ellos; de esos, la mediana (la
+    cabeza casi no se mueve). Sin ninguno, (0, 0, 0): en UAEMex pasa en la mayoría de las señas,
+    porque MediaPipe ve el cuerpo en ~30 % de las fotos."""
+    nariz, hi, hd = cuerpo[:, NARIZ, :2], cuerpo[:, HOMBRO_IZQ, :2], cuerpo[:, HOMBRO_DER, :2]
+    ancho = np.linalg.norm(hi - hd, axis=1)
+    bajo, alto = HOMBROS_PLAUSIBLES
+    relativa = (nariz - (hi + hd) / 2) / escala
+    creible = (np.isfinite(relativa).all(axis=1) & (ancho >= bajo * escala) & (ancho <= alto * escala)
+               & (relativa[:, 1] >= NARIZ_CREIBLE_Y[0]) & (relativa[:, 1] <= NARIZ_CREIBLE_Y[1])
+               & (np.abs(relativa[:, 0]) <= NARIZ_CREIBLE_X))
+    if not creible.any():
+        return np.zeros(3)
+    posicion = (np.median(nariz[creible], axis=0) - centro) / escala
+    if espejo:
+        posicion[0] *= -1
+    return np.array([*posicion, 1.0])
+
+
+def cuadros(cuerpo, manos, aspecto, dominante=None, centro_respaldo=None, nariz=False):
     """(F, D) sin remuestrear, más el lado dominante usado (0 izquierda, 1 derecha).
     Sin `dominante`, se usa la mano que más se mueve en esta seña.
-    `centro_respaldo` va en coordenadas ya corregidas por la proporción."""
+    `centro_respaldo` va en coordenadas ya corregidas por la proporción.
+    Con `nariz` (N15), tres columnas más al final: la posición de la nariz y si es creíble
+    (posicion_de_la_nariz), iguales en todos los cuadros."""
+    cuerpo_corregido = corregir_aspecto(cuerpo, manos, aspecto)[0]
     manos, centro, escala, _ = preparar_sena(cuerpo, manos, aspecto, centro_respaldo)
     if dominante is None:
         dominante = mano_que_mas_se_mueve(manos)
     espejo = dominante == 0
     F = len(manos)
-    salida = np.zeros((F, D))
+    salida = np.zeros((F, D + CANALES_NARIZ * nariz))
+    if nariz:
+        salida[:, D:] = posicion_de_la_nariz(cuerpo_corregido, centro, escala, espejo)
     for posicion, brazo in enumerate((dominante, 1 - dominante)):
         mano = manos[:, brazo]
         presente = ~np.isnan(mano[:, 0, 0])
@@ -210,9 +242,29 @@ def remuestrear(x, t=T):
     return np.stack([np.interp(nuevo, viejo, x[:, j]) for j in range(x.shape[1])], axis=1)
 
 
-def secuencia(cuerpo, manos, aspecto, dominante=None, t=T, centro_respaldo=None):
-    """La entrada de la red para una seña: (t, D)."""
-    return remuestrear(cuadros(cuerpo, manos, aspecto, dominante, centro_respaldo)[0], t)
+def secuencia(cuerpo, manos, aspecto, dominante=None, t=T, centro_respaldo=None, nariz=False):
+    """La entrada de la red para una seña: (t, D), o (t, D + CANALES_NARIZ) con `nariz`."""
+    return remuestrear(cuadros(cuerpo, manos, aspecto, dominante, centro_respaldo, nariz)[0], t)
+
+
+def con_cara_y_movimiento(x):
+    """N15: (..., T, D + 3) con la nariz al final (secuencia(..., nariz=True)) → más 4 números por
+    mano: su muñeca respecto a la nariz (2; ceros si la nariz no es creíble) y su velocidad, el
+    cambio de la muñeca desde el cuadro anterior (2). Todo por la presencia: una mano que no se ve
+    da ceros, y la velocidad solo cuenta si la mano se ve en los dos cuadros. Da a la red el lugar
+    respecto a la cara y el movimiento ya calculados, que con la entrada de siempre tendría que
+    deducir."""
+    if x.shape[-1] < D + CANALES_NARIZ:
+        raise ValueError("con_cara_y_movimiento necesita la nariz: secuencia(..., nariz=True)")
+    nariz, creible = x[..., D:D + 2], x[..., D + 2:D + 3]
+    partes = []
+    for b in (0, POR_MANO):
+        presencia = x[..., b + 62:b + 63]
+        muneca = x[..., b:b + 2]
+        velocidad = np.zeros_like(muneca)
+        velocidad[..., 1:, :] = (muneca[..., 1:, :] - muneca[..., :-1, :]) * presencia[..., 1:, :] * presencia[..., :-1, :]
+        partes += [(muneca - nariz) * presencia * creible, velocidad]
+    return np.concatenate([x, *partes], axis=-1)
 
 
 def geometria_de_mano(forma, presencia):

@@ -12,10 +12,10 @@ from ..conjunto import cargar, personas_de_prueba
 from ..secuencias import T
 
 
-def preparar(rutas, t=T, recortes=None):
+def preparar(rutas, t=T, recortes=None, nariz=False):
     """Conjunto sin las personas de prueba, etiquetas y lista de glosas. Con
-    `recortes`, X trae las 3 extracciones (conjunto.cargar)."""
-    datos = cargar(rutas, t, recortes)
+    `recortes`, X trae las 3 extracciones (conjunto.cargar); con `nariz`, las 2 columnas de la nariz."""
+    datos = cargar(rutas, t, recortes, nariz)
     prueba = personas_de_prueba(datos.persona)
     datos = datos.filtrar(~np.isin(datos.persona, list(prueba)))
     glosas = sorted(set(datos.glosa))
@@ -135,3 +135,19 @@ def linea(nombre, resumen):
     r = resumen
     return (f"{nombre}: top1 {r['top1']['media']:.3f} ± {r['top1']['desviacion']:.3f} "
             f"(peor {r['top1']['peor']:.3f}), top5 {r['top5']['media']:.3f}, F1 {r['f1_macro']['media']:.3f}")
+
+
+def prueba_por_celdas(bien_base, bien, persona, glosa, volteos=100_000, semilla=0):
+    """Prueba de signos permutados, de dos colas, sobre la diferencia media de acierto por celda
+    (persona, glosa). Las repeticiones de una glosa de una persona (en el dataset propio, 10
+    grabadas seguidas) no son independientes: contar señas sueltas, como McNemar, exagera la
+    evidencia (ver P13). Bajo la hipótesis nula cada celda puede cambiar de signo."""
+    celdas = sorted(set(zip(persona, glosa)))
+    d = np.array([np.mean(bien[(persona == p) & (glosa == g)]) - np.mean(bien_base[(persona == p) & (glosa == g)])
+                  for p, g in celdas])
+    signos = np.random.default_rng(semilla).choice([-1.0, 1.0], size=(volteos, len(d)))
+    al_azar = np.abs((signos * d).mean(axis=1))
+    p = (1 + int(np.sum(al_azar >= abs(d.mean()) - 1e-12))) / (1 + volteos)
+    return {"celdas": len(d), "celdas_que_mejoran": int(np.sum(d > 0)), "celdas_que_empeoran": int(np.sum(d < 0)),
+            "diferencia_media": float(d.mean()), "p": float(p)}
+
