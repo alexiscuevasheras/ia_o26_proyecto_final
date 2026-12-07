@@ -710,3 +710,170 @@ avatar. Ninguno de esos cambios reemplaza la evaluación humana pendiente.
 1. ¿Por qué 0.309 con cortes exactos puede bajar a 0.193 cuando hay que segmentar?
 2. ¿Qué demuestran las cifras de B6 sobre puntos extraídos, y qué prueba con cámara falta?
 3. ¿Por qué el umbral 0.30 necesita sesiones nuevas antes de afirmar su cobertura real?
+
+## N17 · Tabla para señalar en el avatar (2026-12-06)
+
+#### Qué hace
+
+`web/senalar.js` le dice al avatar, por glosa, a qué parte del cuerpo llega el dedo o hacia dónde apunta el índice. Hace falta porque la profundidad de MediaPipe se inventa: en los clips el dedo que «toca» la oreja queda de 10 a 20 cm delante de la cara. Además, el índice que apunta a la cámara sale acortado y torcido: en los pronombres del canal se desvía de 70 a 100°.
+
+La tabla **no reemplaza el clip, lo corrige**:
+
+- El clip da el ritmo, la forma de la mano y la ida y vuelta.
+- La tabla da el lugar: a dónde llega el punto de contacto, o hacia dónde apunta el índice.
+- La ventana de la corrección se busca en los datos vistos de frente (x, y):
+  - Al **tocar**, son los cuadros más cercanos a la parte del cuerpo.
+  - Al **señalar en el aire**, es el tramo en que la muñeca se sostiene quieta del lado del lugar.
+  - En un **barrido**, es el tramo en que la mano está arriba.
+- Las rampas son suaves y duran lo que pidan dos topes por segundo (no por cuadro dibujado): 360 °/s de giro y 0.3 m/s de acercamiento.
+- **La corrección vale 0 en el primer y el último cuadro del clip.** Así las transiciones de la página (desde el reposo, desde otra glosa o hacia una letra) salen y llegan a los cuadros de los datos, igual que sin tabla. Si las rampas no caben, la ventana se acorta (a lo más 40 %) y lo que todavía no cabe se le quita a la rampa, que entonces pasa los topes por segundo. Pasa en casi todos los clips del canal, que empiezan o terminan con la mano ya en su lugar: TU tenía la ventana en los cuadros 3 a 35 y ahora en 11 a 30.
+- **La corrección se calcula una vez, en el tiempo del clip, y queda en los cuadros** (la mano girada y cuánto se mueve la muñeca, `desplazamientos`). Al dibujar solo se interpola: la muñeca se mueve antes de poner el codo, sin pasar del 98 % del alcance del brazo, y el codo usa los largos de hueso de los datos. La muñeca dibujada ya no depende de los fps de la pantalla ni de la velocidad.
+- **Con peso 0 el avatar queda exactamente igual que antes.**
+- La tabla solo corrige clips de un **origen con que se probó**: los cortes del canal y, uno por uno, los clips de otras fuentes que se midieron (campo `origenes` de la entrada). Con el `modelos/animaciones.json` publicado, BOCA (foto de UAEMex) y ELLA (grabación propia) no se corrigen (ver «Límites»).
+
+| Seña | Cómo es en la tabla |
+|---|---|
+| OREJAS, NARIZ, BOCA | El índice toca la parte, a 1 mm. En la oreja, la mano llega por delante y desde abajo. |
+| OJOS | El índice queda bajo el ojo, a 1 cm. |
+| YO | El índice toca el centro del pecho y la muñeca queda afuera y abajo. |
+| TU, EL | La mano gira sobre la muñeca para que el índice (p5→p8) apunte a quien está enfrente, a la altura del pecho (TU), o al frente en diagonal, del lado de la mano (EL). |
+| ELLA | Dos fases: primero señala como EL y luego el índice toca la barbilla. |
+| ELLOS, ELLAS | Barrido corto hacia el lado de la mano. |
+| USTEDES | Barrido del frente hacia el lado de la mano. |
+| NOSOTROS | El índice traza un arco sobre el pecho, de un hombro al otro. El clip (fotos de UAEMex) solo da el tiempo. La mano va con el índice hacia el pecho y no gira como en las fotos. |
+
+En las señas con índice, si en los datos el índice sale doblado, la mano toma la forma de la letra D. En una mano izquierda (seña reflejada) la D se refleja antes de ponerla. Dentro de la ventana, la D gira para que su índice apunte como el de los datos; en los bordes del clip queda en el marco de la mano de los datos.
+
+Al apuntar, si con la muñeca de los datos no se puede apuntar sin doblarla más de 50°, la muñeca se acerca hacia donde quedaría con el brazo apuntando. Pasa en el canal, donde la mano sale a la altura de la barbilla. Se acerca lo justo, con la misma fracción en toda la ventana.
+
+Dentro de la ventana, la orientación de la mano la da la tabla y no cada cuadro de los datos. Así no se ven los volteos de MediaPipe.
+
+Al calcular cada cuadro, el punto que toca se lleva a su lugar, la mano se saca de las piezas de la cabeza y del torso, la muñeca se acerca al alcance del brazo y se pone el codo con `limitarMuneca`. Lo que `limitarMuneca` gira la mano se hace a medias y sobre el punto de contacto, y se repite hasta que la punta queda en su lugar. Así la cabeza se revisa antes de poner el codo, y el codo acompaña a la muñeca.
+
+La tabla también cambia la revisión de la cabeza (paso 2a del plan): el elipsoide único se cambió por las piezas que se dibujan (cráneo, mentón, nariz, orejas y cabello), y la cabeza se revisa otra vez al final. Las medidas de la cabeza, el torso y los dedos están en un solo lugar, `web/cuerpo.js`: `avatar.js` dibuja con ellas y `senalar.js` toca con ellas.
+
+#### Cómo se mide
+
+Sin navegador, con las funciones reales de `avatar.js` (`herramientas/avatar_sin_navegador.mjs`), a 60 cuadros por segundo:
+
+```
+node herramientas/medir_avatar.mjs <carpeta con web/> <animaciones.json> salida.json [GLOSAS]
+```
+
+Mide en los cuadros de la ventana (peso 1):
+
+- A cuántos mm de la piel queda la punta (en la cabeza, por piezas; en el pecho, con el perfil del torso).
+- Cuántos grados se desvía el índice del lugar.
+- Cuánto se mete la mano en el torso.
+
+En toda la línea de tiempo de cada glosa mide, **por separado en las tres fases** (la transición desde el reposo, el clip y el regreso al reposo):
+
+- El giro de la mano.
+- La velocidad del codo y de la muñeca.
+- El largo del antebrazo dibujado entre el de los datos.
+
+Las glosas de la tabla se dibujan también a 30 y 120 cuadros por segundo. Se compara la muñeca en los mismos instantes.
+
+Además mide tres frases con la línea de tiempo real (`construirLinea`):
+
+- una con deletreo y glosas de la tabla;
+- una de control;
+- una de glosas de la tabla seguidas (NARIZ, YO, OJOS, NOSOTROS, ELLA, YO, NARIZ, ELLA, OJOS), que termina en OJOS.
+
+Una huella de las posiciones dibujadas dice si algo cambió.
+
+El «antes» es una copia de `web/` de main, medida con la misma herramienta.
+
+Las pruebas están en `tests/web/senalar.test.mjs`, con clips sintéticos de `tests/web/sinteticos.mjs`. Una prueba compara el avatar de la rama, con la tabla apagada, con la huella guardada de main (`tests/web/fixtures/huella_avatar_sin_tabla.json`, que se hace con `herramientas/huella_avatar.mjs`). Con `LSM_ANIMACIONES=<animaciones.json>` corren también sobre los datos de verdad.
+
+#### Números
+
+Medidos con el `animaciones.json` con los clips del canal (270 glosas). Las tres cifras de cada celda son mínimo / mediana / máximo en los cuadros de la ventana.
+
+| Glosa | Antes | Después |
+|---|---|---|
+| OREJAS (piel, mm) | 116 / 123 / 145 | 0.9 / 1 / 1.8 |
+| NARIZ | 102 / 109 / 116 | 0.9 / 1 / 1 |
+| BOCA | 109 / 109 / 110 | 1 / 1 / 1 |
+| OJOS | 148 / 149 / 153 | 11 / 11 / 12 |
+| YO | 30 / 40 / 84 | 1.6 / 1.6 / 1.6 |
+| ELLA, barbilla | 170 / 187 / 188 | 1 / 1 / 2 |
+| NOSOTROS, arco | 211 / — / — | −2.5 / 0.4 / 12.6 |
+| TU (índice, °) | 86 / 91 / 113 | 0.1 / 0.4 / 0.6 |
+| EL | 77 / 79 / 131 | 3 / 3.7 / 4.6 |
+| ELLA, señalar | 59 / 68 / 70 | 3.2 / 4.2 / 4.8 |
+| ELLOS / ELLAS | 93 / 97 / 117 | 1.9 / 7.3 / 8.1 |
+| USTEDES | 40 / 82 / 118 | 0 / 0.7 / 6.9 |
+
+«—» quiere decir que la punta queda arriba del torso, fuera de su perfil. Al apuntar, el 100 % de los cuadros de la ventana queda a menos de 15°. Las ventanas son las ya acortadas para que las rampas quepan en el clip: BOCA tiene 3 cuadros, OREJAS 5 y TU 20.
+
+**Lo que no cambia:**
+
+- **Transiciones.** En las 12 glosas de la tabla, la transición desde el reposo y el regreso al reposo son las de antes (giro, codo y muñeca iguales). Por ejemplo, NARIZ vuelve al reposo a 448 °/s con el codo a 0.66 m/s, y OJOS a 429 °/s y 0.77 m/s. En la frase de glosas de la tabla seguidas, las transiciones también son iguales a las de antes.
+- **Antebrazo.** En ninguna glosa la tabla estira el antebrazo dibujado. Sin la tabla ya hay 56 glosas que lo estiran más de 2 %, porque en los datos la muñeca queda más lejos que el largo del brazo (paso 3 del plan). Esas 56 siguen igual.
+- **fps.** La muñeca de las 12 glosas de la tabla sale igual (0 mm de diferencia) a 30, 60 y 120 cuadros por segundo.
+- **Peso 0.** Con la tabla apagada y el elipsoide de antes, las 270 glosas y las tres frases salen idénticas a main.
+- **Piezas de la cabeza, con la tabla apagada.** Cambia lo dibujado en 5 glosas: BOMBERO (4 cuadros de 162), CIEGO (11), DERECHA (16 de 218), MORELOS (20) y TECHO (65). Sus métricas cambian así:
+  - `glosas_hunde_3mm` baja de 2 a 0 (CIEGO 8.5 mm y DERECHA 5.2 mm).
+  - La muñeca de TECHO baja de 1.15 a 0.92 m/s.
+  - El antebrazo de MORELOS se estiraba ×1.006 y ahora ×1.000.
+- **Control.** La frase de control (GRACIAS, deletreo L-S-M, AYUDAR, CASA, HACER) sale idéntica.
+- **Letras.** En la frase con deletreo y glosas de la tabla (HOLA, YO, TU, ANA, OREJAS, ELLA, SI), las letras sostenidas quedan idénticas (mano y codo a 0 mm). Cambia el paso a la letra que sigue a TU y a ELLA (130 de 279 cuadros de letra son idénticos): esas glosas terminan con la forma de la D.
+- **Resumen.** Brazos con el codo a más de 3 m/s, por fase (transición / clip / regreso): 7 / 0 / 1, igual que antes. Con la muñeca a más de 3 m/s: 57 / 29 / 2. Con giros de más de 3,000 °/s: 4 / 25 / 3. `codo_vel_max_p95` pasa de 1.99 a 2.00.
+
+**El giro de la mano en el clip** (°/s máximos, brazo derecho):
+
+| Glosa | Antes | Después |
+|---|---|---|
+| ELLOS | 743 | 688 |
+| NOSOTROS | 902 | 716 |
+| ELLA | 4,311 | 3,823 |
+| EL | 499 | 518 |
+| TU | 622 | 713 |
+| YO | 589 | 696 |
+| USTEDES | 634 | 766 |
+| NARIZ | 187 | 334 |
+
+La muñeca doblada más de 70° baja en USTEDES (del 24 % de los cuadros al 2 %) y en NOSOTROS (del 12 al 7 %). En YO sube de 0 a 20 %, porque es la orientación de la tabla; `limitarMuneca` la acota y la punta llega a 1.6 mm.
+
+**Lo que empeora:**
+
+- La velocidad del codo dentro del clip, en m/s:
+
+  | Glosa | Antes | Después |
+  |---|---|---|
+  | OREJAS | 0.72 | 1.02 |
+  | NARIZ | 0.79 | 1.43 |
+  | BOCA | 0.87 | 1.10 |
+  | YO | 1.09 | 1.33 |
+  | ELLA | 2.61 | 2.87 |
+  | NOSOTROS | 1.72 | 2.86 |
+
+  El codo se desliza a lo más 6° por cuadro dibujado (paso 3 del plan). En TU, EL, USTEDES y ELLOS queda igual o baja.
+- NOSOTROS, al empezar el arco (delante del hombro de la mano): con el índice hacia el pecho, ningún codo deja la muñeca doblada menos de 70°. `limitarMuneca` gira la mano y la punta se separa del pecho hasta 12.6 mm por un par de cuadros. Entre dos cuadros del clip, la punta también corta la curva del pecho: se mete hasta 2.5 mm, y la mano hasta 6.2 mm.
+- En ELLA, el pico de giro (3,823 °/s) cae en los cuadros 20-21 del clip, en que MediaPipe pone la mano en el pecho. Hay que limpiar esos cuadros en los datos.
+- Crear el avatar tarda más en node: de 164 a 375 ms con todas las glosas. Lo que más tarda es NOSOTROS (35 ms) y YO (25 ms), porque la vuelta que pone la punta, la cabeza y el codo se repite hasta 24 veces por cuadro del clip.
+
+#### Con el `modelos/animaciones.json` publicado
+
+Ese archivo no trae los clips del canal. Con el filtro de origen se corrigen:
+
+| Glosa | Clip | Antes | Después |
+|---|---|---|---|
+| YO (piel, mm) | grabación propia (p2) | 30 / 40 / 84 | 1.6 / 1.6 / 1.6 |
+| OREJAS | UAEMex | 213 / 217 / 218 | 1 / 1 / 2.7 |
+| TU (índice, °) | grabación propia (p4) | 6.2 / 19 / 30 | 0 / 0.3 / 3 |
+| EL | grabación propia (p4) | 140 / 144 / 150 | 3.1 / 4.7 / 7.2 |
+| ELLOS | UAEMex | 51 / 93 / 154 | 0.5 / 5.6 / 8.8 |
+| USTEDES | UAEMex | 61 / 93 / 129 | 0.3 / 3.1 / 13.9 |
+
+BOCA y ELLA no se corrigen. Medidas con `CUALQUIER_ORIGEN=1` quedarían así:
+
+- BOCA (UAEMex): la punta se queda a 4.1 / 4.8 / 6.2 mm de la boca.
+- ELLA (grabación propia, p4): la punta se queda a 1 / 26 / 28 mm de la barbilla, y la mano se mete 6 mm en el torso.
+
+#### Límites
+
+- El torso se mide con su perfil hasta la altura de los hombros. Solo la tabla saca del torso las manos que corrige; ni el torso ni el cuello empujan las demás (paso 3 del plan).
+- El codo sigue deslizándose por cuadro dibujado (`codoNatural`, 6° por cuadro). Con la tabla, la muñeca ya no depende de eso, pero el codo dibujado sí cambia un poco con los fps. Eso es el paso 3 del plan.
+- Las transiciones de la página siguen sin topes por segundo (eso es el plan de giros y el solucionador, pasos 1 y 3). Como la tabla vale 0 en los bordes del clip, no las cambia.
