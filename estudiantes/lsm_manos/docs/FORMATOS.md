@@ -159,8 +159,7 @@ grabación propia a su velocidad verdadera en vez de suponer 30 fps. Las sesione
 traen, y `importar_propios.py` no lo usa.
 
 **Sesiones de la prueba final (B1, desde el 2026-12-07).** Las sesiones con alias p4, o cuyo archivo
-empieza con `sesion_p4_`, están reservadas (la lista está en `src/lsm/palabras/reservados.py`; los
-experimentos la tomarán de ahí cuando se una el PR #56, que hoy trae su propia copia).
+empieza con `sesion_p4_`, están reservadas (la lista está en `src/lsm/palabras/reservados.py`).
 `importar_propios.py` las rechaza si vienen con las demás, porque `datos/secuencias_propias.npz` es de
 entrenamiento. Se guardan en otra carpeta (por ejemplo `datos/propios_prueba_final/`) y se convierten
 aparte, solas:

@@ -2,9 +2,8 @@
 
 La usan el entrenamiento del modelo publicado (exportar.entrenar_final) y la conversión de
 sesiones propias (importar_propios), para que nada que entrene o decida algo toque la prueba
-final antes de congelar el modelo. Los experimentos (y con ellos la calibración P5 del modelo
-publicado) todavía no: la rama del PR #56 trae en experimentos/comun.py una copia idéntica, que
-debe pasar a importarse de aquí. Hasta entonces, si la lista cambia, hay que cambiar las dos.
+final antes de congelar el modelo. Los experimentos y la calibración P5 importan la misma regla
+desde experimentos/comun.py.
 """
 
 # Prueba final (B1; acuerdo del equipo del 2026-12-06): ni se entrena ni se mide con ellas hasta
