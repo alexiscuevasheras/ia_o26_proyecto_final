@@ -61,7 +61,7 @@ def test_cargar_deja_fuera_las_glosas_del_cicese_que_no_son_nuestras(tmp_path, m
     z = {"dataset": np.array(["cicese"] * 3), "clase": clases, "persona": np.array(["0", "0", "1"]),
          "ident": np.array(["YO/YO_0", "DOLOR/DOLOR_0", "GRACIAS/GRACIAS_1"])}
     monkeypatch.setattr(conjunto, "leer_secuencias", lambda ruta: z)
-    monkeypatch.setattr(conjunto, "_secuencias_de", lambda z, t: (np.arange(3)[:, None, None] * np.ones((3, 2, 2)),
+    monkeypatch.setattr(conjunto, "_secuencias_de", lambda z, t, nariz=False: (np.arange(3)[:, None, None] * np.ones((3, 2, 2)),
                                                                    np.array(["cicese-0", "cicese-0", "cicese-1"])))
     datos = conjunto.cargar([tmp_path / "cicese.npz"])
     assert datos.glosa.tolist() == ["YO", "GRACIAS"] and datos.persona.tolist() == ["cicese-0", "cicese-1"]
