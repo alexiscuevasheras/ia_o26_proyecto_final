@@ -197,6 +197,7 @@ async function main() {
   vocabulario = vocab;
   adaptacion = new Adaptacion(modelo);
   traductor = new TraductorEnVivo(modelo, letras);
+  $("deletrear").addEventListener("change", (e) => { traductor.deletreoPedido = e.target.checked; });
   practica = crearPractica({
     traductor, adaptacion, vocabulario,
     camaraEncendida: () => camaraEncendida,

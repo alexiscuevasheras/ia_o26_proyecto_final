@@ -46,6 +46,22 @@ test("una seña completa produce una glosa o un «no sé» con 3 opciones", () =
   assert.equal(eventos[0].resumen.length, paridad.modelo.params.V[0].length);
 });
 
+test("el deletreo solo sale si la persona lo pide; si no, la seña quieta va a la red de palabras", () => {
+  const { red, features } = JSON.parse(readFileSync(new URL("../../web/fixtures/paridad.json", import.meta.url)));
+  // Una red de letras que siempre ve una «A» segura: la peor situación para una seña de palabra quieta.
+  const letras = { ...red, features, anchos: [red.anchos[0], 2], activaciones: ["softmax"], letras: ["A", "B"],
+    W: [[Array(red.anchos[0]).fill(0), Array(red.anchos[0]).fill(0)]], b: [[10, 0]] };
+  const alturas = [1.5, 1.5, 1.5, 0.8, 0.4, ...Array(12).fill(0.1), 0.7, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5];
+  const eventos = (pedido) => {
+    const traductor = new TraductorEnVivo(paridad.modelo, letras, { umbral: 0.99 });
+    traductor.deletreoPedido = pedido;
+    return alturas.map((y) => traductor.agregar(
+      { cuerpo: cuerpo([0.6, 0.6], [0.4, 0.3 + y * 0.2]), manos: [null, mano(0.4, 0.3 + y * 0.2)] }, 1)).filter(Boolean);
+  };
+  assert.deepEqual(eventos(false).map((e) => e.tipo), ["no_se"]);
+  assert.deepEqual(eventos(true).map((e) => e.tipo), ["letra"]);
+});
+
 test("el umbral guardado en palabras.json llega al traductor y permite override explícito", () => {
   const modelo = { ...paridad.modelo, umbral: 0.3 };
   assert.equal(new TraductorEnVivo(modelo, null).umbral, 0.3);

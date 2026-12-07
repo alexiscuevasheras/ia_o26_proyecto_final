@@ -33,6 +33,7 @@ from .conjunto import EXTRACCIONES, cargar, cortes, filtrada, personas_de_prueba
 from .modelos import (MODELO_PAGINA, ConfigGRU, ConfigLineal, ConfigTCN, ModeloEnsamble, ModeloExtracciones, ModeloGRU,
                       ModeloLineal, ModeloTCN)
 from .pagina import compactar, probabilidades
+from .reservados import rechazar_reservadas
 from .secuencias import D, T, secuencia
 
 
@@ -106,8 +107,11 @@ def recalibrar_modelo(modelo, ruta_p5):
 
 
 def entrenar_final(rutas, recortes):
+    """El modelo publicado de la página. Quita uaemex-10 y 11 y falla, antes de entrenar, si queda
+    algo reservado para la prueba final (una sesión p4 que viniera en --propios)."""
     datos = cargar(rutas, recortes=recortes)
     datos = datos.filtrar(~np.isin(datos.persona, list(personas_de_prueba(datos.persona))))
+    rechazar_reservadas(datos)
     glosas = sorted(set(datos.glosa))
     indice = {g: k for k, g in enumerate(glosas)}
     modelo = MODELO_PAGINA().ajustar(datos.X, np.array([indice[g] for g in datos.glosa]), len(glosas),
