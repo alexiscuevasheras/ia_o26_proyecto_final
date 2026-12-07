@@ -135,3 +135,19 @@ def linea(nombre, resumen):
     r = resumen
     return (f"{nombre}: top1 {r['top1']['media']:.3f} ± {r['top1']['desviacion']:.3f} "
             f"(peor {r['top1']['peor']:.3f}), top5 {r['top5']['media']:.3f}, F1 {r['f1_macro']['media']:.3f}")
+
+
+def prueba_por_celdas(bien_base, bien, persona, glosa, volteos=100_000, semilla=0):
+    """Prueba de signos permutados, de dos colas, sobre la diferencia media de acierto por celda
+    (persona, glosa). Las repeticiones de una glosa de una persona (en el dataset propio, 10
+    grabadas seguidas) no son independientes: contar señas sueltas, como McNemar, exagera la
+    evidencia (ver P13). Bajo la hipótesis nula cada celda puede cambiar de signo."""
+    celdas = sorted(set(zip(persona, glosa)))
+    d = np.array([np.mean(bien[(persona == p) & (glosa == g)]) - np.mean(bien_base[(persona == p) & (glosa == g)])
+                  for p, g in celdas])
+    signos = np.random.default_rng(semilla).choice([-1.0, 1.0], size=(volteos, len(d)))
+    al_azar = np.abs((signos * d).mean(axis=1))
+    p = (1 + int(np.sum(al_azar >= abs(d.mean()) - 1e-12))) / (1 + volteos)
+    return {"celdas": len(d), "celdas_que_mejoran": int(np.sum(d > 0)), "celdas_que_empeoran": int(np.sum(d < 0)),
+            "diferencia_media": float(d.mean()), "p": float(p)}
+
