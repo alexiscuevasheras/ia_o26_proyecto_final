@@ -158,6 +158,19 @@ alguno), así que `t` da el ritmo real de la seña; sirve, por ejemplo, para que
 grabación propia a su velocidad verdadera en vez de suponer 30 fps. Las sesiones anteriores no lo
 traen, y `importar_propios.py` no lo usa.
 
+**Sesiones de la prueba final (B1, desde el 2026-12-07).** Las sesiones con alias p4, o cuyo archivo
+empieza con `sesion_p4_`, están reservadas (la lista está en `src/lsm/palabras/reservados.py`; los
+experimentos la tomarán de ahí cuando se una el PR #56, que hoy trae su propia copia).
+`importar_propios.py` las rechaza si vienen con las demás, porque `datos/secuencias_propias.npz` es de
+entrenamiento. Se guardan en otra carpeta (por ejemplo `datos/propios_prueba_final/`) y se convierten
+aparte, solas:
+`importar_propios datos/propios_prueba_final/*.json --prueba-final`, que escribe
+`datos/secuencias_prueba_final.npz` (con `--salida`, el nombre tiene que decir `prueba_final`, y sin
+`--prueba-final` ese nombre se rechaza, para no pisar el archivo de las p4). Ese
+archivo sirve para correr la prueba final una vez y para los clips del avatar (`animaciones --secuencias`
+lo acepta junto a los demás; el avatar no entrena la red). `exportar modelo` falla antes de entrenar si
+le llega algo reservado.
+
 ## Calibración y diagnóstico de cámara (2026-12-01)
 
 `exportar recalibrar entrada salida --no-se resultados/p5_no_se_pagina.json` actualiza

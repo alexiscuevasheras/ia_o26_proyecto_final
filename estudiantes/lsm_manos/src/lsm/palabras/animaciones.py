@@ -716,7 +716,8 @@ def exigir_cobertura_propia(glosas, minimo):
     propias = contar_origenes(glosas)["propio"]
     if propias < minimo:
         raise ValueError(f"glosas con grabaciones propias: {propias}; se requieren {minimo}. "
-                         "Comprueba que importaste todas las sesiones y pasaste secuencias_propias.npz")
+                         "Comprueba que importaste todas las sesiones y pasaste secuencias_propias.npz "
+                         "y secuencias_prueba_final.npz (las p4 se convierten aparte, con --prueba-final)")
 
 
 def formas_de_letras(ruta_csv, por_letra=400, semilla=0):
