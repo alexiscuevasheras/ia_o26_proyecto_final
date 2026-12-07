@@ -120,6 +120,31 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
 - Uso: para el avatar (misma prioridad que ITESO, encima de las fotos de UAEMex). Una sola persona y
   una repetición por seña: no sirve para evaluar por persona.
 
+## P4. Palabras: CICESE «Mexican Sign Language Glosses (Dynamic Signs)»
+
+- Fuente: Zenodo, https://doi.org/10.5281/zenodo.18330565 (CICESE, Ensenada; publicado el
+  2026-01-21). Licencia CC BY 4.0: se puede usar citando la fuente. Un .7z de 2.67 GB (md5
+  eb2d79005661728a2e94150f4b8d8bdd) con un video MP4 por glosa y sujeto, de frente y con fondo verde.
+- 119 glosas, sobre todo médicas y de emergencia, y 12 sujetos: 0 es intérprete profesional, 11 es
+  una persona sorda y 1–10 son personas que no señan e imitaron un video modelo. Cada sujeto hizo
+  cada glosa una vez; en 27 glosas falta el sujeto 11 y en 7 el 0.
+- Error del dataset: la carpeta TEMPERATURA trae 10 copias exactas de los videos de FIEBRE
+  (FIEBRE_*.mp4, mismo md5); `extraer.muestras_cicese` salta todo video con el nombre de otra
+  glosa. Algunos archivos escriben la Ñ como «NY» (DAÑAR/DANYAR_0.mp4).
+- Qué entra (`src/lsm/palabras/cicese_glosas.csv`): 17 glosas «exacta», con el mismo nombre que una
+  nuestra con datos (entre ellas GRACIAS, POR-FAVOR, NOS-VEMOS, YO, SORDO y BONITO de T5), y 3
+  «comprobada» (AYUDA → AYUDAR, CARRO → COCHE, BRAZOS → BRAZO). Para comprobarlas, el modelo de la
+  página pone la glosa candidata en su top-5 en ≥ 92 % de sus videos; las «rechazadas» quedan en
+  ≤ 8 % (BOMBEROS, COMO, ROSTRO). ESTAR queda como «nueva» porque el modelo no tiene ejemplos, igual
+  que HOLA, que viene en el dataset y no está en el vocabulario. `resultados/cicese_revision.json`.
+- Calidad: mediana de 30 cuadros por seña a 15 fps (de 7 a 138), alguna mano en el 90 % de los
+  cuadros y cuerpo en el 100 %. El modelo de la página, que nunca vio a estas personas, acierta
+  0.123 en las 17 glosas exactas eligiendo entre las 280, y 0.576 eligiendo solo entre ellas.
+- Los videos (se ven las caras) se quedan en `datos/crudos/cicese/videos/` y los puntos en
+  `datos/secuencias_cicese.npz`, los dos fuera de Git. Reproducir: bajar el .7z de Zenodo,
+  descomprimirlo en `datos/crudos/cicese/videos/` y correr
+  `python -m lsm.palabras.extraer cicese datos/crudos/cicese/videos datos/secuencias_cicese.npz`.
+
 ## Vocabulario
 
 `src/lsm/palabras/vocabulario.csv` asigna a cada clase una glosa en español y sinónimos (para la

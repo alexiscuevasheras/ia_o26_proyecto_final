@@ -16,6 +16,8 @@ hipótesis que se revisa con las proporciones del cuerpo (ver DATOS.md).
 """
 
 import csv
+import unicodedata
+from functools import cache
 import re
 from collections import Counter
 from dataclasses import dataclass
@@ -27,12 +29,27 @@ from .secuencias import (T, centro_de_hombros, corregir_aspecto, escala_de_palma
                          preparar_sena, secuencia)
 
 VOCABULARIO = Path(__file__).parent / "vocabulario.csv"
+MAPA_CICESE = Path(__file__).parent / "cicese_glosas.csv"
+# Las glosas del CICESE que entran: «exacta» (mismo nombre que una nuestra, con datos de UAEMex o
+# ITESO) y «comprobada» (otro nombre, pero el modelo de la página la reconoce como la nuestra:
+# CARRO → COCHE; revisar_cicese.py). No entran las «rechazada» (otro nombre y otra seña), las
+# «nueva» (en el vocabulario pero sin ningún ejemplo, como ESTAR: serían una clase nueva, y eso se
+# decide aparte) ni las «fuera».
+TIPOS_CICESE = ("exacta", "comprobada")
 
 
 def leer_vocabulario(ruta=VOCABULARIO):
     """{(dataset, clase): fila} con glosa, sinónimos y tema."""
     with open(ruta, newline="", encoding="utf-8") as f:
         return {(fila["dataset"], fila["clase"]): fila for fila in csv.DictReader(f)}
+
+
+@cache
+def leer_mapa_cicese(ruta=MAPA_CICESE, tipos=TIPOS_CICESE):
+    """{carpeta del CICESE: nuestra glosa} de las filas de esos tipos."""
+    with open(ruta, newline="", encoding="utf-8") as f:  # NFC: la Ñ puede venir en dos formas (N + tilde)
+        return {unicodedata.normalize("NFC", fila["cicese"]): unicodedata.normalize("NFC", fila["glosa"])
+                for fila in csv.DictReader(f) if fila["tipo"] in tipos}
 
 
 def persona_iteso(ident):
@@ -81,7 +98,10 @@ DATASETS_CON_GLOSA = ("propio", "conadis")  # su clase ya es la glosa
 
 
 def glosa_de(vocabulario, dataset, clase):
-    """En el dataset propio y en CONADIS la clase ya es la glosa."""
+    """En el dataset propio y en CONADIS la clase ya es la glosa. En el CICESE la traduce
+    cicese_glosas.csv; None si esa glosa no entra al vocabulario."""
+    if dataset == "cicese":
+        return leer_mapa_cicese().get(unicodedata.normalize("NFC", str(clase)))
     return clase if dataset in DATASETS_CON_GLOSA else vocabulario[(dataset, clase)]["glosa"]
 
 
@@ -179,8 +199,10 @@ def cargar(rutas, t=T, recortes=None, nariz=False):
         else:
             X, personas = _secuencias_de(z, t, nariz)
             X = np.repeat(X[:, None], len(EXTRACCIONES), axis=1)
-        glosas = np.array([glosa_de(vocabulario, d, c) for d, c in zip(z["dataset"], z["clase"])])
-        partes.append(Secuencias(X, glosas, personas, z["dataset"], z["ident"]))
+        glosas = [glosa_de(vocabulario, d, c) for d, c in zip(z["dataset"], z["clase"])]
+        usar = np.array([g is not None for g in glosas])  # el CICESE trae glosas que no son nuestras
+        partes.append(Secuencias(X[usar], np.array([g for g in glosas if g is not None]), personas[usar],
+                                 z["dataset"][usar], z["ident"][usar]))
     return Secuencias(*(np.concatenate([getattr(p, c) for p in partes])
                         for c in ("X", "glosa", "persona", "dataset", "ident")))
 
