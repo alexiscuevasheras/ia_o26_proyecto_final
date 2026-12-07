@@ -9,18 +9,22 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 import {
   DEDOS, anatomizar, codoNatural, cruz, escalar, espejo, limitarMuneca, manoRelajada, marcoMano, medio, mezclar,
-  mezclarMano, norma, perpendicular, promediarManos, punto, restar, fueraDeCapsula, fueraDeElipsoide, separarManos, sumar, suavizarEmpuje, unitario,
+  mezclarMano, norma, perpendicular, promediarManos, punto, restar, fueraDeCapsula, fueraDeElipsoide, separarManos, sumar, suavizarEmpuje,
+  unitario,
 } from "./cinematica.js";
+import {
+  OPCIONES_SENALAR, acercarAlAlcance, corregirClip, entradaDeTabla, fueraDePiezas, marcoCabeza, piezasEnMundo, radiosDeMuestras,
+} from "./senalar.js";
+import { APLANADO_TORSO, CARA_UNICA, FINO, MEDIO_GROSOR_PALMA, PERFIL_TORSO, PIEZAS_CABEZA, RADIO_DEDO } from "./cuerpo.js";
 
 // Largo de la palma (muñeca → nudillo del medio) con que se dibuja toda mano. Las
 // grabaciones miden distinto; un poco más grande que la real (~0.09 m) para que la
 // forma se lea a la distancia de la cámara, como en otros avatares de señas.
 const PALMA_AVATAR = 0.105;
 const RADIO_ANTEBRAZO = 0.041; // m, con hombros de 0.36 m (se escala con k)
-// Radio de cada dedo en fracciones de la palma, en su base y en la punta (pulgar a
-// meñique). Entre las dos el dedo se afina igual en cada falange (FINO).
-const RADIO_DEDO = [[0.13, 0.085], [0.105, 0.072], [0.108, 0.074], [0.1, 0.07], [0.088, 0.062]];
-const FINO = 0.88;
+const RADIOS_MUESTRAS = radiosDeMuestras(PALMA_AVATAR); // grosor de cada muestra de la mano, para no hundirla en la cabeza
+// El grosor de los dedos (RADIO_DEDO, FINO), el torso y las piezas de la cabeza están en cuerpo.js:
+// senalar.js toca y choca con las mismas medidas que se dibujan.
 
 // Tiempos en segundos (a velocidad 1×).
 const TRANSICION = 0.25;
@@ -68,14 +72,25 @@ function mediana(valores) {
 const mezclarManos = mezclarMano;
 
 function mezclarPoses(a, b, t) {
-  return {
+  const pose = {
     cuerpo: a.cuerpo.map((p, i) => mezclar(p, b.cuerpo[i], t)),
     manos: [0, 1].map((m) => mezclarManos(a.manos[m], b.manos[m], t)),
   };
+  // Tabla para señalar (senalar.js): cuánto se mueve cada muñeca. Las manos del clip ya vienen
+  // giradas, así que se mezcla lo que se ve, también en las transiciones entre glosas o al reposo.
+  if (a.desplazamientos || b.desplazamientos) {
+    pose.desplazamientos = [0, 1].map((m) => {
+      const [da, db] = [a.desplazamientos?.[m] ?? null, b.desplazamientos?.[m] ?? null];
+      return da || db ? mezclar(da ?? [0, 0, 0], db ?? [0, 0, 0], t) : null;
+    });
+  }
+  return pose;
 }
 
 function copiarPose(pose) {
-  return { cuerpo: pose.cuerpo.map((p) => [...p]), manos: pose.manos.map((m) => m && m.map((p) => [...p])) };
+  const copia = { cuerpo: pose.cuerpo.map((p) => [...p]), manos: pose.manos.map((m) => m && m.map((p) => [...p])) };
+  if (pose.desplazamientos) copia.desplazamientos = [...pose.desplazamientos];
+  return copia;
 }
 
 /**
@@ -217,10 +232,28 @@ function manoMasAlta(clips) {
   return alto;
 }
 
-function prepararClip(glosa, esqueleto, relajada) {
+/**
+ * Clip listo para reproducir. Con una entrada de la tabla para señalar (senalar.js), el clip se
+ * corrige para que la mano toque o apunte donde dice la tabla; `opciones`: {fps, formas} (formas.indice:
+ * la mano de la letra D, para las señas con el índice si en los datos sale doblado).
+ */
+function prepararClip(glosa, esqueleto, relajada, entrada = null, opciones = {}) {
   const cuadros = glosa.cuadros.map(copiarPose);
+  const visibles = cuadros.map((c) => c.manos.map(Boolean)); // antes de rellenar: ¿la mano se vio en el video?
   for (const [lado, br] of Object.entries(esqueleto.brazos)) rellenarManos(cuadros, br, lado, relajada);
-  return suavizar(cuadros, esqueleto);
+  const clip = suavizar(cuadros, esqueleto);
+  if (entrada) {
+    const cuerpo = { p: esqueleto.p, brazos: esqueleto.brazos, palma: PALMA_AVATAR, fps: opciones.fps ?? 15, visibles, codo: { polo: POLO_CODO, torso: TORSO_CODO } };
+    clip.plan = corregirClip(clip, entrada, cuerpo, opciones.formas ?? {}); // ventanas y pesos, para medir
+  }
+  return clip;
+}
+
+/** Los clips de todas las glosas; los de la tabla para señalar (ACTIVAS, de un origen probado) van corregidos. */
+function prepararClips(datos, esqueleto, relajada) {
+  const opciones = { fps: datos.fps, formas: { indice: datos.letras?.D?.mano ?? null } };
+  return new Map(Object.entries(datos.glosas).map(([g, glosa]) =>
+    [g, prepararClip(glosa, esqueleto, relajada, entradaDeTabla(g, glosa.origen), opciones)]));
 }
 
 // ---------- Escena de three.js ----------
@@ -238,15 +271,11 @@ function crearMateriales() {
   };
 }
 
-// Torso y pantalón como sólidos de revolución: perfil (radio, altura) en metros para un
-// ancho de hombros de 0.36 m; luego se aplanan de frente a atrás. La camisa se ciñe en la
-// cintura y cae un poco sobre el pantalón, que sigue más abajo de lo que se ve: el
-// encuadre es de intérprete, de la cintura para arriba.
+// Torso (PERFIL_TORSO de cuerpo.js) y pantalón como sólidos de revolución: perfil (radio, altura)
+// en metros para un ancho de hombros de 0.36 m; luego se aplanan de frente a atrás. La camisa cae
+// un poco sobre el pantalón, que sigue más abajo de lo que se ve: el encuadre es de intérprete,
+// de la cintura para arriba.
 const perfil = (puntos) => puntos.map(([r, y]) => new THREE.Vector2(r, y));
-const PERFIL_TORSO = perfil([
-  [0.0, -0.5], [0.148, -0.5], [0.15, -0.47], [0.137, -0.36], [0.132, -0.28], [0.148, -0.16],
-  [0.165, -0.06], [0.17, 0.0], [0.15, 0.035], [0.09, 0.06], [0.055, 0.07], [0.0, 0.07],
-]);
 const PERFIL_PANTALON = perfil([[0.0, -1.0], [0.145, -1.0], [0.145, -0.55], [0.14, -0.46], [0.0, -0.46]]);
 
 const GEOMETRIA = {
@@ -254,9 +283,9 @@ const GEOMETRIA = {
   capsula: new THREE.CapsuleGeometry(1, 1, 8, 16),
   cilindro: new THREE.CylinderGeometry(1, 1, 1, 20),
   falange: new THREE.CylinderGeometry(FINO, 1, 1, 16), // arriba (la punta) más delgada
-  torso: new THREE.LatheGeometry(PERFIL_TORSO, 48),
+  torso: new THREE.LatheGeometry(perfil(PERFIL_TORSO), 48),
   pantalon: new THREE.LatheGeometry(PERFIL_PANTALON, 48),
-  cabello: new THREE.SphereGeometry(1, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.55),
+  cabello: new THREE.SphereGeometry(1, 32, 20, 0, Math.PI * 2, 0, Math.PI * PIEZAS_CABEZA.cabello.casquete),
 };
 
 function malla(padre, geometria, material) {
@@ -292,22 +321,26 @@ function orientarObjeto(objeto, x, y, z) {
     new THREE.Vector3(...x), new THREE.Vector3(...y), new THREE.Vector3(...z)));
 }
 
-/** Cabeza en coordenadas locales de radio ~1: cráneo, cabello, orejas, ojos, cejas y nariz. */
+/**
+ * Cabeza en coordenadas locales de radio ~1: cráneo, cabello, orejas, ojos, cejas y nariz. Las
+ * piezas que se tocan (PIEZAS_CABEZA de cuerpo.js) son las mismas con que senalar.js mide la piel.
+ */
 function crearCabeza(escena, materiales) {
   const cabeza = new THREE.Group();
-  const craneo = malla(cabeza, GEOMETRIA.esfera, materiales.piel);
-  craneo.scale.set(0.86, 1.08, 0.95);
-  const menton = malla(cabeza, GEOMETRIA.esfera, materiales.piel);
-  menton.position.set(0, -0.42, 0.18);
-  menton.scale.set(0.55, 0.5, 0.6);
-  const cabello = malla(cabeza, GEOMETRIA.cabello, materiales.cabello);
-  cabello.scale.set(0.9, 1.1, 1.0);
-  cabello.position.set(0, 0.06, -0.04);
-  cabello.rotation.x = -0.35;
+  const pieza = (nombre, geometria, material) => {
+    const { centro, radios, giroX } = PIEZAS_CABEZA[nombre];
+    const m = malla(cabeza, geometria, material);
+    m.position.set(...centro);
+    m.scale.set(...radios);
+    if (giroX !== undefined) m.rotation.x = giroX;
+    return m;
+  };
+  pieza("craneo", GEOMETRIA.esfera, materiales.piel);
+  pieza("menton", GEOMETRIA.esfera, materiales.piel);
+  pieza("cabello", GEOMETRIA.cabello, materiales.cabello);
+  pieza("oreja_izq", GEOMETRIA.esfera, materiales.piel);
+  pieza("oreja_der", GEOMETRIA.esfera, materiales.piel);
   for (const lado of [-1, 1]) {
-    const oreja = malla(cabeza, GEOMETRIA.esfera, materiales.piel);
-    oreja.position.set(0.84 * lado, -0.02, -0.02);
-    oreja.scale.set(0.12, 0.22, 0.14);
     const ojo = malla(cabeza, GEOMETRIA.esfera, materiales.ojos);
     ojo.position.set(0.3 * lado, 0.08, 0.8);
     ojo.scale.set(0.13, 0.11, 0.08);
@@ -319,9 +352,7 @@ function crearCabeza(escena, materiales) {
     ceja.rotation.z = Math.PI / 2 + 0.12 * lado;
     ceja.scale.set(0.035, 0.16, 0.035);
   }
-  const nariz = malla(cabeza, GEOMETRIA.esfera, materiales.piel);
-  nariz.position.set(0, -0.1, 0.95);
-  nariz.scale.set(0.11, 0.16, 0.12);
+  pieza("nariz", GEOMETRIA.esfera, materiales.piel);
   const boca = malla(cabeza, GEOMETRIA.capsula, materiales.rasgos);
   boca.position.set(0, -0.38, 0.8);
   boca.rotation.z = Math.PI / 2;
@@ -334,8 +365,8 @@ function crearCabeza(escena, materiales) {
 // y en largos de palma: el cuerpo de la palma, el talón junto a la muñeca, la eminencia
 // tenar (bajo el pulgar) y la hipotenar (del lado del meñique).
 const VOLUMENES_PALMA = [
-  { centro: [-0.04, 0.5, -0.01], radios: [0.3, 0.42, 0.13] },
-  { centro: [-0.02, 0.12, 0.0], radios: [0.24, 0.16, 0.13] },
+  { centro: [-0.04, 0.5, -0.01], radios: [0.3, 0.42, MEDIO_GROSOR_PALMA] },
+  { centro: [-0.02, 0.12, 0.0], radios: [0.24, 0.16, MEDIO_GROSOR_PALMA] },
   { centro: [0.13, 0.36, 0.07], radios: [0.14, 0.24, 0.12] },
   { centro: [-0.2, 0.42, 0.05], radios: [0.1, 0.32, 0.1] },
 ];
@@ -410,14 +441,11 @@ function crearCuerpo(escena) {
 }
 
 function actualizarCabeza(cabeza, p) {
-  const orejas = medio(p(7), p(8));
-  const x = unitario(restar(p(7), p(8)));
-  const arriba = perpendicular(restar(medio(p(2), p(5)), medio(p(9), p(10))), x, [0, 1, 0]);
-  const radio = 0.72 * norma(restar(p(7), p(8)));
-  cabeza.position.set(...sumar(orejas, escalar(arriba, 0.1 * radio)));
-  cabeza.scale.setScalar(radio);
-  orientarObjeto(cabeza, x, arriba, cruz(x, arriba));
-  return { centro: cabeza.position.toArray(), x, arriba, adelante: cruz(x, arriba), radio };
+  const marco = marcoCabeza(p); // senalar.js: el mismo marco sirve para saber dónde tocar
+  cabeza.position.set(...marco.centro);
+  cabeza.scale.setScalar(marco.radio);
+  orientarObjeto(cabeza, marco.x, marco.arriba, marco.adelante);
+  return marco;
 }
 
 function actualizarCuerpo(partes, pose, esqueleto) {
@@ -434,19 +462,32 @@ function actualizarCuerpo(partes, pose, esqueleto) {
   const y = perpendicular(restar(hombros, medio(p(23), p(24))), x, [0, 1, 0]);
   partes.torso.position.set(...hombros);
   orientarObjeto(partes.torso, x, y, cruz(x, y));
-  partes.torso.scale.set(k, k, k * 0.62);
+  partes.torso.scale.set(k, k, k * APLANADO_TORSO);
   partes.pantalon.position.copy(partes.torso.position);
   partes.pantalon.quaternion.copy(partes.torso.quaternion);
   partes.pantalon.scale.copy(partes.torso.scale);
 
+  const piezasCabeza = piezasEnMundo(cabeza);
   const brazos = Object.entries(esqueleto.brazos).map(([lado, br], i) => {
-    const [hombro, codoDatos, muneca] = [br.hombro, br.codo, br.muneca].map((j) => pose.cuerpo[j]);
+    const [hombro, codoDatos, munecaDatos] = [br.hombro, br.codo, br.muneca].map((j) => pose.cuerpo[j]);
     let mano = pose.manos[br.mano] && anatomizar(pose.manos[br.mano], { derecha: lado === "der", palma: PALMA_AVATAR });
-    let codo = codoDatos;
+    let [codo, muneca] = [codoDatos, munecaDatos];
+    // Tabla para señalar: senalar.js ya dejó en el clip la mano girada y cuánto se mueve la muñeca
+    // para tocar o apuntar. Se mueve antes del codo, que así la acompaña, y sin pasar del 98 % del
+    // alcance del brazo (en las transiciones los largos son los de poses mezcladas): más lejos,
+    // codoNatural estiraba el antebrazo.
+    const desplazamiento = mano && pose.desplazamientos?.[br.mano];
+    if (desplazamiento) {
+      const movido = sumar(munecaDatos, desplazamiento);
+      const d = sumar(desplazamiento, acercarAlAlcance(movido, hombro, norma(restar(codoDatos, hombro)) + norma(restar(munecaDatos, codoDatos))));
+      mano = { ...mano, puntos: mano.puntos.map((q) => sumar(q, d)) };
+      muneca = mano.puntos[0];
+    }
     if (mano) {
+      // Los largos son los de los datos aunque la muñeca se mueva: el antebrazo no se estira.
       const elegido = codoNatural({
         hombro, muneca, ejeMano: unitario(restar(mano.puntos[9], mano.puntos[0])),
-        brazo: norma(restar(codoDatos, hombro)), antebrazo: norma(restar(muneca, codoDatos)),
+        brazo: norma(restar(codoDatos, hombro)), antebrazo: norma(restar(munecaDatos, codoDatos)),
         polo: POLO_CODO[lado], alfaAnterior: partes.alfasCodo[i], torso: TORSO_CODO,
       });
       codo = elegido.codo;
@@ -463,9 +504,15 @@ function actualizarCuerpo(partes, pose, esqueleto) {
   };
   const cara = {
     centro: cabeza.centro, ejes: [cabeza.x, cabeza.arriba, cabeza.adelante],
-    radios: [0.86, 1.08, 1.05].map((v) => v * cabeza.radio), // cráneo de crearCabeza, con la nariz
+    radios: CARA_UNICA.map((v) => v * cabeza.radio), // el elipsoide único de antes (cráneo con la nariz)
   };
-  for (const b of brazos) if (b.mano) mover(b, fueraDeElipsoide(b.mano.puntos, cara));
+  if (OPCIONES_SENALAR.piezas) {
+    // Cada pieza de la cabeza (cráneo, nariz, orejas, cabello) y cada muestra de la mano con su grosor:
+    // el elipsoide único se tragaba las orejas y la punta del dedo no podía llegar a tocarlas.
+    for (const b of brazos) if (b.mano) mover(b, fueraDePiezas(b.mano.puntos, piezasCabeza, RADIOS_MUESTRAS, cabeza.centro));
+  } else {
+    for (const b of brazos) if (b.mano) mover(b, fueraDeElipsoide(b.mano.puntos, cara));
+  }
   if (brazos.every((b) => b.mano)) {
     // Primero cada mano fuera del antebrazo del otro brazo (con el empuje acotado y suavizado) y
     // luego las manos entre sí. Se probó también recordar la dirección de separación del cuadro
@@ -479,6 +526,11 @@ function actualizarCuerpo(partes, pose, esqueleto) {
     separarManos(brazos[0].mano.puntos, brazos[1].mano.puntos).forEach((d, i) => mover(brazos[i], d));
   } else {
     partes.empujesCapsula = [null, null];
+  }
+  // Separar las manos o sacarlas del antebrazo ajeno puede volver a meterlas en la cabeza (CIEGO,
+  // DERECHA): la cabeza se revisa otra vez al final, porque nada debe atravesarla.
+  if (OPCIONES_SENALAR.piezas && OPCIONES_SENALAR.cabezaAlFinal) {
+    for (const b of brazos) if (b.mano) mover(b, fueraDePiezas(b.mano.puntos, piezasCabeza, RADIOS_MUESTRAS, cabeza.centro));
   }
 
   brazos.forEach(({ lado, br, hombro, codo, muneca, mano }, i) => {
@@ -526,7 +578,7 @@ export function crearAvatar(canvas, datos, eventos) {
   const manoGenerica = (letras.B ?? Object.values(letras)[0])?.mano ?? null;
   const relajada = manoRelajada(PALMA_AVATAR);
   const reposo = crearReposo(datos, esqueleto, relajada);
-  const clips = new Map(Object.entries(datos.glosas).map(([g, glosa]) => [g, prepararClip(glosa, esqueleto, relajada)]));
+  const clips = prepararClips(datos, esqueleto, relajada);
   const fps = datos.fps;
 
   // Encuadre: de las manos en reposo a la coronilla, o más arriba si alguna seña sube la mano

@@ -444,7 +444,7 @@ const BORDE_PALMA = [0, 1, 5, 9, 13, 17];
  * Los puntos de la mano, el medio de cada hueso y el interior de la palma: con solo las
  * articulaciones, un dedo de la otra mano cruzaba entre dos o se hundía en la palma.
  */
-function muestrasDeMano(puntos) {
+export function muestrasDeMano(puntos) {
   const centro = escalar(BORDE_PALMA.map((i) => puntos[i]).reduce(sumar, [0, 0, 0]), 1 / BORDE_PALMA.length);
   const palma = BORDE_PALMA.flatMap((i) => [centro, mezclar(centro, puntos[i], 0.5)]);
   return [...puntos, ...HUESOS.map(([a, b]) => medio(puntos[a], puntos[b])), ...palma];
