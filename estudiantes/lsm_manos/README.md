@@ -258,6 +258,26 @@ elegir nada.
   UAEMex y 18/20 de D1 se evalúan una sola vez, tras congelar la receta. El script exige
   `--ejecutar-final` y se niega a sobrescribir el resultado.
 
+### B13: curva por número de personas
+
+Con UAEMex 01–06, cada persona quedó fuera una vez y se entrenó con 1, 2, 3 o 5 de las
+otras, en conjuntos anidados y balanceados. Se fijó antes de correr una GRU pequeña de
+la familia de P9 (32 unidades, 8 épocas, extracción normal); fueron 24 entrenamientos.
+
+| Personas para entrenar | Top-1 medio en la persona excluida |
+|---:|---:|
+| 1 | 1.9 % |
+| 2 | 3.7 % |
+| 3 | 4.6 % |
+| 5 | 8.3 % |
+
+En los seis pliegues, entrenar con cinco personas supera a entrenar con una. El resultado de una persona incluye
+98.2 % de las glosas de prueba en el entrenamiento, así que las clases faltantes explican
+solo una parte del bajo acierto. La [gráfica](resultados/curva_personas.png) y los
+[24 pliegues](resultados/curva_personas.json) conservan los valores por persona. Esta es
+una curva exploratoria con una sola selección cíclica y pocas épocas; **no es comparable
+en nivel absoluto** con el ensamble P9 ni usa las personas reservadas de la prueba final.
+
 ### B6: criterio para cerrar la evaluación del segmentador
 
 La primera comparación con puntos extraídos (`resultados/segmentador_seleccion_validacion.json`)
