@@ -1,6 +1,8 @@
 """Piezas compartidas por los experimentos de palabras (P1–P10)."""
 
+import hashlib
 import json
+from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
 import numpy as np
@@ -12,12 +14,47 @@ from ..conjunto import cargar, personas_de_prueba
 from ..secuencias import T
 
 
+# Prueba final (B1; acuerdo del equipo del 2026-12-06): ni se entrena ni se mide con ellas hasta
+# congelar el modelo. Del alias p4 son TODAS sus sesiones, no solo la del 3 de diciembre.
+PERSONAS_RESERVADAS = ("uaemex-10", "uaemex-11", "propio-p4")
+PREFIJO_SESIONES_RESERVADAS = "sesion_p4_"
+
+
+def rechazar_reservadas(datos):
+    """Falla si los datos traen a una persona o una sesión reservada para la prueba final."""
+    personas = sorted(map(str, set(datos.persona) & set(PERSONAS_RESERVADAS)))
+    sesiones = sorted({str(i).split("/")[0] for i in datos.ident if str(i).startswith(PREFIJO_SESIONES_RESERVADAS)})
+    if personas or sesiones:
+        raise ValueError(f"datos reservados para la prueba final: {personas + sesiones}")
+
+
+def huella(ruta):
+    """sha256 del archivo, para saber después qué versión de los datos entró."""
+    h = hashlib.sha256()
+    with open(ruta, "rb") as f:
+        for bloque in iter(lambda: f.read(1 << 20), b""):
+            h.update(bloque)
+    return h.hexdigest()
+
+
+def procedencia(rutas, datos):
+    """Qué entró de verdad: la huella de cada archivo, las señas por dataset y, del dataset propio,
+    las señas por persona y por sesión (así se comprueba sin los datos que no entró ninguna reservada)."""
+    propias = datos.dataset == "propio"
+    return {"huellas_sha256": {str(r): huella(r) for r in rutas},
+            "senas_por_dataset": dict(sorted(Counter(map(str, datos.dataset)).items())),
+            "senas_propias_por_persona": dict(sorted(Counter(map(str, datos.persona[propias])).items())),
+            "sesiones_propias": dict(sorted(Counter(str(i).split("/")[0] for i in datos.ident[propias]).items()))}
+
+
 def preparar(rutas, t=T, recortes=None, nariz=False):
     """Conjunto sin las personas de prueba, etiquetas y lista de glosas. Con
-    `recortes`, X trae las 3 extracciones (conjunto.cargar); con `nariz`, las 2 columnas de la nariz."""
+    `recortes`, X trae las 3 extracciones (conjunto.cargar); con `nariz`, las 2 columnas de la nariz.
+    Falla si, quitadas uaemex-10 y 11, queda alguna sesión reservada (p4)."""
     datos = cargar(rutas, t, recortes, nariz)
     prueba = personas_de_prueba(datos.persona)
     datos = datos.filtrar(~np.isin(datos.persona, list(prueba)))
+    rechazar_reservadas(datos)
     glosas = sorted(set(datos.glosa))
     indice = {g: k for k, g in enumerate(glosas)}
     return datos, np.array([indice[g] for g in datos.glosa]), glosas, sorted(prueba)
@@ -120,10 +157,18 @@ def _pliegue(tarea):
     return modelo.probabilidades(X[es_val])
 
 
-def dejando_una_persona_fuera(fabrica, datos, X, y, K, procesos=6):
-    """Entrena sin cada persona de validación y evalúa en sus señas.
-    Devuelve ({persona: métricas}, {persona: (P, y)})."""
+def dejando_una_persona_fuera(fabrica, datos, X, y, K, procesos=6, personas=None):
+    """Entrena sin cada persona de validación y evalúa en sus señas; con `personas`, solo esos
+    pliegues (deben ser de validación). Devuelve ({persona: métricas}, {persona: (P, y)}).
+    Falla si los datos traen a alguien reservado (uaemex-10/11, p4), aunque no hayan pasado por
+    preparar: entrarían a entrenar en todos los pliegues."""
+    rechazar_reservadas(datos)
     validacion = personas_de_validacion(datos)
+    if personas is not None:
+        ajenas = sorted(set(personas) - set(validacion))
+        if ajenas:
+            raise ValueError(f"no son personas de validación: {ajenas}")
+        validacion = sorted(set(personas))
     mascaras = [datos.persona == p for p in validacion]
     with ProcessPoolExecutor(procesos) as ejecutor:
         probabilidades = list(ejecutor.map(_pliegue, [(fabrica, X, y, datos.persona, m, K) for m in mascaras]))
