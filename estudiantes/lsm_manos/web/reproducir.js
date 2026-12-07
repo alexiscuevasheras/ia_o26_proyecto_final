@@ -7,6 +7,12 @@ const FPS = 30; // grabar.html graba a la velocidad de la cámara, ~30 cuadros/s
 // cuadros abajo seguidos para cerrar la seña: se agregan unos de reposo entre una y otra.
 export const CUADROS_DE_REPOSO = 8;
 
+// B1: las sesiones p4 son la prueba final. No reproducirlas en la demo antes de congelar
+// el modelo, ni siquiera si alguien les cambió solo el alias o solo el nombre del archivo.
+export function sesionReservada(sesion, nombreArchivo = "") {
+  return String(sesion.alias).toLowerCase() === "p4" || /^sesion_p4_/i.test(nombreArchivo);
+}
+
 /**
  * Los cuadros de la sesión en orden, con reposo (el cuerpo quieto, sin manos) entre repeticiones.
  * Devuelve [{ cuadro, glosa, indice }], donde indice es la repetición de la que sale el cuadro.

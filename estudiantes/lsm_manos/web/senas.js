@@ -12,7 +12,7 @@ import { glosasATexto } from "./glosas_a_texto.js";
 import { descompactar } from "./gru.js";
 import { AVISO_SIN_HOMBROS } from "./secuencias.js";
 import { crearPractica } from "./practicar.js";
-import { cuadrosDeSesion, reproducir } from "./reproducir.js";
+import { cuadrosDeSesion, reproducir, sesionReservada } from "./reproducir.js";
 
 const RUTAS = {
   palabras: "../modelos/palabras.json",
@@ -160,6 +160,7 @@ async function reproducirGrabacion(archivo) {
   }
   const sesion = JSON.parse(await archivo.text());
   if (!Array.isArray(sesion.muestras) || !sesion.aspecto) throw new Error("no es una sesión de grabar.html");
+  if (sesionReservada(sesion, archivo.name)) throw new Error("la sesión p4 está reservada para la prueba final");
   terminarGrabacion();
   traductor.reiniciarSena();
   lienzo.parentElement.classList.add("grabacion");

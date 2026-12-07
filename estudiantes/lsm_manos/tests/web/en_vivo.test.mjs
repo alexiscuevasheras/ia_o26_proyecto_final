@@ -182,3 +182,10 @@ test("una grabación reproducida da un evento por repetición, con reposo entre 
   const eventos = cuadros.map(({ cuadro }) => traductor.agregar(cuadro, sesion.aspecto)).filter(Boolean);
   assert.equal(eventos.length, 3);
 });
+
+test("la reproducción protege las sesiones p4 reservadas para la prueba final", async () => {
+  const { sesionReservada } = await import("../../web/reproducir.js");
+  assert.equal(sesionReservada({ alias: "p4" }, "sesion_renombrada.json"), true);
+  assert.equal(sesionReservada({ alias: "p1" }, "sesion_p4_2026-12-03-19-02.json"), true);
+  assert.equal(sesionReservada({ alias: "p1" }, "sesion_p1_2026-12-05-16-41.json"), false);
+});
