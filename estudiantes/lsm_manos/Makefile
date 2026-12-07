@@ -15,13 +15,16 @@ demo:
 publicar-demo:
 	PYTHONPATH=src $(PY) -m lsm.publicar_demo
 
+revisar-demo:
+	PYTHONPATH=src $(PY) -m lsm.revisar_demo --salida resultados/revision_demo_publica.json
+
 modelos:
 	PYTHONPATH=src python3 -m lsm.descargar_modelos
 
-docker: modelos
+docker:
 	docker compose up --build
 
 resumen:
 	PYTHONPATH=src $(PY) -m lsm.palabras.resumir_resultados
 
-.PHONY: entorno pruebas demo publicar-demo modelos resumen docker
+.PHONY: entorno pruebas demo publicar-demo revisar-demo modelos resumen docker

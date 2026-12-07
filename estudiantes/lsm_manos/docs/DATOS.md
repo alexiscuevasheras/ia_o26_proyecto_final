@@ -99,6 +99,27 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
 - Videos de teléfono en condiciones no controladas. El extractor los baja a 15 cuadros por
   segundo y a 960 px de lado mayor.
 
+## P3. Palabras: shorts de CONADIS
+
+- Fuente: los shorts públicos del canal de YouTube de CONADIS (@ConadisGobMx): saludos, «atención» y
+  casos de emergencia en LSM, cada uno con el nombre de la seña en el título.
+- Permiso: el equipo tiene autorización por escrito de CONADIS para usarlos (fecha: pendiente de
+  anotar). Condición: en el repo no puede haber caras ni video, solo puntos. Por eso los videos se
+  quedan en `datos/crudos/conadis/videos/` y los puntos en `datos/secuencias_conadis.npz`, los dos
+  fuera de Git; en el repo solo está `resultados/conadis_anotaciones.json`.
+- De los 43 shorts se usan los 9 cuyo título es una sola palabra del vocabulario: BUENAS-TARDES,
+  POR-FAVOR, NOS-VEMOS, BUENAS-NOCHES, BUENOS-DIAS, GRACIAS (dos), POLICIA y BOMBERO. Los demás son
+  frases («pasa y siéntate») o palabras que el modelo no tiene (HOLA, SISMO…).
+- Videos de 1080×1080 a 30 fps, de 2.6 a 4.4 s, una intérprete (alias A; nunca se guarda su
+  nombre, aunque aparezca en el título). Cada seña empieza y termina en reposo. Una plantilla rosa
+  tapa arriba un logo y abajo las manos en reposo, así que cada video se recorta a la intérprete
+  y se toma solo el tramo de la seña (anotados por un agente y revisados por otro).
+- Reproducir: `pip install yt-dlp`; bajar cada `url` del manifiesto con
+  `yt-dlp -f "bv*[ext=mp4][height<=1080]" -o "datos/crudos/conadis/videos/%(id)s.%(ext)s" <url>` y luego
+  `python -m lsm.palabras.extraer conadis resultados/conadis_anotaciones.json datos/secuencias_conadis.npz`.
+- Uso: para el avatar (misma prioridad que ITESO, encima de las fotos de UAEMex). Una sola persona y
+  una repetición por seña: no sirve para evaluar por persona.
+
 ## Vocabulario
 
 `src/lsm/palabras/vocabulario.csv` asigna a cada clase una glosa en español y sinónimos (para la

@@ -4,7 +4,28 @@ Python genera estos archivos y la página web los lee. Los que van en `modelos/`
 
 ## `modelos/animaciones.json`: de las glosas a las manos del avatar
 
-Python (`lsm.palabras.animaciones`) elige, para cada glosa, la repetición más representativa: el medoide, es decir, la grabación más parecida en promedio a las demás de esa glosa. No se promedian grabaciones porque el promedio emborrona la seña. Primero se busca en nuestras grabaciones de webcam (`propio`, pasadas de 30 a 15 fps), luego en los videos de ITESO y al final en las fotos de UAEMex, que se estiran a 30 cuadros; al estirarlas, el giro de la mano se interpola con slerp y la forma en su propio marco, para que la mano no se encoja.
+Python (`lsm.palabras.animaciones`) elige, para cada glosa, la repetición más representativa: el medoide, es decir, la grabación más parecida en promedio a las demás de esa glosa. En UAEMex (fotos sueltas, donde MediaPipe a veces voltea la mano) se elige, entre el medoide y las repeticiones casi igual de típicas que sí se mueven, la más creíble: la de menos giros bruscos, muñeca doblada más de 70° y mano ausente (`mas_plausible`, N12). No se promedian grabaciones porque el promedio emborrona la seña. Primero se busca en nuestras grabaciones de webcam (`propio`, pasadas de 30 a 15 fps), luego en los videos de ITESO y al final en las fotos de UAEMex, que se estiran a 30 cuadros; al estirarlas, el giro de la mano se interpola con slerp y la forma en su propio marco, para que la mano no se encoja.
+
+`revisar_animaciones.py` reporta `clips_por_origen` y
+`duracion_mediana_cuadros_por_origen` en su JSON y en la terminal. Tras generar
+el avatar con sesiones propias, comprueba que `clips_por_origen.propio` sea
+positivo y corresponda a las glosas disponibles: un archivo antiguo puede
+seguir conteniendo solo `uaemex` e `iteso` aunque el código ya dé prioridad a
+`propio`. La duración propia conserva la variación de las grabaciones al pasar
+de 30 a 15 fps; solo UAEMex usa 30 cuadros fijos.
+
+La regeneración local con once sesiones está documentada en
+`resultados/b12_sesiones_595.json` (nombres, alias, recuentos y huellas, sin
+puntos corporales) y `resultados/revisar_animaciones_b12_595.json` (huella del
+modelo y métricas). Produjo 36 glosas de origen propio sobre 263. La versión
+publicada anteriormente usa 485 repeticiones y tiene otra huella; para publicar
+la nueva hay que distribuir su `animaciones.json` y actualizar la huella de
+`lsm.descargar_modelos` en el mismo cambio.
+`resultados/b12_p4_11_glosas.json` confirma que las 11 glosas de la sesión p4
+eligen clips propios en el modelo nuevo.
+La demo pública se comprobó con la huella `d081e13767e4d78e`: aún usa la
+versión de 485 repeticiones, pero ya tiene 36 glosas propias y las 11 de p4.
+El modelo local de 595 repeticiones lleva la huella `9056b0d56920f681`.
 
 ```json
 {
@@ -39,7 +60,7 @@ Python (`lsm.palabras.animaciones`) elige, para cada glosa, la repetición más 
 - En MediaPipe, los índices impares son el lado izquierdo de la persona.
 
 **`manos`:**
-- `manos[0]` es la mano del brazo izquierdo y `manos[1]` la del derecho. Vale `null` en los cuadros donde no se vio.
+- `manos[0]` es la mano del brazo izquierdo y `manos[1]` la del derecho. Vale `null` en los cuadros donde no se vio y no se pudo rellenar: los huecos de hasta 6 cuadros con mano a los dos lados y los volteos de MediaPipe (hasta 3 cuadros que giran más de 60° y regresan) se rellenan girando la mano de un lado al otro (N12).
 - Los 21 puntos siguen el orden de MediaPipe Hands.
 
 **`letras`:** forma estática de la mano dominante para el deletreo.
@@ -117,7 +138,8 @@ de MediaPipe, no imágenes ni video:
           "cuerpo": [[x, y, z, visibilidad], ... 33 puntos],
           "manos": [ [[x, y, z], ... 21 puntos] o null, mano derecha o null ],
           "cuerpo3d": [[x, y, z], ... 33 puntos],
-          "manos3d": [ [[x, y, z], ... 21 puntos] o null, mano derecha o null ]
+          "manos3d": [ [[x, y, z], ... 21 puntos] o null, mano derecha o null ],
+          "t": 0
         }
       ]
     }
@@ -129,6 +151,12 @@ de MediaPipe, no imágenes ni video:
 de una glosa; `cuadros` conserva el orden temporal. Las dos entradas de `manos` y `manos3d`
 corresponden a los lados izquierdo y derecho del cuerpo. `importar_propios.py` lee esos cuatro
 campos por cuadro y el aspecto, y convierte las muestras a las matrices del dataset propio.
+
+`t` (desde el 2026-12-03, N10) son los milisegundos desde el primer cuadro de la muestra, redondeados:
+el primero vale 0. La cámara no entrega exactamente 30 cuadros por segundo (a veces se salta
+alguno), así que `t` da el ritmo real de la seña; sirve, por ejemplo, para que el avatar mueva una
+grabación propia a su velocidad verdadera en vez de suponer 30 fps. Las sesiones anteriores no lo
+traen, y `importar_propios.py` no lo usa.
 
 ## Calibración y diagnóstico de cámara (2026-12-01)
 
