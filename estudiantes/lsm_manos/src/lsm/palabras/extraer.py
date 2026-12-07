@@ -64,6 +64,8 @@ class Muestra:
     archivos: tuple  # fotos en orden, o un solo video
     recorte: tuple = None  # (x0, y0, x1, y1) en fracciones del cuadro: solo la persona
     tramo: tuple = None  # (t_inicio, t_fin) en segundos: solo la seña
+    tapar: tuple = ()  # cajas (x0, y0, x1, y1) en fracciones del cuadro que se pintan antes de MediaPipe
+    manos_juntas: bool = False  # canal: la seña lleva una mano encima de la otra (acomodar_manos)
 
 
 def muestras_uaemex(raiz):
@@ -149,8 +151,23 @@ def muestras_canal(manifiesto, carpeta=CARPETA_CANAL):
         for n, s in enumerate(v["senas"]):
             video = carpeta / f"{v['id']}.mp4"
             muestras.append(Muestra("canal", s["glosa"], v["interprete"], f"{v['id']}/{n:02d}", (video,), caja,
-                                    (s["t_inicio"], s["t_fin"])))
+                                    (s["t_inicio"], s["t_fin"]), tuple(tuple(c) for c in s.get("tapar", ())),
+                                    bool(s.get("manos_juntas", False))))
     return muestras
+
+
+def tapar(bgr, cajas):
+    """Copia del cuadro con cada caja (x0, y0, x1, y1), en fracciones, pintada de gris. Es para los
+    dibujos que el video pone junto a la persona: en PIES del canal, el dibujo de un pie con color de piel
+    que MediaPipe toma por mano. Como busca máximo dos manos, el dibujo le quitaba el lugar a la segunda
+    mano real (salía en todos los cuadros), y acomodar_manos lo quitaba después, ya sin la otra mano."""
+    if not cajas:
+        return bgr
+    bgr = bgr.copy()
+    alto, ancho = bgr.shape[:2]
+    for x0, y0, x1, y1 in cajas:
+        bgr[int(round(y0 * alto)):int(round(y1 * alto)), int(round(x0 * ancho)):int(round(x1 * ancho))] = 128
+    return bgr
 
 
 def recortar(bgr, recorte):
@@ -299,8 +316,14 @@ def _muneca_visible(cuerpo, brazo):
     return bool(np.isfinite(w[:2]).all() and 0 <= w[0] <= 1 and 0 <= w[1] <= 1 and w[3] >= MUNECA_VISIBLE)
 
 
-def acomodar_manos(cuerpo, manos, manos_3d, aspecto, dominante=DOMINANTE_CANAL, lejos=LEJOS_DE_LAS_MUNECAS):
-    """Copias de `manos` y `manos_3d` (F, 2, 21, 3) con las reglas de arriba, cuadro por cuadro."""
+def acomodar_manos(cuerpo, manos, manos_3d, aspecto, dominante=DOMINANTE_CANAL, lejos=LEJOS_DE_LAS_MUNECAS,
+                   manos_juntas=False):
+    """Copias de `manos` y `manos_3d` (F, 2, 21, 3) con las reglas de arriba, cuadro por cuadro. Con
+    `manos_juntas` (marcado a mano en el manifiesto, p. ej. PIES: una mano sobre la otra) no se aplica la
+    regla de las encimadas: ahí dos manos reales tienen los centros a menos de media palma. En las 268
+    señas del canal la distancia punto a punto de los pares que esa regla quita va de 0.22 a 1.96 palmas,
+    sin un corte limpio entre «la misma mano dos veces» y «dos manos encimadas», así que no se cambió la
+    regla para todas."""
     manos, manos_3d = manos.copy(), manos_3d.copy()
     a = np.array([aspecto, 1.0])
     hombros = np.linalg.norm((cuerpo[:, 11, :2] - cuerpo[:, 12, :2]) * a, axis=1)
@@ -316,7 +339,7 @@ def acomodar_manos(cuerpo, manos, manos_3d, aspecto, dominante=DOMINANTE_CANAL, 
                 d = min(np.linalg.norm((manos[f, s, 0, :2] - cuerpo[f, (MUNECA_IZQ, MUNECA_DER)[b], :2]) * a) for b in (0, 1))
                 if d / ancho > lejos:
                     quitar(f, s)
-        if len(vistas()) == 2:
+        if len(vistas()) == 2 and not manos_juntas:
             palma = np.mean([np.linalg.norm((manos[f, s, 9, :2] - manos[f, s, 0, :2]) * a) for s in (0, 1)])
             centros = [manos[f, s, :, :2].mean(axis=0) * a for s in (0, 1)]
             if np.linalg.norm(centros[0] - centros[1]) < ENCIMADAS * palma:
@@ -406,7 +429,7 @@ def procesar(muestra):
                 break  # el resto del video ya no es de esta seña (en el canal, cada video trae muchas)
             fuera = muestra.tramo and not (muestra.tramo[0] - 1e-6 <= t <= muestra.tramo[1] + 1e-6)
             if i % paso == 0 and not fuera:
-                bgr = reducir(recortar(bgr, muestra.recorte))
+                bgr = reducir(recortar(tapar(bgr, muestra.tapar), muestra.recorte))
                 aspecto = bgr.shape[1] / bgr.shape[0]
                 cuadros.append(puntos_de_cuadro(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), int(1000 * i / fps)))
             i += 1
@@ -415,7 +438,8 @@ def procesar(muestra):
         return muestra, None
     campos = [np.stack(c) for c in zip(*cuadros)]
     if muestra.dataset in SOLO_PIEL_EN:
-        campos[1], campos[3] = acomodar_manos(campos[0], campos[1], campos[3], aspecto)
+        campos[1], campos[3] = acomodar_manos(campos[0], campos[1], campos[3], aspecto,
+                                              manos_juntas=muestra.manos_juntas)
     return muestra, (campos, aspecto)
 
 

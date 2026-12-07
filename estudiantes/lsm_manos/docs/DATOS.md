@@ -180,6 +180,15 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
     encimadas son la misma; y si la pose no ve la muñeca izquierda (en los pronombres la mano izquierda está abajo,
     fuera del cuadro) solo hay una mano, la derecha (B es diestra), y si quedan dos (la cara o el cuello también
     son piel) se queda la que sigue de donde iba.
+  - Por seña, en el manifiesto (2026-12-07): `tapar` pinta de gris cajas del cuadro antes de MediaPipe, y
+    `manos_juntas` apaga la regla de las encimadas. En PIES el dibujo del pie tiene color de piel y MediaPipe, que
+    busca máximo dos manos, lo tomaba por mano en todos los cuadros: le quitaba el lugar a la segunda mano real y
+    `acomodar_manos` lo quitaba después, ya sin ella (dos manos en 0 % de los cuadros). Con el dibujo tapado y
+    `manos_juntas` (una mano va sobre la otra), dos manos en 39 %; en los demás cuadros una mano tapa a la otra.
+    La regla de las encimadas no se cambió para todo el canal: en sus 268 señas, la distancia punto a punto de los
+    pares que quita va de 0.22 a 1.96 palmas, sin un corte limpio entre «la misma mano dos veces» y «dos manos».
+  - En el avatar, el clip del canal gana a los de ITESO, CONADIS y UAEMex, pero no a las grabaciones propias
+    (`animaciones.PRIORIDAD`, decisión del equipo del 2026-12-07): 20 glosas que usaban ITESO pasan al canal.
   - Resultado: en los pronombres queda solo la mano derecha (69–91 % de los cuadros; antes había dos manos en
     hasta 87 %), y las señas del cuerpo pierden sus segundas manos falsas. NOSOTROS se queda con mano en 12 % de
     los cuadros (la mano va casi fuera del cuadro): no sirve para el avatar ni aporta para entrenar.

@@ -132,7 +132,9 @@
           "texto": "Pie",
           "t_inicio": 145.55,
           "t_fin": 147.5,
-          "nota": "una mano sobre la otra, de frente; en 147.6 s la repite girando las manos (de lado)"
+          "nota": "una mano sobre la otra, de frente; en 147.6 s la repite girando las manos (de lado). Se tapa el dibujo del pie de la derecha: tiene color de piel, MediaPipe lo tomaba por mano y, como busca máximo dos, le quitaba el lugar a la segunda mano real. manos_juntas porque las dos manos van encimadas",
+          "tapar": [[0.72, 0.22, 0.90, 0.72]],
+          "manos_juntas": true
         }
       ],
       "sin_anotar": "cuerpo, frente, cuello, pecho, hombro, espalda, estómago, codo, mano, dedo, pierna y rodilla, que no están en el vocabulario"
