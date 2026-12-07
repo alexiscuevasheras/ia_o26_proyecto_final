@@ -291,7 +291,7 @@ test("ELLA: primero señala al lado y luego toca la barbilla, las dos fases con 
   }
 });
 
-test("NOSOTROS: la punta recorre el pecho con el índice hacia él, y el antebrazo mide lo de los datos", () => {
+test("NOSOTROS: la punta recorre el pecho con el índice hacia él, y el antebrazo no se estira", () => {
   const { avatar, cuadros } = dibujar(ACTIVAS_ORIGINALES, deClip("NOSOTROS"));
   const plan = planDe("NOSOTROS", avatar);
   const crudo = A.M.prepararClip(DATOS.glosas.NOSOTROS, avatar.esqueleto, avatar.relajada); // sin corregir
@@ -300,7 +300,8 @@ test("NOSOTROS: la punta recorre el pecho con el índice hacia él, y el antebra
   const [hacia, pieles] = [[], []];
   for (const c of cuadros) {
     const datos = avatar.poseDeClip(crudo, c.t).cuerpo;
-    const antebrazo = distancia(datos[BRAZO_DER.muneca], datos[BRAZO_DER.codo]);
+    // el de los datos (antes de N18) o el largo fijo con que se dibuja (desde N18)
+    const antebrazo = avatar.esqueleto.largos?.der?.antebrazo ?? distancia(datos[BRAZO_DER.muneca], datos[BRAZO_DER.codo]);
     const dibujado = distancia(c.brazos[1].muneca, c.brazos[1].codo);
     assert.ok(Math.abs(dibujado / antebrazo - 1) < 0.05, `t=${c.t.toFixed(3)}: antebrazo ×${(dibujado / antebrazo).toFixed(2)}`);
     const [a, b] = plan.fases[0].ventana;
@@ -350,13 +351,14 @@ test("un clip de un origen que no se probó no se corrige", () => {
 });
 
 /** Velocidades (m/s) de codo y muñeca, antebrazo dibujado ÷ el de los datos y hundimiento en el torso del brazo derecho, por segmento. */
-function porSegmento(cuadros) {
+// `largo`: el largo fijo del antebrazo derecho (N18); sin él, el de los datos de cada pose.
+function porSegmento(cuadros, largo = null) {
   const r = {};
   const radios = radiosDeMuestras(PALMA);
   cuadros.forEach((c, k) => {
     const x = (r[c.indice] ??= { codo: 0, muneca: 0, antebrazo: 0, torso: 0, giro: 0 });
     const b = c.brazos[1];
-    x.antebrazo = Math.max(x.antebrazo, distancia(b.codo, b.muneca) / distancia(c.pose.cuerpo[BRAZO_DER.codo], c.pose.cuerpo[BRAZO_DER.muneca]));
+    x.antebrazo = Math.max(x.antebrazo, distancia(b.codo, b.muneca) / (largo ?? distancia(c.pose.cuerpo[BRAZO_DER.codo], c.pose.cuerpo[BRAZO_DER.muneca])));
     if (b.mano) x.torso = Math.max(x.torso, S.hundimientoEnTorso(b.mano.puntos, marcos.torso, radios));
     if (!k) return;
     const a = cuadros[k - 1].brazos[1];
@@ -370,7 +372,9 @@ test("las transiciones (del reposo a la glosa y de vuelta) no brincan ni estiran
   // La corrección ya va en las poses del clip: la transición mezcla lo que se ve. Antes las transiciones
   // mezclaban el peso del contacto con poses sin corregir: al volver al reposo tras NARIZ el codo iba a 8 m/s.
   for (const glosa of ["OREJAS", "NARIZ", "YO", "TU", "EL", "ELLA", "NOSOTROS"]) {
-    const segmentos = porSegmento(dibujar(ACTIVAS_ORIGINALES, frase(glosa)).cuadros);
+    // (N18: el antebrazo dibujado mide siempre su largo fijo; las poses mezcladas de los datos lo encogían)
+    const dibujo = dibujar(ACTIVAS_ORIGINALES, frase(glosa));
+    const segmentos = porSegmento(dibujo.cuadros, dibujo.avatar.esqueleto.largos?.der?.antebrazo ?? null);
     const sinTabla = porSegmento(dibujar([], frase(glosa)).cuadros); // la mano en reposo ya roza la cadera
     for (const k of [0, 2]) { // del reposo al clip y del clip al reposo
       const x = segmentos[k];
@@ -449,7 +453,20 @@ test("si al separar las manos una entra en la cabeza, la revisión del final la 
   const cuadros = Array.from({ length: 12 }, () => cuadro(wd, colocar(UNO, arriba, wd), colocar(UNO, arriba, wi).map(espejo).map((q, j, m) => (j ? sumar(wi, restar(q, m[0])) : wi))));
   const datos = { ...DATOS, glosas: { JUNTAS: { cuadros, origen: "canal-prueba/juntas" } } };
   const radios = radiosDeMuestras(PALMA);
-  const peor = (opciones) => Math.max(...dibujar([], deClip("JUNTAS"), opciones, { datos }).cuadros.flatMap((c) => c.brazos.map((b) => hundimiento(b.mano.puntos, piezas, radios))));
+  // Sin los límites de la mano de N18: con ellos las manos (palma al frente, más allá del tope de
+  // pronación) se giran y ya no se meten en la cabeza al separarlas, y aquí se prueba la revisión final.
+  // Y sin la parte de cruces de N18 (colision.js), que separa las manos antes de dibujar y sin estos empujes.
+  const peor = (opciones) => {
+    const [activo, cruces] = [A.L.OPCIONES_MANO.activo, A.X.OPCIONES_CRUCES?.activo];
+    A.L.OPCIONES_MANO.activo = false;
+    if (A.X.OPCIONES_CRUCES) A.X.OPCIONES_CRUCES.activo = false;
+    try {
+      return Math.max(...dibujar([], deClip("JUNTAS"), opciones, { datos }).cuadros.flatMap((c) => c.brazos.map((b) => hundimiento(b.mano.puntos, piezas, radios))));
+    } finally {
+      A.L.OPCIONES_MANO.activo = activo;
+      if (A.X.OPCIONES_CRUCES) A.X.OPCIONES_CRUCES.activo = cruces;
+    }
+  };
   assert.ok(peor({ cabezaAlFinal: false }) > 0.001, "la prueba no mete ninguna mano en la cabeza");
   assert.ok(peor({ cabezaAlFinal: true }) < 0.0005);
 });
@@ -531,7 +548,8 @@ test("con los datos de verdad: tocar a ~1 mm, apuntar con poco error y transicio
     let previo = null;
     dibujarLinea(A.M, avatar.esqueleto, avatar.construirLinea([{ tipo: "glosa", glosa }]), (c) => {
       const b = c.brazos[plan.mano];
-      const antebrazo = distancia(c.pose.cuerpo[br.codo], c.pose.cuerpo[br.muneca]);
+      // el largo fijo del antebrazo (N18) o, en una versión anterior, el de los datos de la pose
+      const antebrazo = avatar.esqueleto.largos?.[plan.lado]?.antebrazo ?? distancia(c.pose.cuerpo[br.codo], c.pose.cuerpo[br.muneca]);
       assert.ok(distancia(b.codo, b.muneca) / antebrazo < 1.02, `${glosa}, segmento ${c.indice}: antebrazo ×${(distancia(b.codo, b.muneca) / antebrazo).toFixed(2)}`);
       if (previo) {
         const a = previo.brazos[plan.mano];

@@ -69,7 +69,12 @@ function planDe(glosa) {
   return S.planearTabla(clip, entrada, { p: esq.p, brazos: esq.brazos, palma: M.PALMA_AVATAR, fps, visibles });
 }
 /** Largo del antebrazo de los datos en la pose (la versión vieja de la tabla cambiaba la muñeca del cuerpo de NOSOTROS). */
-const antebrazoDe = (pose, br) => C.norma(C.restar(pose.cuerpo[br.muneca], pose.cuerpo[br.codo]));
+// El largo con que se compara el antebrazo dibujado: el fijo del esqueleto (N18, si la versión lo tiene; las poses
+// mezcladas de una transición lo encogen) o, si no, el de los datos de la pose.
+const antebrazoDe = (pose, br) => {
+  const lado = Object.entries(esq.brazos).find(([, b]) => b === br)?.[0];
+  return esq.largos?.[lado]?.antebrazo ?? C.norma(C.restar(pose.cuerpo[br.muneca], pose.cuerpo[br.codo]));
+};
 /** Valor de una serie por cuadro del clip en el tiempo t del clip (interpolado). */
 const enTiempo = (serie, t) => {
   const f = Math.min(t * fps, serie.length - 1);
@@ -96,7 +101,7 @@ for (const [glosa] of Object.entries(datos.glosas)) {
     const sobreCabeza = (q) => Math.min(...Object.values(piezas).map((pz) => S.distanciaAPieza(q, pz)));
     brazos.forEach(({ codo, muneca, mano }, i) => {
       const r = { fase: segmento.fase, codo, muneca, M: mano ? C.marcoMano(mano.puntos) : null };
-      r.estira = C.norma(C.restar(muneca, codo)) / antebrazoDe(pose, Object.values(esq.brazos)[i]); // dibujado ÷ datos
+      r.estira = C.norma(C.restar(muneca, codo)) / antebrazoDe(pose, Object.values(esq.brazos)[i]); // dibujado ÷ fijo (o el de los datos)
       if (mano) r.hunde = S.hundimiento(mano.puntos, piezas, RADIOS);
       // el antebrazo (cápsula del codo a la muñeca) contra la cabeza
       r.antebrazo = Math.min(...Array.from({ length: 11 }, (_, j) => sobreCabeza(C.mezclar(codo, muneca, j / 10)))) - M.RADIO_ANTEBRAZO * k;
@@ -146,7 +151,7 @@ for (const [glosa] of Object.entries(datos.glosas)) {
     const redondear = (o) => Object.fromEntries(Object.entries(o).map(([k, x]) => [k, +x.toFixed(k === "rot_vel_max" ? 0 : 3)]));
     m[i ? "der" : "izq"] = {
       ...deFase(1), transicion: redondear(deFase(0)), a_reposo: redondear(deFase(2)),
-      estira_max: +Math.max(...r.map((x) => x.estira)).toFixed(3), // antebrazo dibujado ÷ el de los datos, en toda la línea
+      estira_max: +Math.max(...r.map((x) => x.estira)).toFixed(3), // antebrazo dibujado ÷ el fijo (o el de los datos), en toda la línea
     };
   });
   // Hundimiento en la cabeza de las dos manos (mm) y antebrazo contra la cabeza, en toda la línea de tiempo.

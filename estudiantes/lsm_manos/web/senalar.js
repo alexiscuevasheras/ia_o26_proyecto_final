@@ -16,6 +16,7 @@ import {
   DEDOS, FALANGES, anatomizar, codoNatural, cruz, cuaternionDeMarco, escalar, espejo, limitarMuneca, marcoMano, mezclar, mezclarMano, muestrasDeMano, norma,
   perpendicular, punto, restar, slerp, sumar, unitario,
 } from "./cinematica.js";
+import { OPCIONES_MANO, excesoDeMano, limitarMano, topesConPeso } from "./limites.js";
 import {
   APLANADO_TORSO, FINO, MEDIO_GROSOR_PALMA, PERFIL_TORSO as PERFIL_TORSO_DIBUJADO, PIEZAS_CABEZA as PIEZAS_DIBUJADAS, RADIO_DEDO,
 } from "./cuerpo.js";
@@ -741,6 +742,8 @@ export function fasesDe(entrada) {
 const esContacto = (f) => f.tipo === "tocar" || f.tipo === "palmadita" || (f.tipo === "trazo" && f.ritmo !== "clip") ||
   (f.tipo === "señalar" && f.parte && !esEspacio(f.parte));
 const esApuntar = (f) => f.tipo === "barrido" || (f.tipo === "señalar" && f.parte && esEspacio(f.parte));
+/** N18: si la fase (entrada de la tabla) apunta en el aire, sin tocar (ahí el tope de giro sigue). */
+export const apuntaEnElAire = esApuntar;
 
 /**
  * Ventana, rampas, pesos y avance de la fase `f` (de un clip de `n` cuadros) a partir de la ventana que
@@ -1014,9 +1017,10 @@ export function corregirClip(clip, entradaTabla, cuerpo, formas = {}) {
       const puntos = anatomica(i).puntos.map((q) => sumar(q, mover));
       const q = giroParaApuntar(puntos, d.lugar);
       const eje = unitario(rotar(q, restar(puntos[9], puntos[0])));
+      // (N18: con los largos fijos con que se dibuja, si los hay)
       const { codo } = codoNatural({
-        hombro: d.hombro, muneca: puntos[0], ejeMano: eje, brazo: norma(restar(d.codo, d.hombro)),
-        antebrazo: norma(restar(d.muneca, d.codo)), polo: cuerpo.codo.polo[lado], torso: cuerpo.codo.torso,
+        hombro: d.hombro, muneca: puntos[0], ejeMano: eje, brazo: cuerpo.codo.largos?.[lado]?.brazo ?? norma(restar(d.codo, d.hombro)),
+        antebrazo: cuerpo.codo.largos?.[lado]?.antebrazo ?? norma(restar(d.muneca, d.codo)), polo: cuerpo.codo.polo[lado], torso: cuerpo.codo.torso,
       });
       return Math.acos(acotar(punto(unitario(restar(puntos[0], codo)), eje), -1, 1));
     };
@@ -1136,26 +1140,34 @@ function hornear(plan, clip, cuerpo, desplazamientos, marcosDe) {
   // la página a 60 cuadros/s: `pasos` veces MAX_PASO_CODO por cuadro del clip.
   const pasos = Math.max(1, Math.round(60 / cuerpo.fps));
   let alfa = null;
+  const codos = new Array(n).fill(null); // N18: el codo con que quedó cada cuadro (colision.js parte de él)
   for (let i = 0; i < n; i++) {
     const c = clip[i];
     if (!c.manos[m]) { alfa = null; continue; }
     const corregido = fases.some((f) => f.pesos[i] > 0) || desplazamientos[i];
     const [hombro, codoDatos, munecaDatos] = [br.hombro, br.codo, br.muneca].map((j) => c.cuerpo[j]);
-    const largos = { brazo: norma(restar(codoDatos, hombro)), antebrazo: norma(restar(munecaDatos, codoDatos)) };
+    // N18: los largos fijos con que se dibuja (cuerpo.codo.largos), si los hay; si no, los de los datos
+    const largos = cuerpo.codo?.largos?.[lado] ?? { brazo: norma(restar(codoDatos, hombro)), antebrazo: norma(restar(munecaDatos, codoDatos)) };
     const alfaPrevio = alfa;
+    // N18: cuánto valen los topes de la mano; el del giro solo se quita al tocar (al apuntar en el aire,
+    // girar la mano sobre su eje casi no mueve el índice).
+    const pesoTopes = 1 - Math.max(0, ...fases.map((g) => g.pesos[i]));
+    const pesoGiro = 1 - Math.max(0, ...fases.filter((g) => !esApuntar(g.entrada)).map((g) => g.pesos[i]));
     const codoDe = (mano) => {
       let elegido = { alfa: alfaPrevio };
       for (let k = 0; k < pasos; k++) {
         elegido = codoNatural({
           hombro, muneca: mano.puntos[0], ejeMano: unitario(restar(mano.puntos[9], mano.puntos[0])), ...largos,
           polo: cuerpo.codo.polo[lado], alfaAnterior: elegido.alfa, torso: cuerpo.codo.torso,
+          // N18: como al dibujar, el codo se acomoda antes que torcer la mano más allá de sus topes
+          excesoDeMano: OPCIONES_MANO.activo && (pesoTopes > 0 || pesoGiro > 0) ? excesoDeMano(mano.puntos, hombro, mano.puntos[0], lado === "der", c.guias?.[m] ?? null, topesConPeso(pesoTopes, pesoGiro)) : null,
         });
       }
       return elegido;
     };
     const datos = anatomizar(c.manos[m], { derecha: lado === "der", palma: cuerpo.palma });
     if (!corregido) {
-      if (cuerpo.codo) alfa = codoDe(datos).alfa;
+      if (cuerpo.codo) ({ alfa, codo: codos[i] } = codoDe(datos));
       continue;
     }
     const marcos = marcosDe(c);
@@ -1181,15 +1193,20 @@ function hornear(plan, clip, cuerpo, desplazamientos, marcosDe) {
       mano = trasladar(mano, acercarAlAlcance(mano.puntos[0], hombro, largos.brazo + largos.antebrazo));
       if (!cuerpo.codo) break;
       const elegido = codoDe(mano);
-      const limitada = limitarMuneca(mano, elegido.codo, mano.puntos[0]);
-      if (!meta) { [mano, alfa] = [limitada, elegido.alfa]; break; }
+      // N18: con los topes humanos por dirección (limites.js), los mismos que al dibujar.
+      // Donde la tabla pesa, el cono de antes (como al dibujar): la tabla decide ahí la orientación (y al
+      // tocar, también el giro).
+      const limitada = OPCIONES_MANO.activo
+        ? limitarMano(mano, { hombro, codo: elegido.codo, muneca: mano.puntos[0], derecha: lado === "der", guia: c.guias?.[m] ?? null, peso: pesoTopes, pesoGiro })
+        : limitarMuneca(mano, elegido.codo, mano.puntos[0]);
+      if (!meta) { [mano, alfa, codos[i]] = [limitada, elegido.alfa, elegido.codo]; break; }
       const q = giroDeMano(mano.puntos, limitada.puntos);
       const exceso = anguloDeGiro(q) + norma(restar(meta, puntoDeContacto(mano.puntos, f.entrada.con))) / 0.1; // la punta, en radianes a 10 cm
-      if (!mejor || exceso < mejor.exceso) mejor = { exceso, mano, alfa: elegido.alfa };
+      if (!mejor || exceso < mejor.exceso) mejor = { exceso, mano, alfa: elegido.alfa, codo: elegido.codo };
       if (exceso < grados(0.3)) break;
       mano = girarMano(mano, fraccionDeGiro(q, 0.6), puntoDeContacto(mano.puntos, f.entrada.con));
     }
-    if (mejor) [mano, alfa] = [mejor.mano, mejor.alfa];
+    if (mejor) [mano, alfa, codos[i]] = [mejor.mano, mejor.alfa, mejor.codo];
     // La mano de los datos con el mismo giro, su muñeca en la de los datos, y lo que se mueve la muñeca.
     const q = giroDeMano(datos.puntos, mano.puntos);
     const crudo = c.manos[m];
@@ -1197,6 +1214,8 @@ function hornear(plan, clip, cuerpo, desplazamientos, marcosDe) {
     desplazamientos[i] = restar(mano.puntos[0], munecaDatos);
   }
   clip.forEach((pose, i) => {
+    pose.codosTabla = [null, null];
+    pose.codosTabla[m] = codos[i];
     if (!desplazamientos.some(Boolean)) return;
     pose.desplazamientos = [null, null];
     pose.desplazamientos[m] = desplazamientos[i];
