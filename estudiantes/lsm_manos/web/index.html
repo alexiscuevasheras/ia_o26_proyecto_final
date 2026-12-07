@@ -46,10 +46,17 @@
         <p id="subtitulo" class="subtitulo" aria-hidden="true"></p>
         <p id="aviso-encuadre" class="aviso-encuadre" role="status" hidden></p>
       </div>
-      <button id="iniciar">Encender la cámara</button>
+      <div class="botones">
+        <button id="iniciar">Encender la cámara</button>
+        <label class="secundario boton-archivo">Reproducir una grabación
+          <input id="grabacion" type="file" accept=".json,application/json" hidden></label>
+        <button id="detener" class="secundario" hidden>Detener</button>
+      </div>
       <p id="estado" role="status">Cargando la red y los detectores…</p>
       <p class="nota">Cómo señar para la red: empieza con las manos abajo, súbelas para hacer la
         seña y bájalas al terminar. Así sabe dónde empieza y acaba cada palabra.</p>
+      <p class="nota">Sin cámara: elige una sesión que se grabó con grabar.html y sus puntos pasan
+        por la misma red, como si fuera la cámara. Arriba dice qué palabra se grabó.</p>
     </section>
 
     <section id="panel-traducir" class="resultado" role="tabpanel" aria-labelledby="tab-traducir">

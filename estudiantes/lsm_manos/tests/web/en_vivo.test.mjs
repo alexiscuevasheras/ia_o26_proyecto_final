@@ -152,3 +152,17 @@ test("sin muñecas del cuerpo visibles no se descarta ninguna mano", () => {
   const c = cuerpo([0.62, 0.75], [0.4, 0.75]).map((p, i) => (i === 15 || i === 16 ? [...p.slice(0, 3), 0.1] : p));
   assert.equal(sinManosFantasma([mano(0.5, 0.15)], c).length, 1);
 });
+
+test("una grabación reproducida da un evento por repetición, con reposo entre una y otra", async () => {
+  const { cuadrosDeSesion } = await import("../../web/reproducir.js");
+  const alturas = [1.5, 1.5, 1.5, 0.8, 0.4, 0.1, 0.0, 0.2, 0.7, 1.5, 1.5];
+  const muestra = (glosa) => ({ glosa, cuadros: alturas.map((y) => ({
+    cuerpo: cuerpo([0.6, 0.6], [0.4, 0.3 + y * 0.2]), manos: [null, y > 1 ? null : mano(0.4, 0.3 + y * 0.2)] })) });
+  const sesion = { alias: "prueba", aspecto: 1, muestras: [muestra("YO"), muestra("TU"), muestra("CASA")] };
+  const cuadros = cuadrosDeSesion(sesion);
+  assert.equal(cuadros.length, 3 * (alturas.length + 8));
+  assert.deepEqual([...new Set(cuadros.map((c) => c.glosa))], ["YO", "TU", "CASA"]);
+  const traductor = new TraductorEnVivo(paridad.modelo, null, { umbral: 0.99 });
+  const eventos = cuadros.map(({ cuadro }) => traductor.agregar(cuadro, sesion.aspecto)).filter(Boolean);
+  assert.equal(eventos.length, 3);
+});
