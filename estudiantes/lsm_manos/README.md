@@ -29,7 +29,8 @@ personas que el modelo no vio.**
 
 > Estado: en desarrollo. P9 alcanza 30.9 % en la confirmación UAEMex 07–09; la prueba final sigue
 > pendiente. Los números de este README salen de `resultados/*.json`. P1–P3 y
-> P5–P10 están corridos; P4 tiene solo una prueba piloto con cuatro glosas propias. La prueba
+> P5–P10 están corridos; N3 amplió P4 con sesiones propias de p1 y p2, aunque solo son dos
+> personas y las repeticiones de cada glosa se grabaron seguidas. La prueba
 > final con las personas reservadas y las evaluaciones humanas siguen pendientes.
 
 ## Cómo correrlo
@@ -83,6 +84,17 @@ p4 incluida (por eso va también `secuencias_prueba_final.npz`; el avatar no
 entrena la red); si esta copia tiene menos JSON de `propios`, primero hay que
 sincronizarlos desde Drive. Las grabaciones propias se pasan de 30 a 15 fps,
 mientras que solo las fotos de UAEMex se estiran a 30 cuadros.
+
+**Sesiones propias revisadas el 7 de diciembre.** Las siete sesiones locales de p1 suman
+380 repeticiones de 38 glosas; las cinco de p2 suman 270. `revisar_sesion` aprobó las 12.
+Las dos tandas nuevas de p1 (110 repeticiones, 11 glosas) coinciden por SHA-256 con sus
+archivos del Drive; sus métricas están en
+[`resultados/revision_propios_p1_dic05.json`](resultados/revision_propios_p1_dic05.json).
+El `secuencias_propias.npz` local se regeneró con 650 repeticiones de p1 y p2 y **sin p4**;
+el anterior, que mezclaba p4 y alias `p3t*`, quedó apartado en `datos/no_usar/`.
+Los archivos `datos/` no se versionan ni se publican por este cambio: el modelo de la página
+todavía no se ha reentrenado con estas sesiones. A p1 le falta `COMO-PREGUNTA` para cubrir
+las 39 glosas de T5.
 
 Los detectores de MediaPipe (`hand_landmarker.task` y `pose_landmarker_full.task`) van en
 `modelos/` y se bajan del almacenamiento oficial de MediaPipe (ver `docs/DATOS.md`).
