@@ -21,6 +21,10 @@ def test_el_manifiesto_es_coherente():
         for s in v["senas"]:
             assert s["glosa"] in glosas, s["glosa"]
             assert 0 <= s["t_inicio"] < s["t_fin"]
+            if "parte_de" in s:  # p. ej. BUENOS, la primera parte de BUENOS-DIAS: va dentro de su tramo
+                padre = [x for x in v["senas"] if x["glosa"] == s["parte_de"]]
+                assert padre and padre[0]["t_inicio"] <= s["t_inicio"] and s["t_fin"] <= padre[0]["t_fin"], s
+                continue
             tramos.append((s["t_inicio"], s["t_fin"]))
         distintos = sorted(set(tramos))
         for (a1, b1), (a2, b2) in zip(distintos, distintos[1:]):
@@ -121,6 +125,35 @@ def test_acomodar_junta_dos_manos_encimadas():
     assert np.isfinite(m[0, 1, 0, 0]) and np.isnan(m[0, 0, 0, 0])
 
 
+def test_con_manos_juntas_no_se_juntan_las_encimadas():
+    """PIES: una mano sobre la otra. Marcada a mano en el manifiesto, la regla de las encimadas no se aplica."""
+    import numpy as np
+    from lsm.palabras.extraer import acomodar_manos
+    manos = np.full((1, 2, 21, 3), np.nan, np.float32)
+    manos[0, 1], manos[0, 0] = _mano_en(0.42, 0.74), _mano_en(0.425, 0.745)
+    m, _ = acomodar_manos(_cuerpo(), manos, manos.copy(), 1.0, manos_juntas=True)
+    assert np.isfinite(m[0, 1, 0, 0]) and np.isfinite(m[0, 0, 0, 0])
+
+
+def test_tapar_pinta_solo_la_caja():
+    import numpy as np
+    from lsm.palabras.extraer import tapar
+    bgr = np.full((100, 200, 3), 7, np.uint8)
+    t = tapar(bgr, ((0.5, 0.2, 1.0, 0.6),))
+    assert (t[20:60, 100:200] == 128).all() and (t[:20] == 7).all() and (t[60:] == 7).all() and (t[:, :100] == 7).all()
+    assert (bgr == 7).all() and tapar(bgr, ()) is bgr  # no toca el original; sin cajas, igual
+
+
+def test_el_manifiesto_pasa_tapar_y_manos_juntas(tmp_path):
+    manifiesto = tmp_path / "m.json"
+    manifiesto.write_text(json.dumps({"videos": [{"id": "abc", "interprete": "B", "senas": [
+        {"glosa": "PIES", "t_inicio": 1.0, "t_fin": 2.0, "tapar": [[0.7, 0.2, 0.9, 0.7]], "manos_juntas": True},
+        {"glosa": "MANO", "t_inicio": 3.0, "t_fin": 4.0}]}]}))
+    pies, otra = muestras_canal(manifiesto, tmp_path)
+    assert pies.tapar == ((0.7, 0.2, 0.9, 0.7),) and pies.manos_juntas
+    assert otra.tapar == () and not otra.manos_juntas
+
+
 def test_sin_la_otra_muneca_la_unica_mano_es_la_dominante():
     """Pronombres: la mano izquierda está fuera del cuadro; la mano que quedó en la ranura izquierda es la derecha."""
     import numpy as np
@@ -149,3 +182,31 @@ def test_el_canal_se_extrae_solo_con_piel_y_acomodado():
     from lsm.palabras.extraer import SOLO_PIEL_EN
     from lsm.palabras.animaciones import SIN_MANO_AJENA_EN
     assert "canal" in SOLO_PIEL_EN and "canal" not in SIN_MANO_AJENA_EN
+
+
+def test_la_piel_tambien_se_reconoce_por_el_color_de_la_cara():
+    """En videos con otra luz la piel queda fuera del rango fijo; cerca del color de la cara sí cuenta."""
+    import cv2
+    import numpy as np
+    from lsm.palabras.extraer import fraccion_de_piel
+    azulada = np.array([[[190, 137, 148]]], np.uint8)  # (Y, Cr, Cb) de la cara en Días y Meses: Cb fuera del rango fijo
+    rgb = np.repeat(np.repeat(cv2.cvtColor(azulada, cv2.COLOR_YCrCb2RGB), 100, 0), 100, 1)
+    mano = _mano_en(0.5, 0.8, 0.1)
+    assert fraccion_de_piel(rgb, mano) == 0.0
+    assert fraccion_de_piel(rgb, mano, cara=(185, 135, 150)) == 1.0
+    blanca = np.full((100, 100, 3), 245, np.uint8)  # la tela blanca no se parece a ninguna de las dos
+    assert fraccion_de_piel(blanca, mano, cara=(185, 135, 150)) == 0.0
+
+
+def test_el_canal_gana_a_los_datasets_pero_no_a_nuestras_grabaciones():
+    """Las señas del canal se cortaron y revisaron a mano: van antes que ITESO, CONADIS y UAEMex, pero
+    después de las grabaciones propias."""
+    import numpy as np
+    from lsm.palabras import animaciones as an
+    assert an.PRIORIDAD["propio"] > an.PRIORIDAD["canal"] > max(an.PRIORIDAD[d] for d in ("iteso", "conadis", "uaemex"))
+    X = np.zeros(4)
+    canal = (an.PRIORIDAD["canal"], X, None, "canal-B/abc/00", 2, 0)
+    iteso = (an.PRIORIDAD["iteso"], X, None, "iteso-0/clip", 0, 3)
+    propio = (an.PRIORIDAD["propio"], X, None, "propio-p1/sesion", 2, 0)
+    assert an.elegir_candidato([iteso, canal])[3] == "canal-B/abc/00"
+    assert an.elegir_candidato([iteso, canal, propio])[3] == "propio-p1/sesion"

@@ -13,7 +13,7 @@
   ],
   "glosas_fuera_del_modelo": [],
   "por_persona": {
-    "bernardo": {
+    "p1": {
       "muestras": 270,
       "glosas": 27,
       "curva": {
@@ -83,7 +83,7 @@
     }
   },
   "entre_personas": {
-    "bernardo->p2": {
+    "p1->p2": {
       "glosas_comunes": 16,
       "senas_evaluadas": 160,
       "top1_sin_adaptar": 0.1,
@@ -91,7 +91,7 @@
       "top1_sin_adaptar_solo_glosas_adaptadas": 0.275,
       "top1_adaptado_solo_glosas_adaptadas": 0.775
     },
-    "p2->bernardo": {
+    "p2->p1": {
       "glosas_comunes": 16,
       "senas_evaluadas": 160,
       "top1_sin_adaptar": 0.1125,
