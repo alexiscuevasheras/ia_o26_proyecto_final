@@ -80,7 +80,10 @@ EJES = np.array([1.0, -1.0, -1.0])
 # que la página (y a quien practica le sirve imitar a alguien como él); ITESO antes que las
 # fotos de UAEMex. Entre las del mismo origen decide el medoide.
 # CONADIS: video continuo de intérpretes, como ITESO (no fotos sueltas como UAEMex).
-PRIORIDAD = {"propio": 3, "iteso": 2, "conadis": 2, "canal": 2, "uaemex": 1}
+# Primero nuestras grabaciones; después el canal (alias B), antes que los datasets (decisión del equipo,
+# 2026-12-07): sus 268 señas se cortaron a mano y la integrante revisó cada una en video. Empatado con
+# ITESO, 20 de sus 173 glosas usaban el clip de ITESO (APRENDER, AYUDAR y CONSTRUIR, entre otras).
+PRIORIDAD = {"propio": 4, "canal": 3, "iteso": 2, "conadis": 2, "uaemex": 1}
 # Solo en estas glosas el clip de CONADIS se usa en el avatar: se ve mejor que el de UAEMex (o igual
 # y más fiel a la seña), medido como lo dibuja la página (herramientas/medir_avatar.mjs;
 # resultados/conadis_avatar.json). En BUENAS-TARDES (los antebrazos se cruzan y la profundidad de
@@ -716,7 +719,8 @@ def exigir_cobertura_propia(glosas, minimo):
     propias = contar_origenes(glosas)["propio"]
     if propias < minimo:
         raise ValueError(f"glosas con grabaciones propias: {propias}; se requieren {minimo}. "
-                         "Comprueba que importaste todas las sesiones y pasaste secuencias_propias.npz")
+                         "Comprueba que importaste todas las sesiones y pasaste secuencias_propias.npz "
+                         "y secuencias_prueba_final.npz (las p4 se convierten aparte, con --prueba-final)")
 
 
 def formas_de_letras(ruta_csv, por_letra=400, semilla=0):

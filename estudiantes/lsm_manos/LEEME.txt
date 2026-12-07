@@ -445,7 +445,8 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
        .venv/bin/python -m lsm.palabras.revisar_sesion datos/propios/*.json
        #   resume por glosa grabadas/válidas, cortes, cuadros sin mano y duración estimada;
        #   dice qué sesiones NO USAR (p. ej. muchas repeticiones cortadas por tiempo): moverlas
-       #   a datos/propios_descartadas/ para que el siguiente comando no las tome
+       #   a datos/propios_descartadas/ para que el siguiente comando no las tome; las p4 (prueba
+       #   final, B1) van en datos/propios_prueba_final/: importar_propios las rechaza (FORMATOS.md)
        .venv/bin/python -m lsm.palabras.importar_propios datos/propios/*.json \
            --salida datos/secuencias_propias.npz
        .venv/bin/python -m lsm.palabras.experimentos.p1_reconocimiento datos/secuencias_uaemex.npz \
