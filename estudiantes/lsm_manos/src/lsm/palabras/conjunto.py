@@ -94,12 +94,12 @@ def personas_de(z):
     return np.array([f"{d}-{p}" for d, p in zip(z["dataset"], z["persona"])])
 
 
-DATASETS_CON_GLOSA = ("propio", "conadis")  # su clase ya es la glosa
+DATASETS_CON_GLOSA = ("propio", "conadis", "canal")  # su clase ya es la glosa
 
 
 def glosa_de(vocabulario, dataset, clase):
-    """En el dataset propio y en CONADIS la clase ya es la glosa. En el CICESE la traduce
-    cicese_glosas.csv; None si esa glosa no entra al vocabulario."""
+    """En el dataset propio, en CONADIS y en el canal la clase ya es la glosa. En el CICESE la
+    traduce cicese_glosas.csv; None si esa glosa no entra al vocabulario."""
     if dataset == "cicese":
         return leer_mapa_cicese().get(unicodedata.normalize("NFC", str(clase)))
     return clase if dataset in DATASETS_CON_GLOSA else vocabulario[(dataset, clase)]["glosa"]
@@ -121,7 +121,7 @@ def centros_por_persona(z, personas):
     propio, donde cada persona se grabó con la cámara fija; sirve de respaldo a
     las señas en que no hubo ningún cuadro con hombros plausibles. En ITESO
     (teléfono en mano) no aplica y se devuelve {}."""
-    if z["dataset"][0] in ("iteso", "conadis"):  # CONADIS: cada video tiene su propio recorte
+    if z["dataset"][0] in ("iteso", "conadis", "canal"):  # CONADIS y el canal: cada video tiene su propio encuadre
         return {}
     centros = {}
     todos = cortes(z)
