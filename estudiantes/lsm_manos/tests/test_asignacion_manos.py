@@ -89,3 +89,16 @@ def test_la_escena_de_paridad_quita_justo_las_copias_previstas():
     cuerpo, manos, aspecto = asignacion_de_prueba(np.random.default_rng(1), con_hombros=False)
     np.testing.assert_array_equal(sec.secuencia(cuerpo, manos, aspecto, asignacion="hibrida"),
                                   sec.secuencia(cuerpo, manos, aspecto, asignacion="continuidad"))
+
+
+def test_la_mano_dominante_se_decide_una_vez_con_las_tres_extracciones(monkeypatch):
+    """Revisión de P16: votando cada extracción por separado, una persona podía salir zurda en una y
+    diestra en las otras, y esa extracción entraba espejada. Ahora se juntan los votos de las tres."""
+    from collections import Counter
+
+    from lsm.palabras import conjunto
+    votos = iter([{"a": Counter({1: 6, 0: 4})}, {"a": Counter({0: 5, 1: 4})}, {"a": Counter({1: 7, 0: 3})}])
+    monkeypatch.setattr(conjunto, "votos_de_dominancia", lambda z, personas, centros=None: next(votos))
+    monkeypatch.setattr(conjunto, "personas_de", lambda z: ["a"])
+    monkeypatch.setattr(conjunto, "centros_por_persona", lambda z, personas: {})
+    assert conjunto.dominancia_de_extracciones([object(), object(), object()]) == {"a": 1}

@@ -105,15 +105,33 @@ def glosa_de(vocabulario, dataset, clase):
     return clase if dataset in DATASETS_CON_GLOSA else vocabulario[(dataset, clase)]["glosa"]
 
 
-def dominancia_por_persona(z, personas, centros=None):
-    """{persona: 0 o 1} por mayoría de la mano que más se mueve en sus señas
+def votos_de_dominancia(z, personas, centros=None):
+    """{persona: Counter} de la mano que más se mueve en cada una de sus señas
     (con las manos ya seguidas, ver secuencias.seguir_manos)."""
     centros = centros or {}
     votos = {}
     for i, ((a, b), p) in enumerate(zip(cortes(z), personas)):
         manos, *_ = preparar_sena(z["cuerpo"][a:b], z["manos"][a:b], float(z["aspecto"][i]), centros.get(p))
         votos.setdefault(p, Counter())[mano_que_mas_se_mueve(manos)] += 1
-    return {p: c.most_common(1)[0][0] for p, c in votos.items()}
+    return votos
+
+
+def dominancia_por_persona(z, personas, centros=None):
+    """{persona: 0 o 1} por mayoría de la mano que más se mueve en sus señas."""
+    return {p: c.most_common(1)[0][0] for p, c in votos_de_dominancia(z, personas, centros).items()}
+
+
+def dominancia_de_extracciones(vistas):
+    """{persona: 0 o 1} con los votos de las tres extracciones juntos: la misma mano dominante en las
+    tres. Votando cada extracción por separado, con la asignación híbrida (N14) uaemex-02 salía zurda en
+    «recortes» y diestra en las otras dos, y esa extracción entraba espejada (revisión de P16). Con la
+    continuidad las tres ya coincidían en todas las personas, así que sus entradas no cambian."""
+    juntos = {}
+    for v in vistas:
+        personas = personas_de(v)
+        for p, c in votos_de_dominancia(v, personas, centros_por_persona(v, personas)).items():
+            juntos.setdefault(p, Counter()).update(c)
+    return {p: c.most_common(1)[0][0] for p, c in juntos.items()}
 
 
 def centros_por_persona(z, personas):
@@ -165,11 +183,12 @@ def filtrada(normal, recortes):
     return z
 
 
-def _secuencias_de(z, t, nariz=False):
-    """(X, personas) de un .npz ya leído: dominancia y centro de respaldo por persona."""
+def _secuencias_de(z, t, nariz=False, dominante=None):
+    """(X, personas) de un .npz ya leído: dominancia (la dada o por persona) y centro de respaldo por persona."""
     personas = personas_de(z)
     respaldo = centros_por_persona(z, personas)
-    dominante = dominancia_por_persona(z, personas, respaldo)
+    if dominante is None:
+        dominante = dominancia_por_persona(z, personas, respaldo)
     X = np.stack([secuencia(z["cuerpo"][a:b], z["manos"][a:b], float(z["aspecto"][i]), dominante[personas[i]], t,
                             respaldo.get(personas[i]), nariz=nariz) for i, (a, b) in enumerate(cortes(z))])
     return X, personas
@@ -193,8 +212,9 @@ def cargar(rutas, t=T, recortes=None, nariz=False):
         if recortes is None:
             X, personas = _secuencias_de(z, t, nariz)
         elif k == 0:
-            X = np.stack([_secuencias_de(v, t, nariz)[0] for v in extracciones_de(z, leer_secuencias(recortes))],
-                         axis=1)
+            vistas = extracciones_de(z, leer_secuencias(recortes))
+            dominante = dominancia_de_extracciones(vistas)
+            X = np.stack([_secuencias_de(v, t, nariz, dominante)[0] for v in vistas], axis=1)
             personas = personas_de(z)
         else:
             X, personas = _secuencias_de(z, t, nariz)
