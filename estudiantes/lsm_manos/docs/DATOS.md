@@ -170,8 +170,11 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
   - En los pronombres MediaPipe ve manos en el estampado de la blusa, y con **más** confianza que la mano real (en
     YO, a 0.5 solo queda la falsa): subir la confianza no sirve. Lo que las separa es el color bajo los huesos de
     la mano (`fraccion_de_piel`, YCrCb): mediana 1.00 en las reales y 0.21–0.36 en las falsas; se quitan las que
-    tienen menos de 0.5 (el valle del histograma). El rango de piel es fijo: con otra piel u otra luz hay que
-    volver a medirlo antes de usarlo en otro dataset.
+    tienen menos de 0.5 (el valle del histograma). Ese rango fijo falló en otros videos del canal con otra luz
+    (en Interrogativas hasta la cara quedaba fuera y no pasaba ninguna mano real; en Días y Meses, 31 %), así que
+    un punto también cuenta como piel si queda a ±10 (en Cr y Cb) del color de las mejillas de ella en ese video
+    (`color_de_la_cara`). Con la unión pasan 98–100 % de las manos reales en ocho videos y ninguna de las 163
+    manos falsas de la blusa (la más alta, 0.49). Para otro dataset hay que volver a medirlo.
   - `acomodar_manos`, por seña: se quita la mano que queda a más de 1 ancho de hombros de las dos muñecas cuando la
     pose ve las dos (en PIES, el dibujo del pie de la orilla del video era la «mano izquierda»); dos manos casi
     encimadas son la misma; y si la pose no ve la muñeca izquierda (en los pronombres la mano izquierda está abajo,
@@ -187,7 +190,15 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
     3D (las falsas también salen «derechas») y quedarse con la pista que más se mueve (la falsa tiembla y suma más
     recorrido que la real quieta). Queda un detalle en YO: al inicio, 5 cuadros toman el antebrazo mientras la mano
     sube borrosa.
-- Uso: para el avatar (prioridad 2, como ITESO y CONADIS; las grabaciones propias siguen primero; para que la
+- Los otros videos del canal (2026-12-06): agentes revisaron los 44 restantes con una foto por segundo y encontraron
+  146 glosas del vocabulario con letrero propio; la integrante eligió qué cortar, con indicaciones por seña (palabras
+  compuestas como «Comedor» = MESA + COMER + SILLAS, frases, dónde empieza o termina). Ocho agentes cortaron 260
+  señas con la misma regla y ella revisó cada una en video: **252 aprobadas** (8 rehechas en una segunda pasada) y 8
+  descartadas (en «descartadas» del manifiesto, con el motivo: «Hasta luego» es HASTA y no NOS-VEMOS, dibujos que
+  tapan las manos, señas que no se separan de la de al lado). MESA tiene dos señas en el canal y se guardan las dos.
+  En total el canal da 268 señas de 173 glosas; tras la limpieza, la mediana de cuadros con mano es 0.97 y solo 3
+  señas tienen mano en menos de la mitad de sus cuadros (NOSOTROS del video de pronombres, YO de Bebidas y ESCUCHAR).
+- - Uso: para el avatar (prioridad 2, como ITESO y CONADIS; las grabaciones propias siguen primero; para que la
   página los use hay que regenerar `modelos/animaciones.json` agregando `datos/secuencias_canal.npz` a
   `--secuencias`). Una persona y una repetición por seña: no sirve para entrenar ni para evaluar el reconocimiento.
 - Reproducir: `yt-dlp --js-runtimes node -f 134 -o "datos/crudos/canal_lsm/%(id)s.%(ext)s" <url>` y luego
