@@ -24,8 +24,8 @@ en el navegador.
     movimientos tomados de grabaciones reales; lo que no está en el vocabulario lo deletrea.
   - Grabar datos (web/grabar.html): grabador de nuestro propio dataset (solo puntos, nunca video).
 
-Historia: empezó como «solo el alfabeto»; el profesor dijo que eso era muy fácil («ya lo hicieron
-en 3 horas») y pidió palabras completas y un traductor de verdad, bidireccional. De ahí el alcance
+Historia: empezó como «solo el alfabeto»; al revisar el tema se amplió a palabras completas y a un
+traductor bidireccional. De ahí el alcance
 actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por falta de tiempo.
 
 --------------------------------------------------------------------------
