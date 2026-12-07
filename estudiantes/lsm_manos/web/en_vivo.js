@@ -27,6 +27,9 @@ export class TraductorEnVivo {
     this.letras = redLetras;
     this.umbral = umbral;
     this.deletrear = true; // al practicar una palabra se apaga: toda seña va a la GRU
+    // Apagado hasta que la persona lo pide: en 55 % de las señas de palabra de webcam la mano
+    // se queda quieta en una forma que parece letra y la seña se perdía como deletreo.
+    this.deletreoPedido = false;
     this.segmentador = new Segmentador();
     this.recientes = [];
     this.centro = null;
@@ -85,7 +88,7 @@ export class TraductorEnVivo {
 
   revisarLetra(cuadro, aspecto, marco) {
     const mano = cuadro.manos[this.dominante];
-    if (!this.letras || !this.deletrear || !mano) return null;
+    if (!this.letras || !this.deletrear || !this.deletreoPedido || !mano) return null;
     const muneca = [(mano[0][0] * aspecto) / marco.escala, mano[0][1] / marco.escala];
     const velocidad = this.ultimaMuneca ? Math.hypot(muneca[0] - this.ultimaMuneca[0], muneca[1] - this.ultimaMuneca[1]) : Infinity;
     this.ultimaMuneca = muneca;
