@@ -55,3 +55,10 @@ test("una glosa sin animación se deletrea y recuerda su glosa", () => {
   assert.equal(tokens[0].tipo, "glosa");
   assert.deepEqual(tokens[1], { tipo: "deletreo", texto: "cocino", letras: [..."COCINO"], glosa: "COCINAR" });
 });
+
+test("playera no es CAMISA: son señas distintas y se deletrea", () => {
+  const [mi, prenda] = textoAGlosas("mi playera", diccionario);
+  assert.equal(mi.glosa, "YO");
+  assert.equal(prenda.tipo, "deletreo");
+  assert.equal(textoAGlosas("camisa", diccionario)[0].glosa, "CAMISA");
+});
