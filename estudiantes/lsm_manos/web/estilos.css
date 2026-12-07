@@ -82,18 +82,6 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 #estado { color: var(--suave); font-size: 0.9rem; }
 
-#mejores { list-style: none; padding: 0; margin: 0; }
-
-#mejores li {
-  display: grid;
-  grid-template-columns: 3ch 1fr 6ch;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-
-#mejores li:first-child .letra { font-size: 2.4rem; }
-.letra { font-size: 1.6rem; font-weight: 700; text-align: center; }
 .barra { height: 10px; border-radius: 5px; background: var(--borde); overflow: hidden; }
 .barra span { display: block; height: 100%; background: var(--acento); }
 .porcentaje { text-align: right; font-variant-numeric: tabular-nums; color: var(--suave); }

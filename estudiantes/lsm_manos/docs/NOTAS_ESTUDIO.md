@@ -812,3 +812,64 @@ Al revés no sería justo, porque el canal seguiría llegando con las manos conf
 prueba conviene validación nueva (otras personas grabando, N2): preguntarle dos veces lo mismo a las
 mismas sesiones de T5 la va gastando.
 
+## N3 · ¿Cuánto ayuda adaptar, y cuánto nos reconoce la receta de P9? (2026-12-07)
+
+Es medición, no decide la receta. Datos: solo el dataset propio anterior (`datos/secuencias_propias.npz`): p1 con 270
+señas de 27 glosas y p2 con 230 de 23 que p1 también grabó; 10 repeticiones seguidas por glosa. No se usó ninguna sesión
+p4, ni la validación de T5, ni uaemex-10/11. Los scripts fallan si llega una sesión p4 (uaemex-10/11 se siguen quitando
+antes de entrenar). La validación no la puede detectar el código, porque son las mismas personas; por eso los dos JSON
+guardan la huella sha256 de cada archivo y las 9 sesiones que entraron (5 de p1 y 4 de p2, hasta el 3 de diciembre).
+Ninguna es de las de la validación (p1 el 5 de diciembre, p2 el 6).
+
+Qué glosas se cubren: la lista vigente del grabador (T5, `web/grabar.js`) tiene 39, y las 27 del dataset propio están
+todas en ella, así que P4 y P1 cubren 27 de 39. Las 12 restantes (BUENOS-DIAS, BUENAS-TARDES, BUENAS-NOCHES, GRACIAS,
+POR-FAVOR, NOS-VEMOS, COMO-PREGUNTA, SORDO, BONITO, ALTO, GORDO y DELGADO) solo están en la validación de T5 (11 de ellas,
+según P14) o en p4 (todas menos COMO-PREGUNTA, que tampoco tiene p2, según la bitácora): por eso no se midieron. Las «43
+glosas» del pedido eran la lista anterior (`resultados/simulacion_vivo_vocabulario_t5.json`). El dataset propio trae 7 de
+ellas, y 26 (NOSOTROS, USTEDES, ELLOS, AYUDAR, BUSCAR, JUGAR, ESCUCHAR, OLVIDAR, HACER, LIMPIAR, CERRAR, ESCRIBIR, LEER,
+AMAR, FAMILIA, HERMANA, ESCUELA, CASA, BAÑO, COMIDA, DOCTOR, MAESTRO, HOSPITAL, DIA, SEMANA y LENGUA-DE-SEÑAS) no las ha
+grabado nadie del equipo con webcam: para esas no faltan permisos, faltan datos.
+
+**P4: adaptar el modelo de la página** (`p4_adaptacion.py --pagina` → `resultados/p4_adaptacion_pagina.json`). Se volvió
+a correr y la curva sale igual que el 3 de diciembre; ahora cuenta también celdas y prueba entre personas. Top-1
+compitiendo solo entre las glosas de cada persona (la referencia justa: la adaptación solo ve esas), media de p1 y p2:
+
+| ejemplos por glosa | 0 | 1 | 2 | 5 |
+|---|---|---|---|---|
+| top-1 entre sus glosas | 0.403 | 0.767 | 0.854 | 0.902 |
+
+- Con 1 ejemplo mejoran 32 de las 50 celdas persona × glosa y empeoran 13 (p < 0.001).
+- Adaptando con todas las señas de la **otra** persona, en las 23 glosas que comparten (entre esas glosas): p2 pasa de
+  0.426 a 0.752 y p1 de 0.378 a 0.717.
+- Las glosas que no se adaptaron **empeoran**: adaptando con p2, las 40 señas de p1 de ABUELO, HERMANO, MAMA y PAPA bajan
+  de 0.200 a 0.125 (entre las 280), y el 40 % se contesta con una glosa de p2 (sin adaptar, ninguna). Son 4 celdas de
+  una sola persona.
+
+**P1 con la receta de P9** (`p1_reconocimiento.py --recortes --personas` → `resultados/p1_propios_p9.json`). Se entrena
+la receta de la página con UAEMex 01–09 (3 extracciones), ITESO y la otra persona propia, y se prueba en la que queda
+fuera, entre las 280 glosas. Se compara seña por seña con la misma receta sin nadie del dataset propio (la base de P13):
+
+| | sin webcam al entrenar | con la otra persona |
+|---|---|---|
+| p1 | 0.204 | 0.622 |
+| p2 | 0.213 | 0.713 |
+
+En celdas, 35 de 50 mejoran y ninguna empeora (p < 0.001). Pero la mejora está solo en las glosas que la otra persona
+grabó (p1: 0.204 → 0.691); en las 4 que no grabó (ABUELO, HERMANO, MAMA, PAPA), 0.200 → 0.225.
+
+Qué significa: lo que más falta es ver cada glosa hecha con webcam. Al **reentrenar**, una sola persona más que la grabe
+sube a otra de ~0.2 a ~0.7 en esa glosa, entre las 280; las glosas que nadie más grabó casi no cambian. Al **adaptar**
+con las señas de otra persona, entre las glosas adaptadas sube de 0.38–0.43 a 0.72–0.75, pero las que no se adaptaron
+pierden contra las adaptadas. Es lo mismo que vio P14 con el CICESE: la mejora se queda en las glosas que se ven con
+webcam. Ojo: son 2 personas, las repeticiones son seguidas (adaptar con la propia persona es optimista) y casi todas las
+glosas son meses y días.
+
+Qué se puede comparar: P1 nuevo contra la base de P13, sí (misma receta, mismas 500 señas, 280 glosas). P4 sin adaptar
+(0.213 entre 280) es casi lo mismo, pero en 250 de esas señas por semilla. No se comparan con el piloto viejo de P1 y P4
+(4 glosas), ni con UAEMex 07–09 (0.309: fotos y otras personas), ni con P14 (la validación de T5, otras glosas). Adaptar
+con la otra persona no es lo mismo que reentrenar con ella: entre sus glosas da parecido, pero la página adaptada empuja
+las demás hacia las glosas adaptadas; al reentrenar no se vio eso (0.200 → 0.225, también 4 celdas). Los pliegues de UAEMex de P1 no se corrieron: dirían si conviene
+entrenar con el dataset propio, y eso es decidir la receta.
+
+Pregunta: ¿por qué adaptar con las señas de la otra persona sirve para separar lo que es «de la persona» de lo que es
+«de la cámara»?
