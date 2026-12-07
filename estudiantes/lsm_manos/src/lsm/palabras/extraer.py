@@ -64,6 +64,8 @@ class Muestra:
     archivos: tuple  # fotos en orden, o un solo video
     recorte: tuple = None  # (x0, y0, x1, y1) en fracciones del cuadro: solo la persona
     tramo: tuple = None  # (t_inicio, t_fin) en segundos: solo la seña
+    tapar: tuple = ()  # cajas (x0, y0, x1, y1) en fracciones del cuadro que se pintan antes de MediaPipe
+    manos_juntas: bool = False  # canal: la seña lleva una mano encima de la otra (acomodar_manos)
 
 
 def muestras_uaemex(raiz):
@@ -149,8 +151,23 @@ def muestras_canal(manifiesto, carpeta=CARPETA_CANAL):
         for n, s in enumerate(v["senas"]):
             video = carpeta / f"{v['id']}.mp4"
             muestras.append(Muestra("canal", s["glosa"], v["interprete"], f"{v['id']}/{n:02d}", (video,), caja,
-                                    (s["t_inicio"], s["t_fin"])))
+                                    (s["t_inicio"], s["t_fin"]), tuple(tuple(c) for c in s.get("tapar", ())),
+                                    bool(s.get("manos_juntas", False))))
     return muestras
+
+
+def tapar(bgr, cajas):
+    """Copia del cuadro con cada caja (x0, y0, x1, y1), en fracciones, pintada de gris. Es para los
+    dibujos que el video pone junto a la persona: en PIES del canal, el dibujo de un pie con color de piel
+    que MediaPipe toma por mano. Como busca máximo dos manos, el dibujo le quitaba el lugar a la segunda
+    mano real (salía en todos los cuadros), y acomodar_manos lo quitaba después, ya sin la otra mano."""
+    if not cajas:
+        return bgr
+    bgr = bgr.copy()
+    alto, ancho = bgr.shape[:2]
+    for x0, y0, x1, y1 in cajas:
+        bgr[int(round(y0 * alto)):int(round(y1 * alto)), int(round(x0 * ancho)):int(round(x1 * ancho))] = 128
+    return bgr
 
 
 def recortar(bgr, recorte):
@@ -181,6 +198,14 @@ SEPARACION_MINIMA = 0.08  # entre muñecas, en fracción de la imagen: más cerc
 SOLO_PIEL_EN = {"canal"}
 PIEL_MINIMA = 0.5
 PIEL_CR, PIEL_CB, PIEL_Y_MINIMA = (135, 175), (80, 130), 60
+# El rango fijo se midió con los dos primeros videos; en otros videos del canal la imagen tira a azul o a
+# rosa y hasta la cara queda fuera (Interrogativas: 0 % de manos reales pasaban; Días y Meses, 31 %). Por
+# eso un punto también es piel si su color queda a ±PIEL_CERCA_DE_LA_CARA (en Cr y en Cb) del color de las
+# mejillas de ella en ese video (color_de_la_cara). La unión de las dos reglas deja pasar 98–100 % de las
+# manos reales en ocho videos, también las levantadas frente a la ventana que la luz pinta de azul, y
+# ninguna de las 163 manos falsas de la blusa (la más alta llega a 0.49).
+PIEL_CERCA_DE_LA_CARA = 10
+_cara = None  # color (Y, Cr, Cb) de la cara en el video que se está extrayendo
 HUESOS_MANO = [(0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8), (5, 9), (9, 10), (10, 11), (11, 12),
                (9, 13), (13, 14), (14, 15), (15, 16), (13, 17), (17, 18), (18, 19), (19, 20), (0, 17)]
 # Y después, por seña (acomodar_manos): una mano que queda lejos de las dos muñecas del cuerpo cuando la
@@ -231,7 +256,7 @@ def puntos_de_cuadro(rgb, tiempo_ms=None):
     if _recortes and tiempo_ms is None and len(detectadas) < 2:
         detectadas += manos_en_recortes(rgb, manos_det, detectadas)
     if _solo_piel:
-        detectadas = [(mano, mundo) for mano, mundo in detectadas if fraccion_de_piel(rgb, mano) >= PIEL_MINIMA]
+        detectadas = [(mano, mundo) for mano, mundo in detectadas if fraccion_de_piel(rgb, mano, _cara) >= PIEL_MINIMA]
     manos = np.full((2, 21, 3), np.nan, np.float32)
     manos_3d = np.full((2, 21, 3), np.nan, np.float32)
     for mano, mundo in detectadas:
@@ -240,8 +265,9 @@ def puntos_de_cuadro(rgb, tiempo_ms=None):
     return cuerpo, manos, cuerpo_3d, manos_3d
 
 
-def fraccion_de_piel(rgb, mano):
-    """Fracción de puntos sobre los huesos de la mano (5 por hueso) con color de piel en YCrCb."""
+def fraccion_de_piel(rgb, mano, cara=None):
+    """Fracción de puntos sobre los huesos de la mano (5 por hueso) con color de piel en YCrCb: dentro del
+    rango fijo o, si se da `cara` (Y, Cr, Cb), cerca del color de la cara."""
     alto, ancho = rgb.shape[:2]
     ycc = cv2.cvtColor(np.ascontiguousarray(rgb), cv2.COLOR_RGB2YCrCb)
     t = np.linspace(0, 1, 5)[:, None]
@@ -249,8 +275,40 @@ def fraccion_de_piel(rgb, mano):
     x = np.clip((puntos[:, 0] * ancho).astype(int), 0, ancho - 1)
     y = np.clip((puntos[:, 1] * alto).astype(int), 0, alto - 1)
     Y, cr, cb = ycc[y, x].T.astype(int)
-    piel = (cr >= PIEL_CR[0]) & (cr <= PIEL_CR[1]) & (cb >= PIEL_CB[0]) & (cb <= PIEL_CB[1]) & (Y > PIEL_Y_MINIMA)
-    return float(piel.mean())
+    piel = (cr >= PIEL_CR[0]) & (cr <= PIEL_CR[1]) & (cb >= PIEL_CB[0]) & (cb <= PIEL_CB[1])
+    if cara is not None:
+        piel |= (np.abs(cr - cara[1]) <= PIEL_CERCA_DE_LA_CARA) & (np.abs(cb - cara[2]) <= PIEL_CERCA_DE_LA_CARA)
+    return float((piel & (Y > PIEL_Y_MINIMA)).mean())
+
+
+_pose_imagen = None
+
+
+def color_de_la_cara(video, t_inicio, t_fin, muestras=8):
+    """Mediana (Y, Cr, Cb) de las dos mejillas (entre el ojo y la comisura de cada lado, lejos de la nariz,
+    que la mano suele tapar) en `muestras` cuadros del tramo; None si la pose no ve la cara."""
+    global _pose_imagen
+    if _pose_imagen is None:
+        _pose_imagen = vision.PoseLandmarker.create_from_options(vision.PoseLandmarkerOptions(
+            base_options=BaseOptions(model_asset_path=str(MODELO_CUERPO)), running_mode=vision.RunningMode.IMAGE))
+    cap = cv2.VideoCapture(str(video))
+    colores = []
+    for t in np.linspace(t_inicio, t_fin, muestras):
+        cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000)
+        ok, bgr = cap.read()
+        if not ok:
+            continue
+        r = _pose_imagen.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))))
+        if not r.pose_landmarks:
+            continue
+        lm, (alto, ancho) = r.pose_landmarks[0], bgr.shape[:2]
+        for ojo, boca in ((2, 9), (5, 10)):
+            x, y = int((lm[ojo].x + lm[boca].x) / 2 * ancho), int((lm[ojo].y + lm[boca].y) / 2 * alto)
+            parche = bgr[max(0, y - 3):y + 4, max(0, x - 3):x + 4]
+            if parche.size:
+                colores.append(np.median(cv2.cvtColor(parche, cv2.COLOR_BGR2YCrCb).reshape(-1, 3), axis=0))
+    cap.release()
+    return np.median(colores, axis=0) if colores else None
 
 
 def _muneca_visible(cuerpo, brazo):
@@ -258,8 +316,14 @@ def _muneca_visible(cuerpo, brazo):
     return bool(np.isfinite(w[:2]).all() and 0 <= w[0] <= 1 and 0 <= w[1] <= 1 and w[3] >= MUNECA_VISIBLE)
 
 
-def acomodar_manos(cuerpo, manos, manos_3d, aspecto, dominante=DOMINANTE_CANAL, lejos=LEJOS_DE_LAS_MUNECAS):
-    """Copias de `manos` y `manos_3d` (F, 2, 21, 3) con las reglas de arriba, cuadro por cuadro."""
+def acomodar_manos(cuerpo, manos, manos_3d, aspecto, dominante=DOMINANTE_CANAL, lejos=LEJOS_DE_LAS_MUNECAS,
+                   manos_juntas=False):
+    """Copias de `manos` y `manos_3d` (F, 2, 21, 3) con las reglas de arriba, cuadro por cuadro. Con
+    `manos_juntas` (marcado a mano en el manifiesto, p. ej. PIES: una mano sobre la otra) no se aplica la
+    regla de las encimadas: ahí dos manos reales tienen los centros a menos de media palma. En las 268
+    señas del canal la distancia punto a punto de los pares que esa regla quita va de 0.22 a 1.96 palmas,
+    sin un corte limpio entre «la misma mano dos veces» y «dos manos encimadas», así que no se cambió la
+    regla para todas."""
     manos, manos_3d = manos.copy(), manos_3d.copy()
     a = np.array([aspecto, 1.0])
     hombros = np.linalg.norm((cuerpo[:, 11, :2] - cuerpo[:, 12, :2]) * a, axis=1)
@@ -275,7 +339,7 @@ def acomodar_manos(cuerpo, manos, manos_3d, aspecto, dominante=DOMINANTE_CANAL, 
                 d = min(np.linalg.norm((manos[f, s, 0, :2] - cuerpo[f, (MUNECA_IZQ, MUNECA_DER)[b], :2]) * a) for b in (0, 1))
                 if d / ancho > lejos:
                     quitar(f, s)
-        if len(vistas()) == 2:
+        if len(vistas()) == 2 and not manos_juntas:
             palma = np.mean([np.linalg.norm((manos[f, s, 9, :2] - manos[f, s, 0, :2]) * a) for s in (0, 1)])
             centros = [manos[f, s, :, :2].mean(axis=0) * a for s in (0, 1)]
             if np.linalg.norm(centros[0] - centros[1]) < ENCIMADAS * palma:
@@ -349,7 +413,9 @@ def procesar(muestra):
             tiempo = int(1000 * i / FPS_ITESO) if _fotos_como_video else None
             cuadros.append(puntos_de_cuadro(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), tiempo))
     else:
+        global _cara
         _iniciar("video", _confianza_manos, solo_piel=muestra.dataset in SOLO_PIEL_EN)  # detectores nuevos por video
+        _cara = color_de_la_cara(muestra.archivos[0], *muestra.tramo) if muestra.dataset in SOLO_PIEL_EN and muestra.tramo else None
         cap = cv2.VideoCapture(str(muestra.archivos[0]))
         fps = cap.get(cv2.CAP_PROP_FPS) or 30
         paso = max(1, round(fps / FPS_ITESO))
@@ -359,9 +425,11 @@ def procesar(muestra):
             if not ok:
                 break
             t = i / fps
+            if muestra.tramo and t > muestra.tramo[1] + 1e-6:
+                break  # el resto del video ya no es de esta seña (en el canal, cada video trae muchas)
             fuera = muestra.tramo and not (muestra.tramo[0] - 1e-6 <= t <= muestra.tramo[1] + 1e-6)
             if i % paso == 0 and not fuera:
-                bgr = reducir(recortar(bgr, muestra.recorte))
+                bgr = reducir(recortar(tapar(bgr, muestra.tapar), muestra.recorte))
                 aspecto = bgr.shape[1] / bgr.shape[0]
                 cuadros.append(puntos_de_cuadro(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), int(1000 * i / fps)))
             i += 1
@@ -370,7 +438,8 @@ def procesar(muestra):
         return muestra, None
     campos = [np.stack(c) for c in zip(*cuadros)]
     if muestra.dataset in SOLO_PIEL_EN:
-        campos[1], campos[3] = acomodar_manos(campos[0], campos[1], campos[3], aspecto)
+        campos[1], campos[3] = acomodar_manos(campos[0], campos[1], campos[3], aspecto,
+                                              manos_juntas=muestra.manos_juntas)
     return muestra, (campos, aspecto)
 
 
