@@ -767,6 +767,829 @@ movimiento: le enseñó esas palabras con más personas.
 
 Pregunta: si la mejora está solo en las 5 glosas que trae el CICESE, ¿qué datos harían falta para mejorar las demás?
 
+## N17 · Tabla para señalar en el avatar (2026-12-06)
+
+#### Qué hace
+
+`web/senalar.js` le dice al avatar, por glosa, a qué parte del cuerpo llega el dedo o hacia dónde apunta el índice. Hace falta porque la profundidad de MediaPipe se inventa: en los clips el dedo que «toca» la oreja queda de 10 a 20 cm delante de la cara. Además, el índice que apunta a la cámara sale acortado y torcido: en los pronombres del canal se desvía de 70 a 100°.
+
+La tabla **no reemplaza el clip, lo corrige**:
+
+- El clip da el ritmo, la forma de la mano y la ida y vuelta.
+- La tabla da el lugar: a dónde llega el punto de contacto, o hacia dónde apunta el índice.
+- La ventana de la corrección se busca en los datos vistos de frente (x, y):
+  - Al **tocar**, son los cuadros más cercanos a la parte del cuerpo.
+  - Al **señalar en el aire**, es el tramo en que la muñeca se sostiene quieta del lado del lugar.
+  - En un **barrido**, es el tramo en que la mano está arriba.
+- Las rampas son suaves y duran lo que pidan dos topes por segundo (no por cuadro dibujado): 360 °/s de giro y 0.3 m/s de acercamiento.
+- **La corrección vale 0 en el primer y el último cuadro del clip.** Así las transiciones de la página (desde el reposo, desde otra glosa o hacia una letra) salen y llegan a los cuadros de los datos, igual que sin tabla. Si las rampas no caben, la ventana se acorta (a lo más 40 %) y lo que todavía no cabe se le quita a la rampa, que entonces pasa los topes por segundo. Pasa en casi todos los clips del canal, que empiezan o terminan con la mano ya en su lugar: TU tenía la ventana en los cuadros 3 a 35 y ahora en 11 a 30.
+- **La corrección se calcula una vez, en el tiempo del clip, y queda en los cuadros** (la mano girada y cuánto se mueve la muñeca, `desplazamientos`). Al dibujar solo se interpola: la muñeca se mueve antes de poner el codo, sin pasar del 98 % del alcance del brazo, y el codo usa los largos de hueso de los datos. La muñeca dibujada ya no depende de los fps de la pantalla ni de la velocidad.
+- **Con peso 0 el avatar queda exactamente igual que antes.**
+- La tabla solo corrige clips de un **origen con que se probó**: los cortes del canal y, uno por uno, los clips de otras fuentes que se midieron (campo `origenes` de la entrada). Con el `modelos/animaciones.json` publicado, BOCA (foto de UAEMex) y ELLA (grabación propia) no se corrigen (ver «Límites»).
+
+| Seña | Cómo es en la tabla |
+|---|---|
+| OREJAS, NARIZ, BOCA | El índice toca la parte, a 1 mm. En la oreja, la mano llega por delante y desde abajo. |
+| OJOS | El índice queda bajo el ojo, a 1 cm. |
+| YO | El índice toca el centro del pecho y la muñeca queda afuera y abajo. |
+| TU, EL | La mano gira sobre la muñeca para que el índice (p5→p8) apunte a quien está enfrente, a la altura del pecho (TU), o al frente en diagonal, del lado de la mano (EL). |
+| ELLA | Dos fases: primero señala como EL y luego el índice toca la barbilla. |
+| ELLOS, ELLAS | Barrido corto hacia el lado de la mano. |
+| USTEDES | Barrido del frente hacia el lado de la mano. |
+| NOSOTROS | El índice traza un arco sobre el pecho, de un hombro al otro. El clip (fotos de UAEMex) solo da el tiempo. La mano va con el índice hacia el pecho y no gira como en las fotos. |
+
+En las señas con índice, si en los datos el índice sale doblado, la mano toma la forma de la letra D. En una mano izquierda (seña reflejada) la D se refleja antes de ponerla. Dentro de la ventana, la D gira para que su índice apunte como el de los datos; en los bordes del clip queda en el marco de la mano de los datos.
+
+Al apuntar, si con la muñeca de los datos no se puede apuntar sin doblarla más de 50°, la muñeca se acerca hacia donde quedaría con el brazo apuntando. Pasa en el canal, donde la mano sale a la altura de la barbilla. Se acerca lo justo, con la misma fracción en toda la ventana.
+
+Dentro de la ventana, la orientación de la mano la da la tabla y no cada cuadro de los datos. Así no se ven los volteos de MediaPipe.
+
+Al calcular cada cuadro, el punto que toca se lleva a su lugar, la mano se saca de las piezas de la cabeza y del torso, la muñeca se acerca al alcance del brazo y se pone el codo con `limitarMuneca`. Lo que `limitarMuneca` gira la mano se hace a medias y sobre el punto de contacto, y se repite hasta que la punta queda en su lugar. Así la cabeza se revisa antes de poner el codo, y el codo acompaña a la muñeca.
+
+La tabla también cambia la revisión de la cabeza (paso 2a del plan): el elipsoide único se cambió por las piezas que se dibujan (cráneo, mentón, nariz, orejas y cabello), y la cabeza se revisa otra vez al final. Las medidas de la cabeza, el torso y los dedos están en un solo lugar, `web/cuerpo.js`: `avatar.js` dibuja con ellas y `senalar.js` toca con ellas.
+
+#### Cómo se mide
+
+Sin navegador, con las funciones reales de `avatar.js` (`herramientas/avatar_sin_navegador.mjs`), a 60 cuadros por segundo:
+
+```
+node herramientas/medir_avatar.mjs <carpeta con web/> <animaciones.json> salida.json [GLOSAS]
+```
+
+Mide en los cuadros de la ventana (peso 1):
+
+- A cuántos mm de la piel queda la punta (en la cabeza, por piezas; en el pecho, con el perfil del torso).
+- Cuántos grados se desvía el índice del lugar.
+- Cuánto se mete la mano en el torso.
+
+En toda la línea de tiempo de cada glosa mide, **por separado en las tres fases** (la transición desde el reposo, el clip y el regreso al reposo):
+
+- El giro de la mano.
+- La velocidad del codo y de la muñeca.
+- El largo del antebrazo dibujado entre el de los datos.
+
+Las glosas de la tabla se dibujan también a 30 y 120 cuadros por segundo. Se compara la muñeca en los mismos instantes.
+
+Además mide tres frases con la línea de tiempo real (`construirLinea`):
+
+- una con deletreo y glosas de la tabla;
+- una de control;
+- una de glosas de la tabla seguidas (NARIZ, YO, OJOS, NOSOTROS, ELLA, YO, NARIZ, ELLA, OJOS), que termina en OJOS.
+
+Una huella de las posiciones dibujadas dice si algo cambió.
+
+El «antes» es una copia de `web/` de main, medida con la misma herramienta.
+
+Las pruebas están en `tests/web/senalar.test.mjs`, con clips sintéticos de `tests/web/sinteticos.mjs`. Una prueba compara el avatar de la rama, con la tabla apagada, con la huella guardada de main (`tests/web/fixtures/huella_avatar_sin_tabla.json`, que se hace con `herramientas/huella_avatar.mjs`). Con `LSM_ANIMACIONES=<animaciones.json>` corren también sobre los datos de verdad.
+
+#### Números
+
+Medidos con el `animaciones.json` con los clips del canal (270 glosas). Las tres cifras de cada celda son mínimo / mediana / máximo en los cuadros de la ventana.
+
+| Glosa | Antes | Después |
+|---|---|---|
+| OREJAS (piel, mm) | 116 / 123 / 145 | 0.9 / 1 / 1.8 |
+| NARIZ | 102 / 109 / 116 | 0.9 / 1 / 1 |
+| BOCA | 109 / 109 / 110 | 1 / 1 / 1 |
+| OJOS | 148 / 149 / 153 | 11 / 11 / 12 |
+| YO | 30 / 40 / 84 | 1.6 / 1.6 / 1.6 |
+| ELLA, barbilla | 170 / 187 / 188 | 1 / 1 / 2 |
+| NOSOTROS, arco | 211 / — / — | −2.5 / 0.4 / 12.6 |
+| TU (índice, °) | 86 / 91 / 113 | 0.1 / 0.4 / 0.6 |
+| EL | 77 / 79 / 131 | 3 / 3.7 / 4.6 |
+| ELLA, señalar | 59 / 68 / 70 | 3.2 / 4.2 / 4.8 |
+| ELLOS / ELLAS | 93 / 97 / 117 | 1.9 / 7.3 / 8.1 |
+| USTEDES | 40 / 82 / 118 | 0 / 0.7 / 6.9 |
+
+«—» quiere decir que la punta queda arriba del torso, fuera de su perfil. Al apuntar, el 100 % de los cuadros de la ventana queda a menos de 15°. Las ventanas son las ya acortadas para que las rampas quepan en el clip: BOCA tiene 3 cuadros, OREJAS 5 y TU 20.
+
+**Lo que no cambia:**
+
+- **Transiciones.** En las 12 glosas de la tabla, la transición desde el reposo y el regreso al reposo son las de antes (giro, codo y muñeca iguales). Por ejemplo, NARIZ vuelve al reposo a 448 °/s con el codo a 0.66 m/s, y OJOS a 429 °/s y 0.77 m/s. En la frase de glosas de la tabla seguidas, las transiciones también son iguales a las de antes.
+- **Antebrazo.** En ninguna glosa la tabla estira el antebrazo dibujado. Sin la tabla ya hay 56 glosas que lo estiran más de 2 %, porque en los datos la muñeca queda más lejos que el largo del brazo (paso 3 del plan). Esas 56 siguen igual.
+- **fps.** La muñeca de las 12 glosas de la tabla sale igual (0 mm de diferencia) a 30, 60 y 120 cuadros por segundo.
+- **Peso 0.** Con la tabla apagada y el elipsoide de antes, las 270 glosas y las tres frases salen idénticas a main.
+- **Piezas de la cabeza, con la tabla apagada.** Cambia lo dibujado en 5 glosas: BOMBERO (4 cuadros de 162), CIEGO (11), DERECHA (16 de 218), MORELOS (20) y TECHO (65). Sus métricas cambian así:
+  - `glosas_hunde_3mm` baja de 2 a 0 (CIEGO 8.5 mm y DERECHA 5.2 mm).
+  - La muñeca de TECHO baja de 1.15 a 0.92 m/s.
+  - El antebrazo de MORELOS se estiraba ×1.006 y ahora ×1.000.
+- **Control.** La frase de control (GRACIAS, deletreo L-S-M, AYUDAR, CASA, HACER) sale idéntica.
+- **Letras.** En la frase con deletreo y glosas de la tabla (HOLA, YO, TU, ANA, OREJAS, ELLA, SI), las letras sostenidas quedan idénticas (mano y codo a 0 mm). Cambia el paso a la letra que sigue a TU y a ELLA (130 de 279 cuadros de letra son idénticos): esas glosas terminan con la forma de la D.
+- **Resumen.** Brazos con el codo a más de 3 m/s, por fase (transición / clip / regreso): 7 / 0 / 1, igual que antes. Con la muñeca a más de 3 m/s: 57 / 29 / 2. Con giros de más de 3,000 °/s: 4 / 25 / 3. `codo_vel_max_p95` pasa de 1.99 a 2.00.
+
+**El giro de la mano en el clip** (°/s máximos, brazo derecho):
+
+| Glosa | Antes | Después |
+|---|---|---|
+| ELLOS | 743 | 688 |
+| NOSOTROS | 902 | 716 |
+| ELLA | 4,311 | 3,823 |
+| EL | 499 | 518 |
+| TU | 622 | 713 |
+| YO | 589 | 696 |
+| USTEDES | 634 | 766 |
+| NARIZ | 187 | 334 |
+
+La muñeca doblada más de 70° baja en USTEDES (del 24 % de los cuadros al 2 %) y en NOSOTROS (del 12 al 7 %). En YO sube de 0 a 20 %, porque es la orientación de la tabla; `limitarMuneca` la acota y la punta llega a 1.6 mm.
+
+**Lo que empeora:**
+
+- La velocidad del codo dentro del clip, en m/s:
+
+  | Glosa | Antes | Después |
+  |---|---|---|
+  | OREJAS | 0.72 | 1.02 |
+  | NARIZ | 0.79 | 1.43 |
+  | BOCA | 0.87 | 1.10 |
+  | YO | 1.09 | 1.33 |
+  | ELLA | 2.61 | 2.87 |
+  | NOSOTROS | 1.72 | 2.86 |
+
+  El codo se desliza a lo más 6° por cuadro dibujado (paso 3 del plan). En TU, EL, USTEDES y ELLOS queda igual o baja.
+- NOSOTROS, al empezar el arco (delante del hombro de la mano): con el índice hacia el pecho, ningún codo deja la muñeca doblada menos de 70°. `limitarMuneca` gira la mano y la punta se separa del pecho hasta 12.6 mm por un par de cuadros. Entre dos cuadros del clip, la punta también corta la curva del pecho: se mete hasta 2.5 mm, y la mano hasta 6.2 mm.
+- En ELLA, el pico de giro (3,823 °/s) cae en los cuadros 20-21 del clip, en que MediaPipe pone la mano en el pecho. Hay que limpiar esos cuadros en los datos.
+- Crear el avatar tarda más en node: de 164 a 375 ms con todas las glosas. Lo que más tarda es NOSOTROS (35 ms) y YO (25 ms), porque la vuelta que pone la punta, la cabeza y el codo se repite hasta 24 veces por cuadro del clip.
+
+#### Con el `modelos/animaciones.json` publicado
+
+Ese archivo no trae los clips del canal. Con el filtro de origen se corrigen:
+
+| Glosa | Clip | Antes | Después |
+|---|---|---|---|
+| YO (piel, mm) | grabación propia (p2) | 30 / 40 / 84 | 1.6 / 1.6 / 1.6 |
+| OREJAS | UAEMex | 213 / 217 / 218 | 1 / 1 / 2.7 |
+| TU (índice, °) | grabación propia (p4) | 6.2 / 19 / 30 | 0 / 0.3 / 3 |
+| EL | grabación propia (p4) | 140 / 144 / 150 | 3.1 / 4.7 / 7.2 |
+| ELLOS | UAEMex | 51 / 93 / 154 | 0.5 / 5.6 / 8.8 |
+| USTEDES | UAEMex | 61 / 93 / 129 | 0.3 / 3.1 / 13.9 |
+
+BOCA y ELLA no se corrigen. Medidas con `CUALQUIER_ORIGEN=1` quedarían así:
+
+- BOCA (UAEMex): la punta se queda a 4.1 / 4.8 / 6.2 mm de la boca.
+- ELLA (grabación propia, p4): la punta se queda a 1 / 26 / 28 mm de la barbilla, y la mano se mete 6 mm en el torso.
+
+#### Límites
+
+- El torso se mide con su perfil hasta la altura de los hombros. Solo la tabla saca del torso las manos que corrige; ni el torso ni el cuello empujan las demás (paso 3 del plan).
+- El codo sigue deslizándose por cuadro dibujado (`codoNatural`, 6° por cuadro). Con la tabla, la muñeca ya no depende de eso, pero el codo dibujado sí cambia un poco con los fps. Eso es el paso 3 del plan.
+- Las transiciones de la página siguen sin topes por segundo (eso es el plan de giros y el solucionador, pasos 1 y 3). Como la tabla vale 0 en los bordes del clip, no las cambia.
+
+## N18 · Límites del avatar (2026-12-07)
+
+Tiene dos partes: **la mano** (puntos 1 y 2 de lo que pidió la integrante) y, más abajo, **que nada se atraviese y los largos fijos de los huesos** (punto 3 y la crítica 3).
+
+#### Qué se pidió
+
+1. «Que sepa qué hacer si detecta un giro de 360»: ningún giro de la mano sobre el antebrazo que una persona no pueda hacer (pronación–supinación de unos 160–180° en total), venga de donde venga el clip.
+2. «Atrofia sus deditos y parece que tiene la muñeca caída»: topes humanos por dirección para la muñeca (antes era un cono parejo de 70° en `limitarMuneca`) y control de los dedos (rangos, velocidad máxima y, cuando los datos no son confiables, una mano relajada) sin aplanar las formas que importan.
+
+#### Qué hace
+
+Todo está en `web/limites.js` (sin three.js). `avatar.js` lo llama en tres lugares: al preparar el clip, al mezclar poses y al dibujar.
+
+**La mano en tres partes respecto al antebrazo**, cada una con su tope:
+
+| Parte | Eje | Tope |
+|---|---|---|
+| Giro del antebrazo (pronación / supinación) | el antebrazo; 0 = pulgar hacia el hombro, como al dar la mano | 85° / 90° |
+| Doblez hacia la palma / hacia el dorso | meñique → índice de la mano | 75° / 65° |
+| Doblez de lado, hacia el pulgar / hacia el meñique | la normal de la palma | 20° / 30° |
+
+- Es `mano = antebrazo · Ry(giro) · Rx(palma) · Rz(lado)`, con el lado en (−90°, 90°].
+- El doblez se lleva a una elipse por cuadrante (palma o dorso × pulgar o meñique). Así doblar en diagonal tiene un tope menor que la suma, y la regla es la misma en todos los ángulos: no hay un ángulo donde cambie de regla (punto 5 de la crítica).
+- Con el codo casi recto el giro neutro casi no existe, y el hombro también gira la mano. Por eso el tope del giro se abre poco a poco entre 20° y 8° de flexión del codo.
+- Con la mano doblada cerca de 90° hacia la palma o el dorso, el giro y el doblez de lado giran casi sobre el mismo eje. Ahí se toma el giro del plan, pasando poco a poco. Solo pasa fuera de los topes del doblez.
+- Sin memoria del cuadro anterior: la «guía» (el plan del clip) dice de qué lado está la mano cuando una medida da casi media vuelta. El único brinco posible está justo enfrente de la guía, a 180° del plan.
+
+**El giro, planeado por clip** (`planearMano`), como el prototipo de giros:
+
+- Programación dinámica sobre una rejilla de giros de 5° en todo el clip. El costo de cada giro es el error que queda **después de los topes**, con la palma de los datos o volteada (el volteo de MediaPipe cuesta como 40° de error). Además cuenta un poco el gusto por el giro neutro y la suavidad.
+- Lo más que cambia de un cuadro al siguiente es 720 °/s por el tiempo del clip, no por cuadro dibujado.
+- La confianza solo se usa al planear: vale 0 en las copias de `rellenarManos` (la mano no se vio), y baja con el codo casi recto y con la muñeca doblada más de 110° (la mano cortada en el borde del video sale de cabeza).
+- Con el giro planeado, el doblez es el que deja los dedos apuntando como en los datos, de un solo lado en todo el clip, dentro de su elipse. En los cuadros con poca confianza se toma el de los vistos cercanos.
+- Se hace dos veces: primero con el codo que pone la página con las manos de los datos, luego con el que pondrá con las manos ya planeadas.
+
+**El codo ayuda.** `codoNatural` recibe `excesoDeMano`: cuánto quedaría la mano fuera de sus topes con cada codo posible. El codo se acomoda antes que torcer la mano, como hace una persona, que mueve el hombro.
+
+**Los dedos, planeados por clip** (`planearDedos`). `anatomizar` se partió en `angulosDeMano` y `manoConAngulos`, sin cambiar su resultado (diferencia de 2.6·10⁻¹⁵ m en 12,498 manos).
+
+- **Rangos por articulación:** los de `LIMITES`, como antes.
+- **Velocidad máxima:** 720 °/s por articulación, en el tiempo del clip. Se reparte entre los dos cuadros vecinos, sin retrasar la seña.
+- **Confianza de la forma.** Baja si:
+  - hubo que recortar mucho los datos para meterlos en los rangos (40° a 110° en total),
+  - un ángulo se aparta de la mediana de sus ±2 vecinos (25° a 60°): es un cambio que va y regresa,
+  - la mano se ve de canto (ancho de nudillos entre largo de palma, de 0.28 a 0.12).
+- **Cuadros poco confiables:** toman la forma de los cuadros confiables cercanos. Solo si no hay ninguno cerca se acercan a la mano relajada. Así no se aplanan las formas de la seña.
+- Las letras del deletreo no pasan por aquí, y los cuadros donde la tabla para señalar toca o apunta no se tocan.
+
+**Transiciones y letras** (`mezclarPlan`, dentro de `mezclarPoses`):
+
+- El giro y el doblez se mezclan como números respecto al antebrazo, así que una transición nunca toma el camino largo respecto al antebrazo. Los dedos también se mezclan como números.
+- El marco del antebrazo de referencia gira de una pose a la otra (slerp). En cada extremo sale la pose tal cual.
+- Al dibujar, `limitarMano` revisa los topes con ese marco, llevado hacia el antebrazo dibujado solo si los dos se parecen (hasta 30° completo, desde 60° nada). Hoy, en las transiciones, el antebrazo de las poses mezcladas se encoge (hasta 5 cm en PIJAMA) y el dibujado apunta a cualquier lado. Seguirlo hacía girar la mano hasta 10,000 °/s. *(Desde la revisión, en las transiciones que arma la página la mano se pone respecto al antebrazo que se dibuja: ver la Parte 3.)*
+- **Las letras conservan su forma y su orientación.** Llevan peso 0 de los topes nuevos y solo el cono de antes. Mezclan con su propio antebrazo, así que cada letra trae su propio giro (punto 1 de la crítica). El reposo también tiene su antebrazo. Su mano cabe en los topes del doblez y, con el codo a 9°, el tope del giro está abierto, así que el reposo no cambia.
+- **Tabla para señalar (N17).** Donde toca, la mano conserva el cono de antes y la tabla decide su orientación. Donde apunta en el aire, el tope de giro sigue. En las rampas se pasa poco a poco. `hornear` usa los mismos topes que el dibujo.
+
+**Una vez por clip.** El plan se calcula la primera vez que se usa la glosa (`planearSiFalta`): mediana de 10 ms y máximo de 24 ms por glosa en node. Planear las 279 al cargar tardaba 5 s, y por eso no se hace. *(En esta parte las glosas de la tabla sí se planeaban al cargar; desde la revisión también se planean al usarlas, porque en un teléfono lento la carga tardaba 2.8 s: ver la Parte 3.)*
+
+**Con `OPCIONES_MANO.activo = false`** el avatar dibuja exactamente lo de antes: la huella guardada de las pruebas sigue igual.
+
+#### Cómo se mide
+
+Sin navegador, con las funciones reales de `avatar.js`, a 60 cuadros por segundo:
+
+```
+node herramientas/medir_mano.mjs <carpeta con web/> <animaciones.json> salida.json --antes <carpeta> [--fps 30,60,120]
+node herramientas/medir_linea.mjs <carpeta con web/> <animaciones.json> salida.json --antes <carpeta>
+node herramientas/medir_avatar.mjs <carpeta con web/> <animaciones.json> salida.json
+```
+
+- `herramientas/mano_medidas.mjs` mide la mano dibujada respecto al antebrazo dibujado, sin usar `limites.js`, así que mide igual el código de antes.
+- El recorrido y la velocidad del giro se miden con la parte de giro de la descomposición giro–balanceo, como `medir_giros` del prototipo, porque no salta con la mano doblada 90°. Solo cuentan los cuadros con el codo doblado más de 25°.
+- Un brazo es «imposible» si su giro recorre más de 180°, si pasa más del 10 % de los cuadros fuera de ±100°, o si gira a más de 720 °/s.
+- `medir_mano` mide por glosa la línea reposo → glosa → reposo y dos frases de la página (glosa → letra A, letra B → glosa). Con `--antes` compara las letras sostenidas (mm) y los ángulos de los dedos en los cuadros del clip.
+- `medir_linea` mide el reposo quieto, una interrupción a media seña y frases con letras (adaptado de `linea_completa` de la revisión del plan).
+- El «antes» es una copia de `web/` de esta rama antes de N18.
+
+#### Números
+
+Las dos animaciones: la del rescate con los clips del canal (279 glosas, 558 brazos) y la publicada (263 glosas, 526 brazos). Cada celda dice antes → después.
+
+**Giros imposibles** (brazos):
+
+| | Rescate: toda la línea | Rescate: clip | Publicada: toda la línea | Publicada: clip |
+|---|---|---|---|---|
+| Brazos imposibles | 295 → 160 | 217 → 68 | 276 → 141 | 244 → 91 |
+| Giro que recorre más de 180° | 191 → 21 | 149 → 9 | 204 → 9 | 180 → 4 |
+| Más del 10 % fuera de ±100° | 150 → 1 | 143 → 1 | 169 → 0 | 168 → 0 |
+| Giro a más de 720 °/s | 283 → 160 | 185 → 65 | 262 → 141 | 211 → 89 |
+| p95 del giro, °/s | 4,727 → 1,156 | 2,701 → 844 | 5,238 → 1,103 | 3,604 → 897 |
+| Mano a más de 2,000 °/s en el mundo | 44 → 4 | 27 → 1 | 53 → 5 | 40 → 1 |
+
+Lo que queda «imposible» es casi todo velocidad. En las transiciones (0.25 s desde el reposo o hacia una letra) un cambio de giro de 120° ya pide 720 °/s. En el clip, el codo dibujado se desliza por cuadro dibujado.
+
+**Muñeca por dirección** (fracción media de cuadros que pasan el tope, toda la línea; rescate y publicada):
+
+| | Rescate | Publicada |
+|---|---|---|
+| Hacia el pulgar (> 21°) | 18.3 % → 0.7 % | 22.8 % → 0.6 % |
+| Hacia el meñique (> 31°) | 13.1 % → 0.8 % | 11.8 % → 0.4 % |
+| Hacia el dorso (> 66°) | 0.9 % → 0.1 % | 0.7 % → 0.1 % |
+| Hacia la palma (> 76°) | 0 % → 0.03 % | 0.01 % → 0.02 % |
+| Giro fuera de su tope (codo > 25°) | 9.9 % → 0.3 % | 10.8 % → 0.2 % |
+| Brazos con algún cuadro más de 5° fuera | 425 → 70 | 430 → 49 |
+
+Lo que queda fuera es de las letras y de donde toca la tabla (que conservan el cono de antes) y de las transiciones con el antebrazo encogido.
+
+**Dedos** (toda la línea):
+
+| | Rescate | Publicada |
+|---|---|---|
+| p95 de la velocidad máxima, °/s | 6,300 → 720 | 6,300 → 720 |
+| Brazos con algún dedo a más de 760 °/s | 296 → 9 | 301 → 3 |
+| Brazos a más de 1,000 °/s | 252 → 4 | 259 → 0 |
+| Segundos con un dedo a más de 720 °/s | 50.7 → 3.6 | 46.8 → 2.8 |
+
+De los 9 que quedan, 7 son cuadros de glosas de la tabla (EL, ELLOS, USTEDES…) donde actúa la tabla y los dedos no se tocan. Los otros 2 son CONTAR y UÑA (hasta 798 °/s).
+
+**Formas que se conservan.** Fracción de cuadros del clip en que algún ángulo de dedo cambia más de 15°:
+
+| Origen | Cambio |
+|---|---|
+| Grabaciones propias (webcam) | 2.6 % |
+| ITESO | 8.3 % |
+| El canal (360p) | 8.0 % |
+| UAEMex | 11.2 % (publicada: 10.5 %) |
+
+En la mediana de los cuadros no cambia nada (0°). Cuadros con la forma poco confiable (< 0.5): 3 % en las propias, 9 % en el canal, 11 % en ITESO y 13 % en UAEMex.
+
+**Lo que no cambia:**
+
+- **Letras.** Las letras sostenidas quedan idénticas (0 mm de diferencia en 9,770 cuadros del rescate y 9,205 de la publicada, después de cada glosa). Los cambios de letra a letra siguen como antes: unos 2,200 °/s, que ningún paso toca.
+- **Reposo.** Igual que antes (0 mm), y quieto.
+- **Tabla para señalar.** La punta queda a 1 mm en OREJAS, NARIZ, BOCA y ELLA (barbilla), y a 1.5 mm en YO (antes 1.6). La desviación mediana del índice: TU 0.3°, EL 2.7°, ELLA 3.8°, ELLOS 7.3° y USTEDES 2.3° (antes 0.7°). La muñeca sale igual a 30, 60 y 120 cuadros por segundo. NOSOTROS: la punta llega a separarse 15.9 mm (antes 13.3) al empezar el arco.
+- **Pruebas de antes.** Pasan todas. La de la cabeza que separa dos manos corre con N18 apagado, porque con N18 esas manos (palma al frente, más allá del tope de pronación) se giran y ya no entran en la cabeza.
+
+**Lo que mejora además:**
+
+- `seg_rot_450_total`: 116.7 → 73.4 s en el rescate y 142.2 → 85.9 s en la publicada.
+- Brazos con giros de más de 3,000 °/s por fase: de [7, 18, 3] a [0, 0, 0], y de [4, 24, 3] a [1, 0, 0].
+- Muñeca doblada más de 70° antes de limitarla: de 8.6 % a 1.4 % de los cuadros.
+- Interrupción a media seña: la muñeca brinca 10 mm (antes 45).
+- La mano depende menos de los fps: en 20 glosas, la diferencia mediana entre 30, 60 y 120 cuadros/s pasa de 11.7° a 1.0° (máximo de 69° a 38°, en PIES).
+
+**Glosas que se quejaban** (clip, brazo derecho salvo AYUDAR; recorrido del giro / % fuera de ±100° / °/s · doblez palma/dorso/pulgar/meñique · dedos °/s):
+
+| Glosa | Antes | Después |
+|---|---|---|
+| HACER (canal) | 752° / 82 % / 8,762 · 70/70/70/71 · 6,300 | 119° / 0 % / 650 · 73/64/21/29 · 419 |
+| AYUDAR izq. (ITESO) | 444° / 1 % / 8,059 · 69/69/55/69 · 4,523 | 92° / 0 % / 531 · 38/63/19/24 · 564 |
+| BRAZO (canal) | 134° / 0 % / 744 · 54/68/26/70 · 3,166 | 85° / 0 % / 432 · 54/10/8/31 · 578 |
+| BRAZO (UAEMex, publicada) | 341° / 13 % / 1,003 · 49/36/60/16 · 6,300 | 90° / 0 % / 883 · 49/14/20/30 · 418 |
+| PIES (canal) | 100° / 0 % / 786 · 64/−3/15/70 · 1,263 | 64° / 0 % / 323 · 75/−14/14/29 · 618 |
+| CREER (UAEMex, publicada) | 453° / 5 % / 6,065 · 70/22/59/70 · 4,800 | 156° / 0 % / 601 · 74/16/19/30 · 720 |
+| TU (canal) | 107° / 0 % / 649 · −9/22/9/53 | 65° / 0 % / 291 · 22/14/7/49 |
+
+En este rescate, el brazo izquierdo de NOSOTROS ya no trae la mano falsa (0°). TU y NOSOTROS tienen el meñique o el pulgar fuera del tope donde apunta o toca la tabla.
+
+**Lo que empeora:**
+
+- **Antebrazo estirado más de 2 %** *(medido antes de la parte de cruces; con los largos fijos ya no se estira: 0 brazos)*: de 93 a 102 brazos en el rescate, y de 87 a 100 en la publicada. Son 14 brazos nuevos y 5 arreglados. Pasa en señas con las manos juntas: al acercar la muñeca a su tope, las manos se juntan y el empuje entre manos mueve la muñeca sin el codo. Por ejemplo, en POR-FAVOR los datos doblan la mano hacia el pulgar de 30 a 46°; con el tope de 20°, los nudillos quedan a 4 cm en vez de 7, y el empuje estira el antebrazo 28 %. Lo arregla quitar los empujes (parte de los cruces).
+- **Muñeca a más de 3 m/s:** de 32 a 33 brazos, y de 29 a 32. El codo a más de 3 m/s: de 1 a 2, y de 0 a 1.
+- **Velocidad de la mano en el mundo en las transiciones:** el p95 al regresar al reposo sube de 597 a 863 °/s, y el de glosa a letra de 1,044 a 1,234 °/s. El camino que respeta el antebrazo no es el más corto en el mundo. Los picos de más de 2,000 °/s sí bajan.
+- **USTEDES (canal):** dentro de su barrido el giro todavía recorre 198° (antes 270°). Ahí la orientación la da la tabla.
+
+#### Pruebas
+
+- `tests/web/limites.test.mjs` (17 pruebas):
+  - la descomposición va y vuelve;
+  - cada tope por dirección, y la mano no se toca si ya cabe;
+  - una sola regla continua: barrer el giro ±179° alrededor de la guía, o doblar la mano de 0 a 179°, nunca hace brincar la limitada;
+  - el tope del giro se abre poco a poco;
+  - peso 0 es el cono de antes;
+  - plan del giro con una vuelta y media de los datos y con volteos;
+  - dedos: picos, velocidad y cuadros fijos;
+  - `manoConAngulos` es `anatomizar`;
+  - la mezcla por números;
+  - `codoNatural` sin los argumentos nuevos es el de antes;
+  - el codo se acomoda.
+- `tests/web/mano_avatar.test.mjs` (9 pruebas): el avatar entero sobre clips sintéticos, medido solo con `mano_medidas.mjs`. **Con el código de antes fallan 5:**
+  - una vuelta de 360° de los datos: antes recorría 477°;
+  - un volteo de palma de 6 cuadros: antes 180°;
+  - la muñeca doblada hacia el pulgar: antes 53°;
+  - un índice que tiembla: antes 1,282 °/s;
+  - de una seña con la palma arriba a la letra A: antes llegaba a 267°.
+
+  Las otras 4 cuidan lo que no debe cambiar: una forma bien vista, las letras, los fps y una mano que dejó de verse.
+- `tests/web/senalar.test.mjs` sigue pasando completa. Con `LSM_ANIMACIONES` y la publicada pasa. Con el rescate falla igual que antes: el codo de NOSOTROS va a 3.02 m/s (antes 3.10), que es la parte de cruces y codo.
+
+#### Límites y pendientes
+
+- **Antebrazo encogido en las transiciones** (crítica 3, parte de los cruces). Mientras exista, en esas transiciones lo medido respecto al antebrazo dibujado sale mal. Las 14 transiciones del rescate cuyo giro todavía recorre más de 180° tienen el antebrazo de los datos al 19–41 % de su largo. La mano ya no lo sigue (la referencia es el antebrazo del plan) y se mueve sin picos. En el clip, las 9 que pasan de 180° llegan a 181–198°, apenas más que el rango permitido (175°), porque el codo dibujado no es exactamente el del plan.
+- **El codo** se desliza por cuadro dibujado y depende de los fps: de ahí viene casi todo lo que la mano todavía cambia entre 30 y 120 cuadros/s (PIES 38°).
+- **Tabla.** En los cuadros en que la tabla toca, el giro y el doblez los decide la tabla, con el cono de antes. Con los topes nuevos, la vuelta de `hornear` no llega a la oreja (en OREJAS de prueba hacían falta 66° hacia el pulgar).
+- **Letras.** Las letras M y N están dobladas 70° hacia el meñique, y R pasa el tope de pronación. Se dejaron como están porque la orientación es parte de la letra.
+- **Transiciones.** Duran 0.25 s, así que un cambio grande de giro ahí va rápido. Alargarlas cambiaría el ritmo de la página.
+- **Topes.** Son valores de la literatura redondeados (`TOPES_MANO`). Si a ojo se ven tiesos, se pueden abrir.
+
+### Parte 2 · Que nada se atraviese y largos de hueso fijos
+
+#### Qué se pidió
+
+3. «No se puede cruzar nada en ningún momento»: un brazo con el otro, una mano con la otra, con el torso, el cuello, la cabeza y el pantalón, en el clip y en las transiciones. Se permite tocar (0–3 mm) pero no atravesar, y se conservan los contactos de la seña (BRAZO, PIES, AYUDAR, POR-FAVOR) y los de la tabla para señalar.
+4. De la crítica (punto 3): el antebrazo dibujado se encogía a menos del 60 % en las transiciones, porque `mezclarPoses` mezcla el codo en línea recta y `actualizarCuerpo` usaba los largos de cada pose. Los largos tienen que quedar fijos.
+
+#### Qué hace
+
+- **Un solo modelo de choques** en `web/colision.js` (sin three.js), con las medidas de `cuerpo.js`. Ahí se pasaron las que faltaban de `avatar.js`: el brazo, el cuello, el pantalón y los volúmenes de la palma.
+  - El brazo y el antebrazo son cápsulas con el radio con que se dibujan (el antebrazo se afina hacia la muñeca, más el puño de la manga).
+  - La mano son sus falanges y los volúmenes de la palma, rellenos de esferas.
+  - El torso y el pantalón son el perfil de revolución aplanado; el cuello, un cilindro; la cabeza, sus piezas (cráneo, mentón, nariz, orejas y el casquete del cabello).
+  - Para resolver se usa la misma mano con la palma hecha de 6 cápsulas, que es más rápida. Una prueba revisa que nunca vea menos de lo que se hunde la mano dibujada (a lo más 4 mm), aunque en las orillas de la palma puede sobrar hasta 15 mm.
+- **Largos fijos.** `crearEsqueleto` guarda el largo del brazo y del antebrazo de cada lado: es la mediana de los datos, que ya vienen con 0.28 y 0.25 m. Todo el dibujo los usa: el clip, las transiciones, el reposo, el plan de la mano (`codosDelClip`) y la tabla (`hornear`). El codo siempre queda en el círculo de esos largos, y la muñeca, al alcance del brazo.
+  - Si en los datos un hueso varía más de 1 cm, no vienen de ese esqueleto (pasa en los clips hechos a mano de las pruebas). Entonces ese brazo usa los largos de cada pose, como antes.
+- **Se resuelve una vez y se guarda**, como la tabla y el giro:
+  - por clip, la primera vez que se usa la glosa (`resolverClip`);
+  - por transición, al armar la línea de tiempo (`construirLinea` → `resolverTransicion`), en muestras de 1/60 s del tiempo de la línea.
+
+  Cada pose guarda `correcciones` (cuánto se mueve cada muñeca, con su mano) y `codos` (el codo como punto). Al dibujar solo se interpola: entre dos cuadros, el codo gira sobre su círculo (`codoEntre`). Ya no depende de los cuadros por segundo ni de la velocidad (0.5× o 1.5×). *(Las letras sí dependían, porque buscaban el codo al dibujar; desde la revisión tampoco: Parte 3.)*
+- **Cómo separa** (`resolverCruces`):
+  1. El codo de partida es el del plan de la mano. Donde la tabla toca, es el que dejó la tabla. En una transición, su ángulo desde el polo (abajo y afuera) va de un extremo al otro.
+  2. En el clip, si con ese codo el brazo o el antebrazo entra al torso, al pantalón o al otro brazo, se busca otro codo cercano. Para eso `codoNatural` recibe un costo de choque. El costo pesa poco frente a la mano fuera de sus topes: el codo solo se aparta si así no tuerce la mano. Con 5 veces más peso, los giros imposibles en el clip subían a más del doble.
+  3. **Entre brazos**, los cuadros seguidos en que una pieza de un brazo toca una del otro forman un episodio, y los episodios cercanos (0.3 s) forman un grupo. Por grupo se decide **una sola vez quién pasa por delante**:
+     - nunca la mano que la tabla tiene tocando o apuntando, ni la de una letra (punto 7 de la crítica: se mueve el otro brazo);
+     - si no, el que menos tiene que moverse, probado en los cuadros más hondos.
+
+     El que pasa por delante se aparta en una dirección fija: adelante, sin la parte a lo largo de la pieza del otro. De frente se ve igual, y nunca va hacia el pecho. Dos manos que se tocan de lado se separan de lado, la mitad cada una. En cada cuadro recorre lo justo para quedar a 1.5 mm de las piezas del otro, así lo que se toca sigue tocándose.
+  4. **Contra el cuerpo**, el torso, el pantalón, el cuello y la cabeza cuentan como una sola pieza. Así, en la juntura del torso con el pantalón, la normal sale hacia afuera. Cada mano, antebrazo y brazo se empuja fuera moviendo la muñeca, según cuánto la mueve la muñeca a esa pieza (su palanca). Lo que así no sale queda para el codo.
+  5. Cada parte se vuelve a calcular desde cero en cada ronda, con las demás puestas, y se suaviza en el tiempo (0.1 s, sin quedar por debajo de lo necesario).
+  6. La corrección cambia a lo más 2 m/s en el clip y 1 m/s en las transiciones. *(Desde la revisión, además, no pasa de 10 cm, y el codo es un ángulo que no se escribe de vuelta: Parte 3.)*
+- **Al dibujar** (`calcularBrazo`, que sale de `actualizarCuerpo` y es lo que usa el solucionador):
+  - la muñeca es la de los datos más la tabla más la corrección, al alcance del brazo;
+  - el codo es el guardado, en su círculo; las letras no tienen codo guardado y lo buscaban al dibujar, como antes (desde la revisión, el que se recorrió al armar la línea);
+  - si la corrección ladeó el antebrazo, la mano giraba con él (no en la tabla, ni en letras, ni en transiciones). *La revisión quitó ese giro: brincaba en los bordes. Ahora la mano se planea otra vez con el antebrazo dibujado (Parte 3)*;
+  - al final, una revisión de la cabeza que mueve milímetros, y el codo la acompaña.
+  - Ya no se usan `fueraDeCapsula`, `separarManos` ni `suavizarEmpuje`, que movían la muñeca sin el codo y dependían de los fps.
+- `OPCIONES_CRUCES` (en `colision.js`):
+  - `activo: false` dibuja como antes de esta parte;
+  - `codos: false` no mueve el codo por choques;
+  - `soloLargos: true` deja los largos fijos sin separar nada, para medir.
+
+#### Cómo se mide
+
+```
+node herramientas/medir_cruces.mjs <carpeta con web/> <animaciones.json> salida.json [GLOSA ...]
+```
+
+- Usa la línea de la página (reposo → transición → glosa → regreso) a 60 cuadros por segundo. Mide **lo dibujado** con `colision.js` de esta carpeta, con la distancia exacta a los elipsoides, así que mide igual el código de antes.
+- Por par de piezas y fase: los 9 pares entre brazos, y cada pieza contra el torso, el pantalón, el cuello y la cabeza. Contra el torso, el brazo cuenta solo su cuarto de abajo y el codo, porque el hombro se mete en el torso a propósito.
+- También mide:
+  - el largo dibujado del brazo y del antebrazo;
+  - el **contacto conservado**: en los cuadros donde la mano toca la otra mano o el antebrazo ajeno en los datos, si lo dibujado queda a 3 mm o menos;
+  - las velocidades;
+  - el tiempo de carga.
+- `medir_mano.mjs` ahora mide la línea reposo → glosa → reposo con `construirLinea`, porque las transiciones se resuelven ahí.
+- El «antes» es esta rama con la parte de la mano ya puesta.
+
+#### Números
+
+Cada celda dice antes → después. R = rescate (279 glosas); P = publicada (263).
+
+**Lo que se atraviesa** (glosas con más de 3 mm en alguna fase):
+
+| | R | P |
+|---|---|---|
+| Algo atravesado | 225 → 84 | 189 → 91 |
+| Contra el torso | 154 → 56 | 151 → 56 |
+| … la mano | 85 → 18 | 90 → 19 |
+| … brazo o antebrazo | 126 → 49 | 118 → 46 |
+| Contra el pantalón | 179 → 16 | 124 → 15 |
+| Contra el cuello (máximo) | 7 → 4 (27 → 16 mm) | 6 → 3 (27 → 16 mm) |
+| Contra la cabeza (máximo) | 0 → 0 (2.3 → 2.9 mm) | 0 → 0 (2.3 → 0.6 mm) |
+| Entre los dos brazos | 52 → 58 | 52 → 64 |
+| … antebrazo con antebrazo | 35 → 19 | 39 → 22 |
+| … mano con el antebrazo ajeno | 50 → 41 | 46 → 47 |
+| … mano con mano | 16 → 42 | 13 → 47 |
+
+Antes, `separarManos` dejaba las manos a 3 cm entre sus esqueletos: no se tocaban. Ahora se juntan a 1.5 mm, y donde se encimaban mucho en los datos quedan hasta unos 25 mm hundidas.
+
+**Largos:**
+
+| | R | P |
+|---|---|---|
+| Glosas con el antebrazo a menos del 60 % de su largo | 187 → 0 | 118 → 0 |
+| Antebrazo fuera de ±2 mm (alguna fase) | 279 → 0 | 263 → 0 |
+| Brazo fuera de ±2 mm | 273 → 0 | 252 → 0 |
+
+**Glosas difíciles** (lo más hondo contra el cuerpo / entre brazos, en mm; rescate):
+
+| Glosa | Antes | Después |
+|---|---|---|
+| BRAZO | 28 / 48 | 6 / 47 |
+| PIES | 42 / 0 | 1 / 0 |
+| NOSOTROS | 18 / 0 | 7 / 0 (la mano de la tabla en el pecho) |
+| TIA | 10 / 0 | 0 / 0 |
+| APRENDER | 99 / 95 | 127 / 84 |
+| DEPORTE | 80 / 85 | 66 / 83 |
+| ESPOSA | 64 / 84 | 46 / 49 |
+| TREN | 25 / 0 | 7 / 8 |
+| CIEGO | 70 / 75 | 2 / 42 |
+| HACER | 74 / 15 | 43 / 12 |
+| MAYO | 101 / 24 | 105 / 50 |
+| TRACTOR | 99 / 74 | 93 / 62 |
+| ESCUELA | 11 / 0 | 1 / 0 |
+| CERRAR | 0 / 0 | 0 / 0 |
+| GUANTE | 36 / 46 | 0 / 14 |
+| AYUDAR | 66 / 71 | 8 / 21 |
+| POR-FAVOR | 2 / 14 | 0 / 19 |
+
+Sumado contra el cuerpo en las 17: de 823 a 513 mm en R y de 1,005 a 567 mm en P.
+
+**Contacto conservado:** de 35 % a 25 % en R y de 34 % a 28 % en P (de unos 3,000 cuadros con contacto en los datos). BRAZO pasa de 53 a 82 de 96 cuadros, y TRACTOR de 29 a 77 de 93. POR-FAVOR queda en 0 de 58 y AYUDAR baja de 35 a 16 de 79: ahí las manos quedan separadas de más.
+
+**Lo de la mano (parte 1)** con esta parte puesta (antes → después, R y P):
+
+| | R | P |
+|---|---|---|
+| Letras sostenidas | 0 mm de diferencia | 0 mm |
+| Formas de los dedos en las señas | sin cambio | sin cambio |
+| Brazos con giros imposibles, toda la línea | 160 → 183 | 141 → 161 |
+| … giro que recorre más de 180° | 21 → 23 | 9 → 16 |
+| … en el clip | 68 → 103 | 91 → 121 |
+| p95 del giro, toda la línea (°/s) | 1,156 → 1,540 | 1,103 → 1,308 |
+| Regreso al reposo (imposibles) | 21 → 15 | 10 → 11 |
+| De glosa a letra / de letra a glosa | 112 → 127 / 119 → 144 | 91 → 129 / 109 → 150 |
+| Muñeca hacia el pulgar o el meñique (fracción) | igual o menor | igual o menor |
+
+Con solo los largos fijos (`soloLargos`), lo de la mano queda igual que antes (en el clip, 68 → 68 brazos imposibles). Lo que sube viene de mover el codo y la muñeca para separar: con el codo apartándose 5 veces más, los imposibles en el clip llegaban a 151. El peso que queda es el arreglo entre las dos cosas.
+
+**Velocidades:**
+
+- Muñeca a más de 3 m/s, por fase (transición, clip, regreso): de [106, 21, 4] a [108, 8, 1] glosas en R.
+- Codo a más de 3 m/s: de [8, 2, 1] a [65, 20, 15]. Esto viene de los largos fijos: antes el brazo se encogía en las transiciones y el codo casi no se movía. Con el codo que pone `codoNatural` al dibujar y los largos fijos sale lo mismo (TIA: 3.5 contra 3.4 m/s). Ahora sí acompaña a la muñeca.
+- Interrumpir a media seña: la muñeca brinca 16.6 mm (antes 10.4).
+- Frases: glosas seguidas, giro de la mano 1,037 → 951 °/s; de letra a glosa, 318 → 114 °/s. El reposo queda quieto, a 4 mm del de antes (el codo, a 1.7 mm).
+
+**Tiempo** (node, sin otra cosa corriendo):
+
+| | R antes → después | P antes → después |
+|---|---|---|
+| Crear el avatar (carga de la página) | 0.57 → 0.80 s | 0.34 → 0.46 s |
+| Preparar una glosa la primera vez (mediana / p90 / máximo) | 10 / 16 / 24 → 25 / 54 / 116 ms | 10 / 12 / 31 → 25 / 54 / 99 ms |
+| Preparar las 279 de una vez | 2.9 → 8.4 s | 2.7 → 8.0 s |
+| Armar la línea de una glosa (2 transiciones; mediana / máximo) | 0 / 0.5 → 10 / 44 ms | 0 / 0.5 → 8 / 55 ms |
+
+La página no prepara todas al cargar: cada glosa se prepara la primera vez que se usa.
+
+#### Pruebas
+
+`tests/web/cruces.test.mjs` usa el avatar real y mide con `colision.js`. Con `AVATAR_RAIZ=<carpeta>` prueba otra versión.
+
+- **Fallan con el código de antes** (4 de 5):
+  - dos manos encimadas no se atraviesan en el clip: antes 68 mm;
+  - una mano que baja por el otro antebrazo: en el clip los brazos casi no entran al cuerpo (≤ 10 mm): antes 45 mm;
+  - el brazo y el antebrazo miden siempre lo mismo, también en las transiciones (±2 mm): antes 253 mm al empezar;
+  - lo que se separa no depende de los fps (30, 60, 120): antes la muñeca cambiaba 37 mm.
+- La quinta revisa que la mano rápida del solucionador no deje pasar un cruce de la dibujada.
+- **Con los datos de verdad** (`LSM_ANIMACIONES=…`, las 17 glosas difíciles), pasa con las dos animaciones y falla con el código de antes:
+  - largos fijos ±2 mm;
+  - PIES a 3 mm o menos;
+  - al menos 3 de las 17 sin nada atravesado (R: PIES, TIA, ESCUELA, CERRAR; P: BRAZO, PIES, HACER);
+  - contra el cuerpo suman menos de 0.6 m.
+- Pruebas que se ajustaron:
+  - `senalar.test.mjs` compara el antebrazo con su largo fijo y no con el de las poses mezcladas;
+  - la prueba de los empujes de antes corre con esta parte apagada;
+  - `huella_avatar.mjs` apaga esta parte, como la de la mano.
+- La prueba de la tabla con datos de verdad pasa con la publicada. Con el rescate falla, como ya fallaba: ahora el codo de TU va a 3.2 m/s en la transición; antes era el de NOSOTROS, a 3.0. Es el codo que ya no se encoge (arriba).
+
+#### Límites y pendientes
+
+- **No todo queda sin cruces.** Siguen 84 glosas en R (91 en P) con algo a más de 3 mm. Los casos que quedan:
+  - **un brazo casi estirado que cruza la panza** (BAILAR, TRACTOR, DAR, MAYO: la mano del otro lado de la cadera): ningún codo lo saca, y habría que adelantar mucho la muñeca;
+  - **los dos brazos cruzados frente a la cara** (APRENDER, DEPORTE, ABRAZAR): APRENDER empeora contra el torso (99 → 127 mm);
+  - **manos muy encimadas en los datos** (POR-FAVOR, BRAZO, COCINAR): mano con mano queda hasta unos 25 mm, y en 42 glosas pasa de 3 mm (antes 16, porque antes las manos no se tocaban);
+  - en las transiciones con manos juntas todavía se atraviesan 2–3 cm.
+- **Contacto conservado:** bajó de 35 % a 25 %. Donde dos manos se encimaban mucho, la separación más corta las deja a más de 3 mm en otros cuadros.
+- **Lo de la mano:** los brazos con giros imposibles en el clip suben de 68 a 103 (R) y de 91 a 121 (P). Lo pendiente es volver a planear el giro de la mano (`planearMano`) con el codo y la muñeca ya separados. *(La revisión lo hizo, sin tocar los cuadros de la tabla: Parte 3.)*
+- **NOSOTROS:** la mano de la tabla entra 7 mm en el pecho (los nudillos). La tabla no se toca a propósito.
+- **Tiempo:** preparar una glosa tarda unas 2.5 veces más (25 ms de mediana, hasta 116 ms). Armar la línea agrega unos 10 ms por glosa al darle «reproducir». *(Medido con la CPU frenada, la página se congelaba hasta 1 s; la revisión lo bajó: Parte 3.)*
+- **A ojo:** vista de lado, el brazo que pasa por delante puede verse adelantado; el codo se mueve más en las transiciones; la mano empieza a apartarse unos 0.1 s antes de tocar.
+
+### Parte 3 · Revisión
+
+Tres revisores encontraron 18 problemas en las dos partes. Aquí está qué se corrigió, cómo, y los números finales. Cada cifra dice **N17 → antes de la revisión → final**; R = rescate (279 glosas), P = publicada (263). Lo que no se corrigió está al final.
+
+#### Qué se corrigió
+
+1. **La mano giraba de golpe** (hasta 60° en un cuadro) al pasar de la transición al clip, del clip al regreso y al interrumpir con «Repetir». Al dibujar, la mano giraba con el antebrazo si la separación lo había ladeado, pero eso se prendía y se apagaba con umbrales (en el clip sí, en la transición no, con 0.1 mm de corrección sí, con menos no).
+   - Se quitó ese giro (`girarConAntebrazo`).
+   - Antes de la última ronda de `colision.js`, la mano del clip **se planea otra vez** (`replanearMano`, la misma programación dinámica de la Parte 1) con el antebrazo que se va a dibujar: el codo apartado y la muñeca separada. La última ronda separa ya con esas manos. Los cuadros de la tabla no se tocan; el plan llega a ellos sin brincos.
+   - En las transiciones que arma la página, **la mano se pone respecto al antebrazo que se dibuja** (`colocarEnTransicion`): sus ángulos (giro, palma, lado) se mezclan como números entre los de la mano *dibujada* en cada extremo. Así en los extremos sale exactamente lo dibujado, también al interrumpir a media seña o a media transición.
+   - Esto también quitó las vueltas de 300–400° en las transiciones (CABEZA, ABUELA, ROPERO, APRENDER), que pasaban porque la mano se medía con un antebrazo que podía apuntar a 118° del dibujado.
+2. **El codo daba media vuelta en un cuadro** (hasta 21 cm en MAYO) en las transiciones, y en el clip había picos de un cuadro (hasta 14 cm). El solucionador guardaba el codo llevado al punto más cercano del círculo; cuando la corrección volvía a 0 el codo no regresaba, y con el brazo casi estirado (el círculo muy chico) cambiaba de lado.
+   - Ahora el codo es un **ángulo en su círculo**: el de partida más lo que lo aparta `ajustarCodos`, que va suave y a lo más 360 °/s. Con cada corrección el codo se pone desde ese ángulo y no se escribe de vuelta.
+   - Los codos se calculan otra vez con las correcciones que de verdad quedan después del tope de velocidad.
+   - Las pruebas de separar respetan el alcance del brazo (antes la prueba creía que mover la muñeca más allá del alcance sacaba el brazo del cuerpo, y la corrección crecía sin tope).
+3. **Separar alejaba la muñeca hasta 27 cm** de donde la pone la seña. Ahora la corrección no pasa de **10 cm** (`CORRECCION_MAXIMA`) y se guarda lo que de verdad mueve la muñeca. Lo que con eso no se separa queda para revisar a ojo. (Con 6 cm, las manos encimadas de la prueba sintética ya no se separaban.)
+4. **Los contactos de la seña.** En la última ronda, lo que pedía un cuadro pasaba entero a sus vecinos, y las manos quedaban separadas de más. Ahora en el clip pasa entero solo desde las poses de en medio y a la mitad desde los cuadros vecinos (lo que cubre el instante de en medio al interpolar). El contacto conservado sube de 25 % a 48 %, y POR-FAVOR se toca en 23 de 55 cuadros (antes 0).
+5. **La tabla para señalar.**
+   - En sus rampas la mano tampoco se separa: ahí la mano y el antebrazo son los que dejó la tabla. Medidos con otro antebrazo, la mano doblada cerca de 90° brincaba entre dos cuadros.
+   - Los dedos tienen la velocidad máxima también en los cuadros de la tabla, salvo el índice, con el que toca o apunta. EL pasa de 1,575 a 761 °/s, ELLOS de 1,405 a 720, USTEDES de 1,218 a 753, BOCA de 908 a 720.
+6. **Las letras dependían de los cuadros por segundo.** El codo de la mano que deletrea se buscaba al dibujar, desde el del cuadro anterior. Ahora el camino del codo en cada corrida de letras se recorre una vez al armar la línea, en muestras de 1/60 s, y al dibujar se interpola. A 60 cuadros por segundo es lo mismo que antes; a 30 o 120 (o a 0.5× y 1.5×) ya no cambia. La transición que sigue a la última letra sale de ese codo.
+7. **El teléfono lento.**
+   - Las glosas de la tabla se planean la primera vez que se usan, no al cargar.
+   - La línea se arma sin planear nada. Cada segmento (su clip y su transición sin cruces) se prepara la primera vez que se dibuja, o antes, en los ratos libres de la página (`prepararEnEspera`).
+   - Las transiciones ya resueltas se guardan por pareja de poses: repetir una frase no las vuelve a resolver.
+   - Lo que tarda preparar un segmento no cuenta como tiempo de la animación, así la transición no se salta.
+8. **Herramientas.** `medir_avatar` mide el antebrazo estirado contra el largo fijo (antes daba 404 brazos «estirados»; ahora 0). `medir_cruces` y `cruces.test` toman el largo de la palma de `PALMA_AVATAR`. `medir_cruces` cuenta en la línea el tiempo de preparar sus segmentos.
+
+#### Números finales
+
+**La mano** (`medir_mano.mjs`, línea reposo → glosa → reposo, más glosa → letra y letra → glosa, a 60 cuadros por segundo):
+
+| | R | P |
+|---|---|---|
+| Brazos imposibles, toda la línea | 295 → 183 → 37 | 276 → 161 → 36 |
+| … giro que recorre más de 180° | 191 → 23 → 4 | 204 → 16 → 1 |
+| … en el clip | 217 → 103 → 20 | 244 → 121 → 17 |
+| … al regresar al reposo | 81 → 15 → 0 | 49 → 11 → 0 |
+| p95 del giro, toda la línea (°/s) | 4,727 → 1,540 → 741 | 5,238 → 1,308 → 739 |
+| Muñeca hacia el pulgar más allá del tope (fracción de cuadros) | 18 % → 0.45 % → 0.2 % | 23 % → 0.47 % → 0.15 % |
+| Brazos con algún cuadro más de 5° fuera de los topes | 425 → 96 → 17 | 430 → 87 → 15 |
+| Brazos con algún dedo a más de 720 °/s | 302 → 73 → 71 | 306 → 75 → 76 |
+| Letras sostenidas (diferencia con N17) | 0 mm (9,770 cuadros) | 0 mm (9,205 cuadros) |
+
+En el paso de una glosa a una letra y de una letra a una glosa siguen 101–122 brazos «imposibles»: casi todo es velocidad, porque esas transiciones duran 0.25 y 0.12 s y las letras van con su propia orientación.
+
+**Brincos** (`revision/brincos.mjs`: un paso de un cuadro dibujado más de 3 veces mayor que los vecinos y de más de 12 mm o 12°):
+
+| | R | P |
+|---|---|---|
+| Glosas con algún brinco | 11 → 46 → 5 | 9 → 48 → 4 |
+| … con la mano girando más de 15° en un borde de segmento | 0 → 16 → 0 | 0 → 18 → 0 |
+| Codo más de 100 mm en un cuadro | 0 → 11 → 7 | 0 → 9 → 4 |
+
+Los 7 codos de más de 100 mm por cuadro (CREER, ROPERO, CABEZA…) son transiciones rápidas desde el reposo, con la muñeca a 75–85 mm por cuadro. Ya no son brincos: los cuadros vecinos se mueven parecido. Antes de N18 el antebrazo se encogía y el codo casi no se movía.
+
+- MAYO: el codo pasa de 207 a 67 mm en un cuadro. TRACTOR, de 146 a 44. APRENDER, de 165 a 62. DERECHA, de 149 a 56.
+- La mano en el borde: CANSADO de 58° a 5°, TAXI de 53° a 1.5°.
+- **Al interrumpir** (`revision/interrumpir.mjs`; 212 casos en P y 224 en R, a media transición, al 40 % y al 80 % del clip y a medio regreso): en el primer cuadro la mano queda igual (0.0°, 0.0 mm en todos). Antes, 11 y 12 casos giraban más de 10° (AYUDAR 39°, ACTOR 31°).
+- **Cuadros por segundo**: la mano y el codo, dibujados a 30, 60 y 120 cuadros/s, quedan iguales en las frases con letras (`revision/frases_fps.mjs`: 0°, 0 mm). Antes, la Ñ cambiaba 46° y el codo 23 cm, y YO + M N R + OREJAS movía el codo 20 cm.
+
+**Cruces** (`medir_cruces.mjs`, glosas con algo atravesado más de 3 mm en alguna fase):
+
+| | R | P |
+|---|---|---|
+| Algo atravesado | 231 → 84 → 80 | 199 → 91 → 80 |
+| Contra el torso | 192 → 56 → 38 | 181 → 56 → 40 |
+| Contra el pantalón | 188 → 16 → 18 | 138 → 15 → 14 |
+| Contra el cuello | 8 → 4 → 4 | 7 → 3 → 4 |
+| Entre los dos brazos | 47 → 58 → 62 | 48 → 64 → 68 |
+| … mano con mano | 17 → 42 → 54 | 12 → 47 → 57 |
+| … antebrazo con antebrazo | 34 → 19 → 22 | 37 → 22 → 26 |
+| Contacto conservado | 32 % → 25 % → 48 % | 29 % → 28 % → 48 % |
+| Antebrazo a menos del 60 % o fuera de ±2 mm | 187 → 0 → 0 | 118 → 0 → 0 |
+| Lo más hondo (mm) | 112 → 127 → 140 (MAYO) | 112 → 138 → 140 (MAYO) |
+
+- Mano con mano sube porque las manos ahora se tocan más (el contacto conservado se duplica) y en algunos cuadros quedan unos milímetros adentro.
+- Glosas limpias en N17 que ahora pasan de 3 mm: en R, 3 (LIMPIAR, UÑA, CORRER; antes de la revisión eran 5); en P, 4 (AMAR, CUADERNO, GOMA, UÑA; antes 6). AVION, DESAYUNO y BAJA-CALIFORNIA ya no se cruzan.
+- **Glosas difíciles** (lo más hondo en mm, R): BRAZO 62 → 47 → 45; PIES 47 → 1 → 0; TIA 12 → 0 → 2; ESCUELA 21 → 1 → 0; CERRAR 70 → 0 → 0; AYUDAR 79 → 21 → 25; CIEGO 112 → 42 → 77; GUANTE 49 → 14 → 45; MAYO 103 → 105 → 137; APRENDER 99 → 127 → 140; TRACTOR 99 → 93 → 74.
+- **La muñeca movida por separar** (`revision/corr.mjs`): ninguna glosa a más de 10 cm (antes 46 en R y 50 en P, y 4–6 a más de 20 cm). 52 glosas llegan al tope de 10 cm: ahí puede quedar algo atravesado.
+- **La revisión final de la cabeza** (lo que mueve al dibujar; `revision/red.mjs`): 2 glosas pasan de 3 mm en cada animación (antes 4). En P, SECRETARIA mueve 10 mm en un cuadro (antes 11.5).
+
+**La tabla para señalar** (`medir_avatar.mjs`, R): OREJAS, NARIZ, BOCA y ELLA (barbilla) siguen tocando a ~1 mm, y YO a 1.5 mm. El índice se desvía en mediana 0.3° (TU), 2.7° (EL), 3.8° (ELLA), 7.3° (ELLOS) y 2.1° (USTEDES). La muñeca es la misma a 30, 60 y 120 cuadros/s.
+
+**Tiempo.** En Chrome, con la CPU frenada 4 veces (como un teléfono lento; `revision/servir/medir.html` y `revision/lento.sh`), N17 → antes de la revisión → final:
+
+| | R | P |
+|---|---|---|
+| Crear el avatar (cargar la página) | 1.2 s → 2.9–3.2 s → 0.65 s | 0.75 s → 1.5 s → 0.59 s |
+| Darle «reproducir» a CASA AYUDAR HACER BRAZO POR-FAVOR + HOLA, hasta el primer cuadro | 0 → 1.0–1.1 s → 0.23–0.27 s | 0 → 0.95 s → 0.37–0.41 s |
+| … la misma frase otra vez | 0 → 0.15–0.18 s → 0 s | 0 → 0.11 s → 0 s |
+| Una glosa nueva, hasta el primer cuadro (mediana / máximo) | 0 → 0.14 / 0.55–0.67 s → 0.12 / 0.43 s | 0 → 0.12 / 0.54 s → 0.12 / 0.44–0.47 s |
+
+- En N17 no había nada que preparar, pero el codo y los empujes se calculaban en cada cuadro dibujado.
+- Las otras glosas de la frase (1.2 s en total) se preparan en los ratos libres mientras corre la primera. Cada una sigue tardando unos 0.12–0.5 s con la CPU frenada, así que puede trabar algunos cuadros si la página no tuvo tiempo libre antes de llegar a ella.
+- En node, crear el avatar con el rescate tarda 0.21 s (antes 0.80 s), y preparar una glosa con su línea, 38 ms de mediana y 198 ms el máximo (antes 36 y 140 ms).
+
+#### Pruebas nuevas
+
+`node --test tests/web/*.test.mjs`: 186 pruebas, 184 pasan y 2 se omiten (las de datos de verdad). `pytest`: 258 pasan.
+
+- `tests/web/cruces.test.mjs`:
+  - **ni el codo ni la mano brincan** (BRAZO, la estirada y las manos juntas);
+  - **de una seña a letras y de vuelta**, el codo y la muñeca no brincan;
+  - **al interrumpir**, el primer cuadro es el último dibujado (muñeca y codo < 1 mm, mano < 1°);
+  - **lo que separa** cambia a lo más 2 m/s y no pasa de 10 cm;
+  - **una mano metida en el torso** sale de él.
+
+  Con el código de antes de la revisión fallan las cinco. Con el código roto a propósito, como lo hicieron los revisores, también fallan: sin el tope de velocidad, sin el empuje contra el cuerpo, o sin resolver las transiciones.
+- `tests/web/mano_avatar.test.mjs`:
+  - las letras sostenidas no cambian de **orientación** (con una M doblada 50° hacia el meñique), que falla si la letra toma los topes nuevos;
+  - **las letras se dibujan igual a 30, 60 y 120 cuadros/s**, que falla con el código de antes.
+- `tests/web/limites.test.mjs`: en una ventana de la tabla, el índice no se toca y los demás dedos tienen la velocidad máxima. Falla con el código de antes.
+- La prueba de datos de verdad de `cruces.test.mjs` cuenta las glosas difíciles «limpias» a 5 mm y no a 3. Con el tope de 10 cm, HACER (P) queda con 4 mm del brazo en el torso. PIES sigue a 3 mm o menos.
+
+#### Lo que no se corrigió
+
+- **Cruces que quedan**: 80 glosas en cada animación con algo a más de 3 mm. Son los brazos casi estirados que cruzan la panza (MAYO, TRACTOR, BAILAR), los brazos cruzados frente a la cara (APRENDER, DEPORTE, CIEGO) y manos muy encimadas. Lo más hondo sube a 140 mm (MAYO).
+- **Cruces nuevos**: UÑA, LIMPIAR y CORRER (R) y CUADERNO, GOMA, UÑA y AMAR (P) estaban limpias en N17 y ahora pasan de 3 mm (9–31 mm). GOMA y UÑA ya se cruzaban solo con los largos fijos. Entre brazos y mano con mano subieron.
+- **La red final de la cabeza** todavía mueve 10 mm en un cuadro en SECRETARIA (P) y 7 mm en CASA (P), y 5 mm en OREJAS. El modelo de la mano con que se separa y el de la red no son iguales. Probé revisar también los instantes entre dos cuadros con la mano cerca de la cabeza, y no cambió nada; no lo dejé.
+- **Dos modelos del torso** (crítica de la revisión): el plan de la mano y la tabla buscan el codo con la caja `TORSO_CODO`, y el dibujo con el perfil de `cuerpo.js`. Ya no importa para la mano, porque se vuelve a planear con el codo dibujado, pero las dos medidas siguen existiendo.
+- **El codo en las transiciones desde el reposo** puede ir a más de 3 m/s (TU 3.28 m/s en R). La prueba de datos de verdad de la tabla con el rescate falla por eso, como ya fallaba antes de la revisión y en N17. Viene de los largos fijos y de transiciones de 0.25 s.
+- **Mano y letras.** En el paso de una glosa a una letra, y de una letra a otra (0.12 s), la mano todavía gira rápido (hasta ~2,000 °/s): las letras tienen su orientación y no se tocan.
+- **El brazo casi recto.** Con el codo casi recto el tope del giro se abre. Al doblarse el codo en una transición, el tope se cierra rápido y la mano puede girar 40° en un cuadro (lo vi en una prueba sintética con la mano al otro lado de la cadera; en los datos de verdad, MAYO tiene un brinco de 16° en el clip).
+- **El tiempo con la CPU frenada.** Una glosa nueva todavía tarda ~0.12–0.5 s en prepararse. Para no trabar nada habría que prepararla en un Worker (el plan no usa three.js); no lo hice.
+- **Las ligas de `.venv`, `datos` y `modelos`** de la copia de trabajo aparecen sin seguimiento en git. No pude cambiar `.gitignore` (no es de los archivos que me tocan). Al hacer el commit hay que agregar solo `web/`, `tests/web/`, `herramientas/` y los documentos, sin `git add -A`.
+## P15 · ¿Entrenar también con el canal de enseñanza de LSM? (2026-12-07)
+
+**Pregunta.** El canal (alias B, docs/DATOS.md, P5) da 268 señas de 173 glosas cortadas a mano y
+revisadas una por una: una sola persona y casi siempre una repetición por seña, pero trae ejemplos de
+las 11 glosas de la validación (NOS-VEMOS 8, GRACIAS 6, las demás 1 o 2). ¿Agregarlo a la receta de hoy
+(UAEMex 01–09, ITESO y CICESE, que aprobó P14) hace que la red reconozca mejor a nuestras personas con
+webcam?
+
+**Protocolo** (`src/lsm/palabras/experimentos/p15_canal.py`, fijado y aprobado por el equipo antes de
+entrenar): el mismo de P14. La base es la variante «cicese» de P14, ya entrenada (se comprobó que las
+glosas y las etiquetas sean idénticas); la variante canal agrega las 267 señas del canal cuya glosa ya
+está en la red (ESTAR queda fuera). Decide la validación de T5 (p1 y p2, 220 señas, que ya decidieron
+P14): pasa si sube al menos 0.02, ninguna persona baja y la prueba de signos por celdas persona × glosa
+da p < 0.05; guarda: UAEMex 01–06 no baja más de 0.012.
+
+**Resultado** (`resultados/p15_canal.json`): **no pasa.**
+
+| | base | canal |
+|---|---|---|
+| validación, top-1 | 0.427 | 0.468 (+0.041) |
+| p1 / p2 | | +0.064 / +0.018 |
+| celdas que mejoran / empeoran (de 22) | | 4 / 2, p = 0.44 |
+| UAEMex 01–06 (guarda) | 0.395 | 0.399 (+0.004) |
+
+Las condiciones (a), (b) y la guarda se cumplen; falla (c): solo 6 de las 22 celdas cambian, y con eso
+la prueba no puede distinguir la mejora del azar. Como dice el protocolo, se reporta como «no se
+demostró que ayude», no como «no ayuda».
+
+**Diagnóstico (no decide).** En GRACIAS y NOS-VEMOS, las glosas con más señas del canal, el top-1 pasa
+de 0.750 a 0.825; en las otras 9, de 0.356 a 0.389. En el dataset propio anterior (500 señas, ya usado
+en P12 y P13, por eso no puede decidir) sube de 0.186 a 0.348. Revolver el movimiento sigue sin cambiar
+casi nada (0.006–0.009): el canal no hace que la red use el movimiento; lo que cambia es la forma y la
+trayectoria. Las dos señales apuntan a que el canal ayuda, pero la validación de dos personas y 11
+glosas no tiene la fuerza para demostrarlo. Probarlo otra vez exigiría datos de validación nuevos y
+una regla fijada antes; no se puede repetir con estos mismos.
+
+**Nota para no olvidar (acordado con el equipo el 2026-12-07): volver a probar el canal DESPUÉS de la N14.**
+Hoy la red recibe las manos repartidas por el seguimiento por continuidad, y en 25 de las 268 señas del
+canal (9 %) ese seguimiento pone la mano derecha en el brazo izquierdo: la red aprende de esas señas con
+la mano volteada. La N14 (asignación híbrida, PR #44) arregla eso. El orden es: primero el experimento de
+la N14 (su regla ya está escrita); si pasa, la receta cambia y entonces se vuelve a preguntar por el canal.
+Al revés no sería justo, porque el canal seguiría llegando con las manos confundidas. Y para esa segunda
+prueba conviene validación nueva (otras personas grabando, N2): preguntarle dos veces lo mismo a las
+mismas sesiones de T5 la va gastando.
+
+## N3 · ¿Cuánto ayuda adaptar, y cuánto nos reconoce la receta de P9? (2026-12-07)
+
+Es medición, no decide la receta. Datos: solo el dataset propio anterior (`datos/secuencias_propias.npz`): p1 con 270
+señas de 27 glosas y p2 con 230 de 23 que p1 también grabó; 10 repeticiones seguidas por glosa. No se usó ninguna sesión
+p4, ni la validación de T5, ni uaemex-10/11. Los scripts fallan si llega una sesión p4 (uaemex-10/11 se siguen quitando
+antes de entrenar). La validación no la puede detectar el código, porque son las mismas personas; por eso los dos JSON
+guardan la huella sha256 de cada archivo y las 9 sesiones que entraron (5 de p1 y 4 de p2, hasta el 3 de diciembre).
+Ninguna es de las de la validación (p1 el 5 de diciembre, p2 el 6).
+
+Qué glosas se cubren: la lista vigente del grabador (T5, `web/grabar.js`) tiene 39, y las 27 del dataset propio están
+todas en ella, así que P4 y P1 cubren 27 de 39. Las 12 restantes (BUENOS-DIAS, BUENAS-TARDES, BUENAS-NOCHES, GRACIAS,
+POR-FAVOR, NOS-VEMOS, COMO-PREGUNTA, SORDO, BONITO, ALTO, GORDO y DELGADO) solo están en la validación de T5 (11 de ellas,
+según P14) o en p4 (todas menos COMO-PREGUNTA, que tampoco tiene p2, según la bitácora): por eso no se midieron. Las «43
+glosas» del pedido eran la lista anterior (`resultados/simulacion_vivo_vocabulario_t5.json`). El dataset propio trae 7 de
+ellas, y 26 (NOSOTROS, USTEDES, ELLOS, AYUDAR, BUSCAR, JUGAR, ESCUCHAR, OLVIDAR, HACER, LIMPIAR, CERRAR, ESCRIBIR, LEER,
+AMAR, FAMILIA, HERMANA, ESCUELA, CASA, BAÑO, COMIDA, DOCTOR, MAESTRO, HOSPITAL, DIA, SEMANA y LENGUA-DE-SEÑAS) no las ha
+grabado nadie del equipo con webcam: para esas no faltan permisos, faltan datos.
+
+**P4: adaptar el modelo de la página** (`p4_adaptacion.py --pagina` → `resultados/p4_adaptacion_pagina.json`). Se volvió
+a correr y la curva sale igual que el 3 de diciembre; ahora cuenta también celdas y prueba entre personas. Top-1
+compitiendo solo entre las glosas de cada persona (la referencia justa: la adaptación solo ve esas), media de p1 y p2:
+
+| ejemplos por glosa | 0 | 1 | 2 | 5 |
+|---|---|---|---|---|
+| top-1 entre sus glosas | 0.403 | 0.767 | 0.854 | 0.902 |
+
+- Con 1 ejemplo mejoran 32 de las 50 celdas persona × glosa y empeoran 13 (p < 0.001).
+- Adaptando con todas las señas de la **otra** persona, en las 23 glosas que comparten (entre esas glosas): p2 pasa de
+  0.426 a 0.752 y p1 de 0.378 a 0.717.
+- Las glosas que no se adaptaron **empeoran**: adaptando con p2, las 40 señas de p1 de ABUELO, HERMANO, MAMA y PAPA bajan
+  de 0.200 a 0.125 (entre las 280), y el 40 % se contesta con una glosa de p2 (sin adaptar, ninguna). Son 4 celdas de
+  una sola persona.
+
+**P1 con la receta de P9** (`p1_reconocimiento.py --recortes --personas` → `resultados/p1_propios_p9.json`). Se entrena
+la receta de la página con UAEMex 01–09 (3 extracciones), ITESO y la otra persona propia, y se prueba en la que queda
+fuera, entre las 280 glosas. Se compara seña por seña con la misma receta sin nadie del dataset propio (la base de P13):
+
+| | sin webcam al entrenar | con la otra persona |
+|---|---|---|
+| p1 | 0.204 | 0.622 |
+| p2 | 0.213 | 0.713 |
+
+En celdas, 35 de 50 mejoran y ninguna empeora (p < 0.001). Pero la mejora está solo en las glosas que la otra persona
+grabó (p1: 0.204 → 0.691); en las 4 que no grabó (ABUELO, HERMANO, MAMA, PAPA), 0.200 → 0.225.
+
+Qué significa: lo que más falta es ver cada glosa hecha con webcam. Al **reentrenar**, una sola persona más que la grabe
+sube a otra de ~0.2 a ~0.7 en esa glosa, entre las 280; las glosas que nadie más grabó casi no cambian. Al **adaptar**
+con las señas de otra persona, entre las glosas adaptadas sube de 0.38–0.43 a 0.72–0.75, pero las que no se adaptaron
+pierden contra las adaptadas. Es lo mismo que vio P14 con el CICESE: la mejora se queda en las glosas que se ven con
+webcam. Ojo: son 2 personas, las repeticiones son seguidas (adaptar con la propia persona es optimista) y casi todas las
+glosas son meses y días.
+
+Qué se puede comparar: P1 nuevo contra la base de P13, sí (misma receta, mismas 500 señas, 280 glosas). P4 sin adaptar
+(0.213 entre 280) es casi lo mismo, pero en 250 de esas señas por semilla. No se comparan con el piloto viejo de P1 y P4
+(4 glosas), ni con UAEMex 07–09 (0.309: fotos y otras personas), ni con P14 (la validación de T5, otras glosas). Adaptar
+con la otra persona no es lo mismo que reentrenar con ella: entre sus glosas da parecido, pero la página adaptada empuja
+las demás hacia las glosas adaptadas; al reentrenar no se vio eso (0.200 → 0.225, también 4 celdas). Los pliegues de UAEMex de P1 no se corrieron: dirían si conviene
+entrenar con el dataset propio, y eso es decidir la receta.
+
+Pregunta: ¿por qué adaptar con las señas de la otra persona sirve para separar lo que es «de la persona» de lo que es
+«de la cámara»?
+
+## N22 · Curvas de error: ¿en qué situación está la red? (2026-12-07)
+
+Las dos gráficas que pide el curso para diagnosticar una red, hechas para la red de la página
+(`resultados/curvas_error.svg`, números en `resultados/curvas_error.json`, código en
+`src/lsm/palabras/curvas_error.py`). Solo entrenamiento y validación: la validación son las sesiones de T5
+de p1 y p2 (220 señas); la prueba final (p4, UAEMex 10 y 11) no se toca.
+
+### Cómo se leen
+
+- **Error contra época** (unidad 10.1.5): una época es una vuelta completa a los datos de entrenamiento.
+  Si la validación llega a un mínimo y luego sube mientras el entrenamiento sigue bajando, es sobreajuste.
+  Lo que importa es la validación.
+- **Pérdida contra época**: el error solo ve si la primera opción es la correcta; la entropía cruzada
+  también castiga equivocarse muy segura.
+- **Curva de aprendizaje** (definición 9.3.3.2): el error al final contra el número de señas de
+  entrenamiento. La distancia entre las dos líneas es la brecha; si la validación pasa del doble del
+  entrenamiento, la brecha es grande y el diagnóstico es sobreajuste (menos capacidad, regularización o más
+  datos). Más datos bajan la varianza, no el ruido ni el error de aproximación (observación 9.3.3.4).
+
+### Qué muestran
+
+| | entrenamiento | validación | validación con 10 % de las señas |
+|---|---|---|---|
+| Red publicada (sin CICESE) | 0.022 | 0.827 | 0.886 |
+| Misma receta con el CICESE | 0.010 | 0.573 | 0.777 |
+
+- Las dos redes se aprenden el entrenamiento casi perfecto; la validación queda plana desde la época 14–16.
+- La pérdida de validación **sube** mientras su error baja: atina unas cuantas señas más, pero en las que
+  falla está cada vez más segura de la seña equivocada.
+- Sin CICESE, más fotos del mismo tipo casi no bajan la validación. Con CICESE (video de 12 personas) sí
+  baja al crecer los datos. La brecha sigue grande: **sobreajuste**, con un cambio de condiciones (fotos y
+  otros videos contra la webcam de la página). Lo que más ayuda son datos de video de muchas personas.
+- La cabeza lineal, con un tercio del voto, sola falla todas las señas de validación de la red publicada
+  (cada GRU y TCN sola falla entre 77 % y 85 %). Eso se prueba en P17 con reglas fijadas antes.
+
+### Tres preguntas (contestar sin ver el código)
+
+1. ¿Por qué entrenar 40 épocas en vez de 20 no ayudaría?
+2. Si la pérdida de validación sube mientras su error baja, ¿qué está pasando con la seguridad de la red?
+3. ¿Por qué conseguir 1,000 fotos más como las de UAEMex ayudaría menos que 200 videos de webcam de 10
+   personas distintas?
+
 ## N23 · Detección de manos en el canal: tapar, acercamiento y limpieza de confusiones (2026-12-07)
 
 `src/lsm/palabras/extraer.py` (`tapar`, `manos_juntas`, el acercamiento y `limpiar_confusiones`) → los `.npz` del canal en

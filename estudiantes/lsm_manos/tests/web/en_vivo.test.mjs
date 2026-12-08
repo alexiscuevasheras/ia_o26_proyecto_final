@@ -46,6 +46,22 @@ test("una seña completa produce una glosa o un «no sé» con 3 opciones", () =
   assert.equal(eventos[0].resumen.length, paridad.modelo.params.V[0].length);
 });
 
+test("el deletreo solo sale si la persona lo pide; si no, la seña quieta va a la red de palabras", () => {
+  const { red, features } = JSON.parse(readFileSync(new URL("../../web/fixtures/paridad.json", import.meta.url)));
+  // Una red de letras que siempre ve una «A» segura: la peor situación para una seña de palabra quieta.
+  const letras = { ...red, features, anchos: [red.anchos[0], 2], activaciones: ["softmax"], letras: ["A", "B"],
+    W: [[Array(red.anchos[0]).fill(0), Array(red.anchos[0]).fill(0)]], b: [[10, 0]] };
+  const alturas = [1.5, 1.5, 1.5, 0.8, 0.4, ...Array(12).fill(0.1), 0.7, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5];
+  const eventos = (pedido) => {
+    const traductor = new TraductorEnVivo(paridad.modelo, letras, { umbral: 0.99 });
+    traductor.deletreoPedido = pedido;
+    return alturas.map((y) => traductor.agregar(
+      { cuerpo: cuerpo([0.6, 0.6], [0.4, 0.3 + y * 0.2]), manos: [null, mano(0.4, 0.3 + y * 0.2)] }, 1)).filter(Boolean);
+  };
+  assert.deepEqual(eventos(false).map((e) => e.tipo), ["no_se"]);
+  assert.deepEqual(eventos(true).map((e) => e.tipo), ["letra"]);
+});
+
 test("el umbral guardado en palabras.json llega al traductor y permite override explícito", () => {
   const modelo = { ...paridad.modelo, umbral: 0.3 };
   assert.equal(new TraductorEnVivo(modelo, null).umbral, 0.3);
@@ -151,4 +167,25 @@ test("una cara en el recorte de arriba no le quita el lugar a la mano real de ot
 test("sin muñecas del cuerpo visibles no se descarta ninguna mano", () => {
   const c = cuerpo([0.62, 0.75], [0.4, 0.75]).map((p, i) => (i === 15 || i === 16 ? [...p.slice(0, 3), 0.1] : p));
   assert.equal(sinManosFantasma([mano(0.5, 0.15)], c).length, 1);
+});
+
+test("una grabación reproducida da un evento por repetición, con reposo entre una y otra", async () => {
+  const { cuadrosDeSesion } = await import("../../web/reproducir.js");
+  const alturas = [1.5, 1.5, 1.5, 0.8, 0.4, 0.1, 0.0, 0.2, 0.7, 1.5, 1.5];
+  const muestra = (glosa) => ({ glosa, cuadros: alturas.map((y) => ({
+    cuerpo: cuerpo([0.6, 0.6], [0.4, 0.3 + y * 0.2]), manos: [null, y > 1 ? null : mano(0.4, 0.3 + y * 0.2)] })) });
+  const sesion = { alias: "prueba", aspecto: 1, muestras: [muestra("YO"), muestra("TU"), muestra("CASA")] };
+  const cuadros = cuadrosDeSesion(sesion);
+  assert.equal(cuadros.length, 3 * (alturas.length + 8));
+  assert.deepEqual([...new Set(cuadros.map((c) => c.glosa))], ["YO", "TU", "CASA"]);
+  const traductor = new TraductorEnVivo(paridad.modelo, null, { umbral: 0.99 });
+  const eventos = cuadros.map(({ cuadro }) => traductor.agregar(cuadro, sesion.aspecto)).filter(Boolean);
+  assert.equal(eventos.length, 3);
+});
+
+test("la reproducción protege las sesiones p4 reservadas para la prueba final", async () => {
+  const { sesionReservada } = await import("../../web/reproducir.js");
+  assert.equal(sesionReservada({ alias: "p4" }, "sesion_renombrada.json"), true);
+  assert.equal(sesionReservada({ alias: "p1" }, "sesion_p4_2026-12-03-19-02.json"), true);
+  assert.equal(sesionReservada({ alias: "p1" }, "sesion_p1_2026-12-05-16-41.json"), false);
 });

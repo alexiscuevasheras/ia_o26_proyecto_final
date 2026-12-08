@@ -12,6 +12,7 @@ import { glosasATexto } from "./glosas_a_texto.js";
 import { descompactar } from "./gru.js";
 import { AVISO_SIN_HOMBROS } from "./secuencias.js";
 import { crearPractica } from "./practicar.js";
+import { cuadrosDeSesion, reproducir, sesionReservada } from "./reproducir.js";
 
 const RUTAS = {
   palabras: "../modelos/palabras.json",
@@ -31,6 +32,7 @@ let adaptacion;
 let practica;
 let practicando = false;
 let camaraEncendida = false;
+let detenerGrabacion = null; // mientras se reproduce una grabación, la función que la detiene
 
 // «no-cache» revalida con el servidor: los modelos se regeneran con el mismo nombre, y una
 // copia vieja en caché (p. ej. el palabras.json de antes del ensamble) rompería la página.
@@ -142,12 +144,42 @@ function mostrarFase() {
 
 // ---- Ciclo de video ----
 
-function alCuadro(cuadro) {
+function alCuadro(cuadro, aspecto = video.videoWidth / video.videoHeight) {
   dibujarEscena(lienzo, cuadro, HandLandmarker.HAND_CONNECTIONS, traductor.dominante);
-  const evento = traductor.agregar(cuadro, video.videoWidth / video.videoHeight);
+  const evento = traductor.agregar(cuadro, aspecto);
   if (evento) atenderEvento(evento);
   mostrarFase();
   $("aviso-encuadre").hidden = !traductor.faltanHombros;
+}
+
+/** Pasa los cuadros de una sesión de grabar.html por el traductor, en lugar de la cámara. */
+async function reproducirGrabacion(archivo) {
+  if (camaraEncendida) {
+    estado.textContent = "Con la cámara encendida no se puede reproducir: recarga la página.";
+    return;
+  }
+  const sesion = JSON.parse(await archivo.text());
+  if (!Array.isArray(sesion.muestras) || !sesion.aspecto) throw new Error("no es una sesión de grabar.html");
+  if (sesionReservada(sesion, archivo.name)) throw new Error("la sesión p4 está reservada para la prueba final");
+  terminarGrabacion();
+  traductor.reiniciarSena();
+  lienzo.parentElement.classList.add("grabacion");
+  lienzo.width = 640;
+  lienzo.height = Math.round(640 / sesion.aspecto);
+  const cuadros = cuadrosDeSesion(sesion);
+  $("iniciar").disabled = true;
+  $("detener").hidden = false;
+  detenerGrabacion = reproducir(cuadros, (cuadro, glosa, indice) => {
+    estado.textContent = `Grabación de ${sesion.alias}: seña ${indice + 1} de ${sesion.muestras.length}, se grabó ${glosa}`;
+    alCuadro(cuadro, sesion.aspecto);
+  }, { alTerminar: terminarGrabacion });
+}
+
+function terminarGrabacion() {
+  detenerGrabacion?.();
+  detenerGrabacion = null;
+  $("detener").hidden = true;
+  $("iniciar").disabled = false;
 }
 
 function alError(error) {
@@ -166,6 +198,7 @@ async function main() {
   vocabulario = vocab;
   adaptacion = new Adaptacion(modelo);
   traductor = new TraductorEnVivo(modelo, letras);
+  $("deletrear").addEventListener("change", (e) => { traductor.deletreoPedido = e.target.checked; });
   practica = crearPractica({
     traductor, adaptacion, vocabulario,
     camaraEncendida: () => camaraEncendida,
@@ -193,6 +226,12 @@ async function main() {
     cicloDeVideo(video, detectores, alCuadro, alError,
       { enSena: () => traductor.segmentador.enSena });
   });
+  $("grabacion").addEventListener("change", (e) => {
+    const archivo = e.target.files[0];
+    e.target.value = ""; // para poder elegir el mismo archivo otra vez
+    if (archivo) reproducirGrabacion(archivo).catch((error) => { estado.textContent = `No pude leer la grabación: ${error.message}`; });
+  });
+  $("detener").addEventListener("click", terminarGrabacion);
   $("leer").addEventListener("click", () => {
     const texto = frase();
     if (texto && "speechSynthesis" in window) {
