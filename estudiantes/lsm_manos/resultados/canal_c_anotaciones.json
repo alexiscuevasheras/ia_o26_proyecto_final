@@ -1513,7 +1513,7 @@
           "texto": "Escuchar",
           "t_inicio": 0.57,
           "t_fin": 1.83,
-          "nota": "Sin letrero. La mano sale del lado derecho de la imagen, así que va en espejo. Enseña dos formas y entre ellas hace una O (2.0–2.9 s, y la boca dice «o»). Se corta la primera: la mano llega a la oreja con el índice y el pulgar abiertos y los cierra junto a ella dos veces (0.85 y 1.35 s). Es el mismo movimiento dos veces, una sola seña, parecida al ESCUCHAR de B (la mano abierta en la oreja se cierra). Acaba antes de que la mano se abra y baje (1.87 s). La segunda forma, la mano ahuecada detrás de la oreja sin cerrarse (3.0–4.85 s), no se corta. Va hablando mientras hace las señas.",
+          "nota": "Sin letrero. La mano sale del lado derecho de la imagen, así que va en espejo. Enseña dos formas y entre ellas hace una O (2.0–2.9 s, y la boca dice «o»). Se corta la primera: la mano llega a la oreja con el índice y el pulgar abiertos y los cierra junto a ella dos veces (0.85 y 1.35 s). Es el mismo movimiento dos veces, una sola seña, parecida al ESCUCHAR de B (la mano abierta en la oreja se cierra). Acaba antes de que la mano se abra y baje (1.87 s). La segunda forma, la mano ahuecada detrás de la oreja sin cerrarse (3.0–4.85 s), no se corta. Va hablando mientras hace las señas. La integrante confirmó la primera forma.",
           "confianza": "media"
         }
       ]
@@ -1531,7 +1531,7 @@
           "texto": "Ordenar",
           "t_inicio": 1.63,
           "t_fin": 3,
-          "nota": "Letrero «D+O» arriba a la izquierda (0–2.9 s). La D (índice arriba) queda quieta del lado izquierdo de la imagen desde 0.4 s. La O sale del lado derecho, así que va en espejo. La O llega a la mejilla y espera ahí (1.1–1.6 s); eso queda fuera. El corte empieza cuando la O baja hasta la punta del índice (2.1–2.5 s) y luego se aparta hacia el lado (llega en 3.0 s). Al final la O queda en la orilla del cuadro (2.95–3.45 s). Si apartarla no es parte de la seña, terminar en 2.5. No se distingue si es «ordenar» en el sentido de mandar o de acomodar.",
+          "nota": "Letrero «D+O» arriba a la izquierda (0–2.9 s). La D (índice arriba) queda quieta del lado izquierdo de la imagen desde 0.4 s. La O sale del lado derecho, así que va en espejo. La O llega a la mejilla y espera ahí (1.1–1.6 s); eso queda fuera. El corte empieza cuando la O baja hasta la punta del índice (2.1–2.5 s) y luego se aparta hacia el lado (llega en 3.0 s). Al final la O queda en la orilla del cuadro (2.95–3.45 s). Si apartarla no es parte de la seña, terminar en 2.5. No se distingue si es «ordenar» en el sentido de mandar o de acomodar. La integrante confirmó el corte (termina en 3.0 s).",
           "confianza": "media"
         }
       ]
@@ -1549,7 +1549,7 @@
           "texto": "Claro",
           "t_inicio": 1.13,
           "t_fin": 2.03,
-          "nota": "Es el color claro. Letrero «O+O» (0–1.9 s). Las dos O se cruzan frente al pecho y esperan (0.4–1.1 s); eso queda fuera. El corte va desde que suben cruzadas frente a la cara hasta que se abren a los lados de la cabeza (2.0 s); quedan quietas hasta 2.45 s. Es una seña simétrica, así que no se ve qué mano firma: el espejo se puso por la serie (mismo fondo y logo que los demás de esta tanda, todos en espejo). Una mano queda en la orilla del cuadro (1.75–2.45 s). Al cruzarse frente a la cara (1.40–1.53 s, cuadros 5–7 de 14), MediaPipe ve una sola mano: falta la de la ranura derecha. Detección: en los tres últimos cuadros la mano del lado izquierdo de la imagen está en la orilla y la pose pone su muñeca apenas fuera del cuadro, así que acomodar_manos la quita (MediaPipe sí la ve). En el cuadro 4, donde se cruzan, la limpieza regresa cada mano a su lado. Quedan las dos manos en 8 de los 14 cuadros: B no tiene CLARO, así que el avatar la tomaría de aquí; verla antes de regenerarlo.",
+          "nota": "Es el color claro. Letrero «O+O» (0–1.9 s). Las dos O se cruzan frente al pecho y esperan (0.4–1.1 s); eso queda fuera. El corte va desde que suben cruzadas frente a la cara hasta que se abren a los lados de la cabeza (2.0 s); quedan quietas hasta 2.45 s. Es una seña simétrica, así que no se ve qué mano firma: el espejo se puso por la serie (mismo fondo y logo que los demás de esta tanda, todos en espejo). Una mano queda en la orilla del cuadro (1.75–2.45 s). Al cruzarse frente a la cara (1.40–1.53 s, cuadros 5–7 de 14), MediaPipe ve una sola mano: falta la de la ranura derecha. Detección: en los tres últimos cuadros la mano del lado izquierdo de la imagen está en la orilla y la pose pone su muñeca apenas fuera del cuadro, así que acomodar_manos la quita (MediaPipe sí la ve). En el cuadro 4, donde se cruzan, la limpieza regresa cada mano a su lado. Quedan las dos manos en 8 de los 14 cuadros: B no tiene CLARO, así que el avatar la tomaría de aquí; verla antes de regenerarlo. La integrante la revisó: se ve bien. Espejo confirmado por la integrante.",
           "confianza": "alta"
         }
       ]
@@ -1622,7 +1622,7 @@
           "texto": "Dar",
           "t_inicio": 1.6,
           "t_fin": 2.4,
-          "nota": "Letrero «D+D» (0–1.9 s). Enseña las dos D (0.45–1.0 s), las baja al pecho con el índice doblado y las deja quietas (1.2–1.6 s); eso queda fuera. Para incluir la bajada, empezar en 1.0 s. El corte va desde que las manos suben en D frente a los hombros (2.0 s) hasta que se inclinan hacia adelante, como entregando algo (2.35 s); quedan quietas hasta 2.7 s. Se parece al DAR de B. Es una seña simétrica: el espejo se puso por la serie.",
+          "nota": "Letrero «D+D» (0–1.9 s). Enseña las dos D (0.45–1.0 s), las baja al pecho con el índice doblado y las deja quietas (1.2–1.6 s); eso queda fuera. Para incluir la bajada, empezar en 1.0 s. El corte va desde que las manos suben en D frente a los hombros (2.0 s) hasta que se inclinan hacia adelante, como entregando algo (2.35 s); quedan quietas hasta 2.7 s. Se parece al DAR de B. Es una seña simétrica: el espejo se puso por la serie. Espejo confirmado por la integrante.",
           "confianza": "media"
         }
       ]
@@ -1640,7 +1640,7 @@
           "texto": "Correr",
           "t_inicio": 0.7,
           "t_fin": 2.15,
-          "nota": "Letrero «O+O» en todo el video. Las dos O junto a los hombros van hacia el centro y regresan a la vez, cinco veces (llegan al centro en 0.87, 1.17, 1.47, 1.77 y 2.1 s): es una sola seña. Quedan quietas hasta 2.53 s. Es distinta del CORRER de B (allí los puños suben y bajan alternados): revisar si sirve. Al empezar, las manos están en las orillas del cuadro (0.55–0.75 s): suben por las orillas hasta la altura de los hombros (llegan en 0.70 s; la subida queda fuera) y desde ahí la primera ida al centro sale sin pausa desde la orilla, más afuera que las siguientes (con 0.83 s se perdería esa primera ida). Es una seña simétrica: el espejo se puso por la serie.",
+          "nota": "Letrero «O+O» en todo el video. Las dos O junto a los hombros van hacia el centro y regresan a la vez, cinco veces (llegan al centro en 0.87, 1.17, 1.47, 1.77 y 2.1 s): es una sola seña. Quedan quietas hasta 2.53 s. Es distinta del CORRER de B (allí los puños suben y bajan alternados): revisar si sirve. Al empezar, las manos están en las orillas del cuadro (0.55–0.75 s): suben por las orillas hasta la altura de los hombros (llegan en 0.70 s; la subida queda fuera) y desde ahí la primera ida al centro sale sin pausa desde la orilla, más afuera que las siguientes (con 0.83 s se perdería esa primera ida). Es una seña simétrica: el espejo se puso por la serie. La integrante eligió esta en lugar de la del canal B (CLIP_FIJO). Espejo confirmado por la integrante.",
           "confianza": "media"
         }
       ]
@@ -1658,7 +1658,7 @@
           "texto": "Cerrar",
           "t_inicio": 1.03,
           "t_fin": 1.6,
-          "nota": "Sin letrero. Sube las manos abiertas a los lados y espera (0.6–1.0 s); eso queda fuera. Para incluirlo, empezar en 0.6 s. El corte va desde que las manos se cierran hacia el centro hasta que las puntas se juntan frente al pecho (1.5 s); quedan quietas hasta 2.07 s. Es como el CERRAR de B. Una mano empieza en la orilla del cuadro (0.7–1.13 s). Es una seña simétrica: el espejo se puso por la serie.",
+          "nota": "Sin letrero. Sube las manos abiertas a los lados y espera (0.6–1.0 s); eso queda fuera. Para incluirlo, empezar en 0.6 s. El corte va desde que las manos se cierran hacia el centro hasta que las puntas se juntan frente al pecho (1.5 s); quedan quietas hasta 2.07 s. Es como el CERRAR de B. Una mano empieza en la orilla del cuadro (0.7–1.13 s). Es una seña simétrica: el espejo se puso por la serie. Espejo confirmado por la integrante.",
           "confianza": "alta"
         }
       ]
@@ -1694,7 +1694,7 @@
           "texto": "Borrar",
           "t_inicio": 0.9,
           "t_fin": 2.73,
-          "nota": "La mano que borra sale del lado derecho de la imagen, así que el video va con espejo. La otra mano sube con la palma arriba (0.2–0.45 s) y espera. La que borra sube desde abajo del cuadro (0.67 s). El corte empieza cuando llega a la palma (0.9 s). El canto se desliza hacia los dedos (1.1–1.3 s), frota en su lugar y regresa hacia la muñeca (2.07–2.4 s). Queda quieta de 2.73 a 3.0 s y luego bajan las manos. Para incluir la subida, empezar en 0.67. La palabra (abajo) y el logo (arriba a la derecha) no tocan las manos. MediaPipe ve las dos manos en todos los cuadros. No hace falta manos_juntas (centros a 0.68 palmas o más). Detección: el filtro de piel quita la palma de abajo en 6 cuadros (9–10, 13–14 y 17–18 de 27), cuando la otra mano la tapa y queda de canto (0.39–0.50 de piel); no hay dibujo que tapar. B no tiene BORRAR, así que el avatar la tomaría de aquí; verla antes de regenerarlo.",
+          "nota": "La mano que borra sale del lado derecho de la imagen, así que el video va con espejo. La otra mano sube con la palma arriba (0.2–0.45 s) y espera. La que borra sube desde abajo del cuadro (0.67 s). El corte empieza cuando llega a la palma (0.9 s). El canto se desliza hacia los dedos (1.1–1.3 s), frota en su lugar y regresa hacia la muñeca (2.07–2.4 s). Queda quieta de 2.73 a 3.0 s y luego bajan las manos. Para incluir la subida, empezar en 0.67. La palabra (abajo) y el logo (arriba a la derecha) no tocan las manos. MediaPipe ve las dos manos en todos los cuadros. No hace falta manos_juntas (centros a 0.68 palmas o más). Detección: el filtro de piel quita la palma de abajo en 6 cuadros (9–10, 13–14 y 17–18 de 27), cuando la otra mano la tapa y queda de canto (0.39–0.50 de piel); no hay dibujo que tapar. B no tiene BORRAR, así que el avatar la tomaría de aquí; verla antes de regenerarlo. La integrante la revisó: se ve bien.",
           "confianza": "alta"
         }
       ]
@@ -1849,7 +1849,7 @@
           "texto": "Buenas noches",
           "t_inicio": 0.5,
           "t_fin": 3.77,
-          "nota": "Frase completa, hecha una vez. Firma con la mano del lado izquierdo de la imagen, así que va sin espejo. El short empieza con la B arriba (0–0.47 s); eso no va. BUENAS: la mano plana va al pecho (0.53–0.85 s) y se queda hasta 1.33 s. Luego baja a un lado y espera (1.5–2.07 s). Después sube con el índice horizontal (la G, con el letrero «G» arriba a la izquierda de 2.3 a 2.9 s) y lo deja quieto frente al pecho (2.4–2.85 s). NOCHES: el índice sube a la frente, baja por la cara y vuelve a quedar horizontal frente al pecho (2.87–3.73 s), donde se queda hasta 4.25 s. Las dos pausas de en medio no son de la seña y pueden verse trabadas, como en BUENOS-DIAS. La mano tapa la cara en 3.0–3.4 s. La palabra (abajo a la izquierda) no toca la mano. Duda para la integrante: de los 3.27 s del corte, unos 1.4 s no son movimiento de la seña (la mano abajo esperando, 1.47–2.2 s, y la G quieta con su letrero, 2.27–2.87 s), lo que la regla deja fuera; BUENAS-TARDES se descartó por algo parecido. ¿Se descarta o se deja con las pausas? En el avatar no cambia nada: B tiene BUENAS-NOCHES y gana B.",
+          "nota": "Frase completa, hecha una vez. Firma con la mano del lado izquierdo de la imagen, así que va sin espejo. El short empieza con la B arriba (0–0.47 s); eso no va. BUENAS: la mano plana va al pecho (0.53–0.85 s) y se queda hasta 1.33 s. Luego baja a un lado y espera (1.5–2.07 s). Después sube con el índice horizontal (la G, con el letrero «G» arriba a la izquierda de 2.3 a 2.9 s) y lo deja quieto frente al pecho (2.4–2.85 s). NOCHES: el índice sube a la frente, baja por la cara y vuelve a quedar horizontal frente al pecho (2.87–3.73 s), donde se queda hasta 4.25 s. Las dos pausas de en medio no son de la seña y pueden verse trabadas, como en BUENOS-DIAS. La mano tapa la cara en 3.0–3.4 s. La palabra (abajo a la izquierda) no toca la mano. Duda para la integrante: de los 3.27 s del corte, unos 1.4 s no son movimiento de la seña (la mano abajo esperando, 1.47–2.2 s, y la G quieta con su letrero, 2.27–2.87 s), lo que la regla deja fuera; BUENAS-TARDES se descartó por algo parecido. En el avatar no cambia nada: B tiene BUENAS-NOCHES y gana B. La integrante decidió dejarla (2026-12-08): las pausas no dañan el movimiento del avatar.",
           "confianza": "media"
         }
       ]

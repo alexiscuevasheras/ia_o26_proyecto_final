@@ -145,10 +145,11 @@ def test_una_glosa_propia_fijada_a_otro_clip_sigue_contando_como_cubierta():
 
 def test_los_clips_fijados_son_los_que_eligio_la_integrante():
     """Revisiones del 2026-12-08: PAPÁ con una sola mano (canal C), MAYO y PANTALÓN del canal C, AYUDAR y CONSTRUIR de
-    ITESO (los del canal B no sirven) y CARPINTERO del canal D."""
+    ITESO (los del canal B no sirven), CARPINTERO del canal D y CORRER del canal C."""
     assert an.CLIP_FIJO == {
         "PAPA": "canal-C/Zav7eyTr6po/00", "MAYO": "canal-C/dkLoFfU4uio/00", "PANTALON": "canal-C/_cxw20l5pz0/02",
-        "AYUDAR": "iteso-0/Ayudar/32", "CONSTRUIR": "iteso-1/Construir/2_1", "CARPINTERO": "canal-D/bDt77K_llS8/00"}
+        "AYUDAR": "iteso-0/Ayudar/32", "CONSTRUIR": "iteso-1/Construir/2_1", "CARPINTERO": "canal-D/bDt77K_llS8/00",
+        "CORRER": "canal-C/SDySXhAhJTA/00"}
     assert not set(an.CLIP_FIJO) & set(an.REPETICION_FIJA), "cada glosa se fija de una sola forma"
 
 

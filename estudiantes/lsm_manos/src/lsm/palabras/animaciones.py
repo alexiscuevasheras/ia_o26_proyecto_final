@@ -108,6 +108,8 @@ CLIP_FIJO = {
     # PANTALÓN: la del canal C (la integrante pidió quitar la del B). Va fijada porque se hace a la altura de la cadera
     # y el filtro de mano levantada (MINIMO_ARRIBA, pensado para las fotos de UAEMex) la descartaría.
     "PANTALON": "canal-C/_cxw20l5pz0/02",
+    # CORRER: la del canal C (la integrante la eligió sobre la del B, que se hace distinto; 2026-12-08).
+    "CORRER": "canal-C/SDySXhAhJTA/00",
     # AYUDAR y CONSTRUIR: los del canal B no sirven (en AYUDAR MediaPipe no ve el brazo izquierdo; en CONSTRUIR las
     # manos casi no se mueven), así que se quedan los de ITESO. Con ellos la integrante vio mejor AYUDAR (ronda 3 de
     # límites) y CONSTRUIR «medio bien» (ronda 1; en la ronda 3 se vio peor con el mismo clip).
