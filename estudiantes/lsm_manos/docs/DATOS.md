@@ -215,6 +215,56 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
 - Reproducir: `yt-dlp --js-runtimes node -f 134 -o "datos/crudos/canal_lsm/%(id)s.%(ext)s" <url>` y luego
   `python -m lsm.palabras.extraer canal resultados/canal_lsm_anotaciones.json datos/secuencias_canal.npz`.
 
+## P6. Palabras: corpus de 22 señas de la Universidad de Guadalajara (corpus22, solo validación)
+
+- Fuente: «22 señas del vocabulario conversacional cotidiano de la LSM», Rafael Becerra Aguayo y Auria Lucia
+  Jiménez Gutiérrez (Universidad de Guadalajara), Zenodo, https://doi.org/10.5281/zenodo.23744039 (publicado el
+  2026-10-28). Licencia CC BY 4.0: se puede usar citando la fuente. Es el corpus del artículo que cita el README
+  (doi:10.3390/app162211248). Dos zips, verificados con su md5: `DataSet_5_SIGNERS.zip` (45 MB, md5
+  03ddbec46c180f9dfb65c85159b48c40) y `Supplementary_Materials.zip` (9.6 MB, md5
+  c9e74ba5d68df530d945948470406972; las particiones y resultados de las 1,440 corridas del artículo, sin puntos).
+- Son puntos de MediaPipe (Hand y Pose Landmarker en modo video), sin video ni caras, de 5 personas que el corpus
+  llama S1–S5 (aquí c22_01 a c22_05). Cada clip trae sus puntos normalizados (menos el punto medio de los hombros
+  y entre su ancho), el origen y la escala para deshacerlo, qué se detectó en cada cuadro y cuántos cuadros son.
+- Qué entra: 9 de sus 22 señas son glosas nuestras: AYUDAR, BIEN, CASA, COMER, EL, GRACIAS, TU, YO y
+  COMO-PREGUNTA (su «cómo»; que sea la pregunta es suposición). Las otras 13 (AHORA, HOLA, NO…) no están en el
+  vocabulario. Son 687 señas, muy desbalanceadas: c22_01 360 (40 por glosa), c22_02 63, c22_03 69, c22_04 46
+  (no tiene TU ni YO) y c22_05 149. No hay duplicados exactos entre ellas. El `conteo_persona_clase.csv` del zip
+  no cuadra con los archivos en 7 celdas de nuestras glosas (por ejemplo, BIEN de S5: dice 12 y hay 19); se usan
+  los archivos.
+- Conversión (`importar_corpus22`): deshace la normalización como dice el LEEME del zip y arma cada clip como una
+  repetición de una sesión de `web/grabar.html`, que pasa por `importar_propios` igual que nuestras grabaciones.
+  Da los mismos puntos (glosas, cuadros y coordenadas, diferencia 0) que el convertidor `corpus22_a_sesion.py`
+  del zip que se descargó el 2026-12-07; el .npz que sale de nuestras sesiones y el que sale de las suyas son
+  iguales. De la pose vienen ojos, hombros, codos y muñecas; la nariz no, así que N15 (`nariz=True`) no aplica.
+- Proporción del video: no viene en el corpus. Se usa 16:9 para las cinco personas. La forma de las manos estima
+  1.81, 2.0, 1.95, 1.81 y 1.78, pero la curva es casi plana cerca de 16:9 y 2.0 es el tope de la búsqueda; 4:3
+  queda peor en las cinco. Las sesiones del zip ya traían 16:9 (aunque su LEEME dice que el aspecto se estimó).
+  Casi no importa: con lo estimado, el top-1 del modelo publicado cambia a lo más 2 señas por persona y el macro
+  queda igual (`resultados/corpus22_validacion.json`).
+- Cómo viene: mediana de 60 a 73 cuadros por seña (de 4 a 150; en T5, 88), alguna mano en 62–78 % de los cuadros
+  (c22_01: 95 %; en T5, 92 %) y hombros en casi todos. El video no está en espejo (el hombro izquierdo de la
+  persona queda a la derecha de la imagen, como en nuestra webcam). c22_01 sale zurda; da igual, porque la entrada
+  se espeja según la mano dominante. El encuadre cambia de un clip a otro de la misma persona (el centro de los
+  hombros se mueve 0.58–0.85 anchos de hombro; en T5, 0.11–0.24), así que, como en CONADIS y el canal, no se usa el
+  centro de respaldo por persona (`conjunto.centros_por_persona`).
+- ¿Se cruza con otros datos? Son personas de la Universidad de Guadalajara: no son las de la prueba final (p4,
+  uaemex-10 y 11), ni p1 y p2, ni el CICESE (Ensenada). ITESO también es de Guadalajara y no dice quién es quién,
+  así que no se puede descartar del todo que alguien salga en los dos.
+- Modelo publicado (`modelos/palabras.json`, sin adaptar, top-1 entre las 280 glosas): 0.239, 0.349, 0.406,
+  0.413 y 0.282 de c22_01 a c22_05 (macro por persona 0.338). Reproduce la medición que venía en el LEEME del zip
+  (0.24, 0.35, 0.41, 0.41, 0.28), y la red con la entrada que arma Python desde el .npz da exactamente lo mismo
+  que la tubería de la página. El CICESE entrena 5 de estas 9 glosas (AYUDAR, CASA, EL, GRACIAS y YO); BIEN y
+  COMO-PREGUNTA solo vienen de ITESO.
+- Uso: **solo validación**, junto con T5 (`src/lsm/palabras/experimentos/validacion.py`, desde N20; decidido el
+  2026-12-07). El LEEME del zip pide usarlo para una sola cosa (entrenar, validar o examinar), así que nunca
+  entrena ni sirve de examen. Antes de esto solo se había usado para medir el modelo publicado.
+- Los zips y los puntos se quedan en `datos/crudos/corpus22/` y `datos/secuencias_corpus22.npz`, fuera de Git.
+  Reproducir: bajar los dos zips de Zenodo, descomprimir las carpetas `Interprete_*/{ayudar,bien,casa,comer,el,`
+  `gracias,tu,yo,como}` de `DataSet_5_SIGNERS.zip` en `datos/crudos/corpus22/zenodo/extraido/` y correr
+  `python -m lsm.palabras.importar_corpus22 datos/crudos/corpus22/zenodo/extraido --sesiones
+  datos/crudos/corpus22/sesiones` (los pasos de la medición están en `revisar_corpus22.py`).
+
 ## Vocabulario
 
 `src/lsm/palabras/vocabulario.csv` asigna a cada clase una glosa en español y sinónimos (para la
