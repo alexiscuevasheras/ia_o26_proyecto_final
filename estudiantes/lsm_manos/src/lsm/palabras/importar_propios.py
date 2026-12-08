@@ -32,8 +32,13 @@ def a_arreglo(valor, forma):
     return np.full(forma, np.nan, np.float32) if valor is None else np.asarray(valor, np.float32)
 
 
-def resultados_de_sesion(ruta):
-    sesion = json.loads(Path(ruta).read_text())
+def resultados_de_sesion(ruta, dataset="propio"):
+    return resultados_de_dict(json.loads(Path(ruta).read_text()), Path(ruta).stem, dataset)
+
+
+def resultados_de_dict(sesion, nombre, dataset="propio"):
+    """Las repeticiones de una sesión ya leída. Las sesiones que no traen coordenadas 3D (las del
+    corpus22, importar_corpus22) las dejan en NaN; ningún rasgo de la red las usa."""
     alias = sesion["alias"]
     resultados = []
     for n, muestra in enumerate(sesion["muestras"]):
@@ -41,11 +46,11 @@ def resultados_de_sesion(ruta):
         por_cuadro = [
             np.stack([a_arreglo(c["cuerpo"], (33, 4)) for c in cuadros]),
             np.stack([[a_arreglo(m, (21, 3)) for m in c["manos"]] for c in cuadros]),
-            np.stack([a_arreglo(c["cuerpo3d"], (33, 3)) for c in cuadros]),
-            np.stack([[a_arreglo(m, (21, 3)) for m in c["manos3d"]] for c in cuadros]),
+            np.stack([a_arreglo(c.get("cuerpo3d"), (33, 3)) for c in cuadros]),
+            np.stack([[a_arreglo(m, (21, 3)) for m in c.get("manos3d", (None, None))] for c in cuadros]),
         ]
-        ident = f"{Path(ruta).stem}/{n:04d}"
-        resultados.append((Muestra("propio", muestra["glosa"], alias, ident, ()), (por_cuadro, sesion["aspecto"])))
+        ident = f"{nombre}/{n:04d}"
+        resultados.append((Muestra(dataset, muestra["glosa"], alias, ident, ()), (por_cuadro, sesion["aspecto"])))
     return resultados
 
 
