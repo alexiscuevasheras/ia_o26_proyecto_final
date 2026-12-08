@@ -129,3 +129,47 @@ Siguiente paso: contrastar B11 sobre esta captura como diagnóstico exploratorio
 y medir por separado el modelo con CICESE cuando esté publicado. Conservar este
 resultado P9 como referencia; ni el cambio de modelo ni el ajuste con esta tanda
 constituyen una confirmación nueva ni cierran B6.
+
+## Comprobación de B11 sin una captura adicional
+
+Se reprodujo el mismo archivo, con el mismo modelo P9 público y sin adaptación,
+usando `web/segmentador.js` de B11, commit
+`c87828db5997eee0ff8706e19e8bed252d973fe5` (PR #64). El cuarto argumento
+opcional del comparador permite cargar ese módulo desde una copia aislada;
+no se reemplazó el segmentador de la página local.
+
+```sh
+git show c87828db5997eee0ff8706e19e8bed252d973fe5:estudiantes/lsm_manos/web/segmentador.js > /private/tmp/segmentador-b11.mjs
+node herramientas/comparar_b6.mjs datos/evaluaciones/B6/b6_p1_2026-12-08T02-53-34.152Z.json modelos/palabras.json /private/tmp/segmentador-b11.mjs
+```
+
+Resultados en `resultados/b6_camara_p1_b11_20261207.json`, columna `actual`:
+
+| Medida | Actual sin B11 | Actual con B11 |
+|---|---:|---:|
+| Salidas extra individuales | 25 | 20 |
+| Individuales sin salida | 0 | 0 |
+| Parejas con cantidad incorrecta | 4 | 4 |
+| Intentos con seña abierta al terminar | 3 | 3 |
+| Costo de conteos | 32 | 27 |
+| Secuencias totalmente correctas | 0/20 | 0/20 |
+| Total de salidas | 57 | 51 |
+
+La mejora de B11 se verifica en esta captura; persisten cortes y confusiones.
+No permite afirmar que B6 esté cerrada ni reemplaza la revisión por un compañero
+del PR #64. Esta misma tanda no servirá como confirmación de futuras reglas.
+
+La comparación con CICESE queda preparada con el argumento de modelo del mismo
+comando. Antes de ejecutarla debe verificarse SHA-256
+`26e80bdb414cd0d00eac14eab317909ed4904536e687f6cda5dd7cc5e00bd29e`,
+según `resultados/n16_modelo_pagina.json` del PR #72. En la consulta al cierre de
+este avance, la demo pública seguía devolviendo `70eae6361b4dde1a…` y la carpeta
+de modelos del Drive contenía un `palabras.json` antiguo de 24,611,714 bytes.
+No se sustituyen los pesos ni se atribuyen resultados a CICESE sin el archivo correcto.
+
+Para la siguiente captura independiente, congelar antes modelo, segmentador y
+sus huellas, conservar las mismas medidas y registrar referencias temporales
+de inicio/fin independientes de los cortes automáticos. Evaluar también otras
+personas y mantener fuera p4 y UAEMex-10/11, reservadas para B1. Las referencias
+no deben obtenerse copiando los cortes del algoritmo. La fecha UTC del nombre
+de la captura no cambia la fecha local de realización (7 de diciembre).
