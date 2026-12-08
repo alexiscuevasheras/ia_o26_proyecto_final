@@ -1525,6 +1525,202 @@ Por glosa (lo más que se mueve la muñeca, R, ronda 2 → ahora): CONSTRUIR 453
 - **Escalonar** casi no se nota (0.06 s) y solo pasa en las transiciones; los cruces dentro de la seña (BRAZO, ABRAZAR) los resuelve la regla, no escalonando.
 - **DEPORTE** en P queda con las manos 14 mm una dentro de la otra en un instante.
 
+### Parte 5 · Ronda 3: el que se mueve es el que se aparta (revisión de la integrante, 2026-12-08)
+
+La integrante revisó la ronda 2 (Parte 4) a ojo con la vista previa (`animaciones_prioridad.json`: los clips del canal y la prioridad nueva). Dijo:
+
+- **BRAZO**: «ya no se cruza, solo como que se atora al momento de terminar de hacer la seña y tiene que hacer una pausa antes de bajarlas; se podría confundir eso con que es parte de la seña».
+- **CONSTRUIR**: «sigue como muy trabado y solo al final medio hace la seña, sigue prácticamente igual que sin límites».
+- **AYUDAR**: «sigue igual, literalmente igual, no hace mucho la ronda 2».
+- Sin cambio y casi todo por el clip: MAYO, TRACTOR, APRENDER, TAXI, PAPÁ. CARPINTERO va a tener un clip nuevo (de otro canal, ya autorizado; como sus señas son venezolanas, solo se usa ese video: ver «El canal nuevo», abajo).
+- Aprobadas: POR-FAVOR («ya está perfecto»), ABRAZAR («ya se ve bien»), ACTOR («ya súper bien»), TÍA, HOLA y el deletreo, CABEZA.
+
+«Ronda 2» es lo que ella vio: lo que la Parte 4 llama rondas 2 y 3 (8ad28ad). «Ronda 3 entregada» es la primera versión de esta parte, antes de la revisión de dos revisores. Cada cifra dice **ronda 2 → ahora**; R = la vista previa que ella revisa (`animaciones_prioridad.json`, 279 glosas), P = la publicada (`modelos/animaciones.json`, 263). A 60 cuadros por segundo en la línea reposo → glosa → reposo.
+
+#### Diagnóstico
+
+**BRAZO** (R; el clip es del canal). Al terminar, la mano derecha baja por detrás del antebrazo izquierdo: en el clip pasa 2 a 3 cm por detrás de él, a la misma altura. El antebrazo izquierdo está quieto en la seña (el clip lo mueve a 0.1 m/s o menos).
+
+- En la ronda 2, entre dos brazos que se tocan siempre se apartaba **el de adelante**, aunque estuviera quieto. Aquí era el izquierdo: en el último medio segundo salía hasta **11 cm** hacia adelante, a 0.6–1.1 m/s (el clip lo pide a 0.1 m/s), y regresaba a su lugar a 0.6 m/s. Ese es el freno de velocidad de la corrección: lo que la regla movió se quita poco a poco. Como pasaba cuando la seña ya casi no se movía, el regreso del antebrazo se veía como un movimiento más de la seña.
+- La pausa, medida como el tiempo en que las dos manos que regresan quedan quietas a la vez (a menos de 0.08 m/s), era corta: 0.05 s (N17: 0.07 s). De eso, 0.03 s son cuadros quietos del propio clip y 0.02 s el escalonado del regreso (la izquierda baja 0.06 s después de la derecha). No había ninguna mano detenida en la superficie.
+- O sea, lo que se veía como «se atora y hace una pausa» era el antebrazo izquierdo que salía, regresaba y, justo después, el instante quieto antes de bajar.
+
+**CONSTRUIR** (R; el clip es del canal). La regla casi no hace nada: en la ronda 2 solo mueve las muñecas 5 a 15 mm, entre 2.4 y 2.6 s. Fuera de eso, lo dibujado es idéntico a N17, el avatar sin límites. Lo trabado viene del clip: de 0.8 a 2.3 s las dos manos están casi quietas (a 0.02–0.2 m/s) y separadas de 10 a 24 cm (en los puntos de MediaPipe la mano más cercana a la otra está a 9–24 cm). Solo entre 2.4 y 2.7 s la derecha sube y se pone encima de la izquierda, una vez. La seña de apilar las manos alternándose no está en esos datos. En la publicada (P) CONSTRUIR es otro clip (ITESO), donde la mano izquierda pasa al otro lado y MediaPipe la mete 4 a 8 cm en la panza.
+
+**AYUDAR** (R; el clip es del canal). El brazo izquierdo no está en los datos: MediaPipe no lo vio en ninguno de los 55 cuadros, así que cuelga en el reposo todo el clip y solo se mueve la mano derecha. No hay palma sobre la cual poner el puño, y por eso la regla no tiene nada que hacer: «literalmente igual». En la publicada (P) AYUDAR es el clip de ITESO, con las dos manos. Ahí el puño se mete en la palma 2 a 10 cm en los datos, y la ronda 2 fallaba así:
+
+- Dos manos que se tocan entre sí se separaban las dos, la mitad cada una, en la dirección **de muñeca a muñeca**. Era pensada para las palmas que se tocan de lado (POR-FAVOR). Con un puño sobre la palma, las muñecas quedan una al lado de la otra: el puño se resbalaba de lado.
+- Donde así no alcanzaban 8 cm, se resolvía con el de adelante: la muñeca derecha se apartaba hasta 17 cm. Se tocaban en 13 de 78 cuadros.
+
+**Manos que se apilan alternándose** (un clip de prueba: dos puños, el de abajo sube por donde está el de arriba). Pasaba lo mismo: la mano que subía se quedaba hasta 10 cm por debajo de donde la pone el clip, detenida por la otra («trabada»), y luego pasaba. Esto no quedó resuelto (ver abajo).
+
+#### Qué cambió (en general, sin excepciones por glosa)
+
+Todo en `web/colision.js`, más dos funciones chicas en `web/avatar.js` (guardar y restaurar el plan de la mano, ver el punto 3).
+
+1. **El que se mueve es el que se aparta** (`CEDE`, `probarCede`). Primero se resuelve como antes, con el de adelante apartándose. Luego se buscan los instantes de cada grupo de contacto donde ese brazo se movería más de 5 cm aunque en el clip está casi quieto (menos de 0.15 m/s), mientras el de atrás sí se mueve (al menos el doble de rápido más 0.1 m/s). En esos instantes, y 0.2 s antes y después, se resuelve otra vez con el de atrás apartándose:
+   - el de atrás pasa por detrás, por su lado de cada pareja de piezas;
+   - puede ir hacia atrás, pero si ahí está el cuerpo, la regla no lo deja entrar.
+
+   Se queda solo si así el brazo quieto se mueve mucho menos (60 % o menos) y el grupo no queda peor (punto 3). Si se queda, las manos se planean otra vez con ese antebrazo y se resuelve una última vez; si así queda peor, se vuelve **exactamente** a lo de antes.
+2. **Dos manos que se tocan entre sí** (las que la regla separa «la mitad cada una», `direccionLateral`):
+   - la dirección ya no es siempre de muñeca a muñeca: en cada grupo se prueba también la normal de cada palma, de centro a centro de las manos, arriba-abajo y de lado (en los dos sentidos), y se queda la que en todo el grupo pide separarlas menos, si pide claramente menos (75 % o menos) que la de antes. Un puño sobre la palma se separa hacia arriba.
+   - Adelante-atrás solo si una mano pasa junto a la otra (se mueven una respecto a la otra a más de 0.2 m/s) y así pide menos de la mitad. Si no, nunca, porque una mano quedaría detrás de la otra (lo que no quería en POR-FAVOR).
+   - Si una mano se mueve en el clip y la otra casi no, la que se mueve se aparta el 85 % y la quieta el 15 %.
+   - Donde la dirección cambió, lo que se separan cambia a lo más 0.6 m/s de un cuadro al siguiente, sin temblar.
+   - Si con la dirección nueva las manos todavía quedan metidas una en otra (CIEGO en la publicada quedaba con 17 mm), ese grupo vuelve a la de antes.
+   - No se usa si el grupo empieza en el primer cuadro del clip **o llega al último** (revisión: antes solo al empezar). Ahí el clip se une con la transición de entrada o con el regreso, que se resuelven como antes: en CONTAR la mano brincaba 33 cm al entrar al clip, y en CIEGO el codo derecho brincaba 43 mm y la mano giraba 15° en el primer cuadro del regreso. Ni en las transiciones.
+   - Se queda solo si el grupo no queda peor (punto 3).
+3. **Si empeora, exactamente como antes** (revisión de dos revisores). Lo nuevo de los puntos 1 y 2 se compara con como antes con la misma regla, en cada grupo (`peorQue`) y en toda la seña (`peorEnClip`). En este orden:
+   1. es peor si quedan más instantes sin resolver o si hay un brinco nuevo: el codo, lo que la regla mueve la muñeca o el giro de la mano van más rápido que antes y que lo permitido (1.5 m/s, 0.6 m/s y 360°/s), más un margen;
+   2. es mejor si quita instantes sin resolver o un brinco grande que ya había (más de 3 veces lo permitido, y baja a la mitad o menos). Así entra DEPORTE de la publicada, donde la muñeca brincaba 56 mm y las manos quedaban 14 mm una dentro de la otra;
+   3. si no, es peor si se pierde contacto (medido con la mano fina, como se dibuja), si lo más que se aparta una muñeca crece o si crece **lo que se nota**: lo que se aparta un brazo mientras está quieto en el clip cuenta entero, y mientras se mueve, la mitad. Así, en BRAZO apartar la mano que baja en vez del antebrazo quieto conviene; en ARETE de la ronda 3, apartar la mano derecha 11 cm para que la izquierda se apartara 4 cm menos no convenía (con la versión final ARETE sí cambia, pero para bien: el brazo izquierdo, quieto, ya no se mueve nada, y la mano derecha se aparta 9 a 10 cm).
+
+   Si lo nuevo se usó en algún momento al resolver una seña, la seña se resuelve también como antes, desde el mismo plan de la mano, y se queda la que no empeora. Si no conviene, el resultado es **idéntico** al de la ronda 2 (se comprobó con la huella de lo dibujado en todas las glosas que no cambian). Antes de la revisión, «si no, como antes» no era cierto: la vuelta atrás volvía a planear la mano partiendo de la mano ya planeada, y CARPINTERO cambiaba (132 → 51 mm, contacto 23 → 16 cuadros) aunque no se quedara. Ahora el plan de la mano se guarda y se restaura (`guardarPlan` y `restaurarPlan`, que da `avatar.js`).
+4. **Las transiciones y el regreso al reposo** no se tocaron (los puntos 1 y 2 no se usan en ellas: ahí está el escalonado).
+
+Lo que se probó y no se quedó:
+- elegir quién va adelante por lo que obliga a mover (en BRAZO, con la derecha adelante la mano tenía que salir 15 a 22 cm; el doble de tiempo y casi nunca cambiaba);
+- dejar lo que la regla movió hasta el final del clip para que lo quite el regreso (en BRAZO el antebrazo izquierdo llegaba a 15 cm y se quedaba quieto así);
+- acercar la mano que se aparta hasta que vuelva a tocar (bajaba el contacto en BRAZO de 61 a 9 cuadros);
+- (revisión) decidir lo nuevo grupo por grupo y vuelta por vuelta, sin comparar toda la seña: una decisión que cambiaba después de volver a planear la mano dejaba la mano planeada para otro antebrazo (PAPÁ: un giro de 26° en un cuadro);
+- (revisión) que la suma de lo que se apartan las dos muñecas no crezca, sin distinguir el brazo quieto del que se mueve: rechazaba BRAZO, que es justo lo que pidió la integrante.
+
+#### La revisión de dos revisores (y qué se hizo)
+
+Dos revisores independientes midieron la ronda 3 tal como se entregó, con su propio medidor (sin `colision.js`) y con copias con errores puestos a propósito. Lo que encontraron y qué se hizo:
+
+- **AYUDAR y CONSTRUIR de la vista previa no cambian nada** (0.00 mm en todos los cuadros). Es cierto y no se arregla en esta rama: en AYUDAR (`canal-B/hBnD2ff2gcE/05`) MediaPipe no vio la mano izquierda en ninguno de los 55 cuadros; en CONSTRUIR (`canal-B/-xWV7RdmP9I/05`) las manos casi no se mueven de 0.7 a 2 s y están separadas de 7 a 24 cm. Hay que decírselo a la integrante antes de que vuelva a revisarlas: se arreglan con otro clip (para AYUDAR, el de ITESO trae las dos manos) o con una grabación propia.
+- **CIEGO brincaba al empezar el regreso** (codo 43 mm, mano 15°), y BIBLIOTECA, TENEDOR, PIES y DEPORTE tenían brincos nuevos; TAMAULIPAS, ARREGLAR, BANDERA, ARETE, BORRAR, CASA, COCINAR, LEER y SUPERMERCADO se apartaban más con un brazo. Era real: la dirección nueva de las manos no tenía la guarda «si empeora, como antes». Ahora la tiene (punto 3 de arriba) y no se usa en grupos que llegan al último cuadro. Todas esas glosas quedan como en la ronda 2, salvo ARREGLAR y COCINAR de la publicada, que ahora mejoran (abajo).
+- **No había ninguna prueba de CEDE**: la prueba de BRAZO hecha a mano pasaba por el reparto 85/15, no por CEDE. Era real. Ahora hay una prueba con BRAZO de verdad (falla sin CEDE y con la dirección de CEDE al revés). El clip hecho a mano tiene las manos tocándose hasta el último cuadro, y ahí la dirección nueva ya no se usa: su premisa quedó como prueba pendiente (`todo`), y en su lugar prueba que el regreso no brinque.
+- **La vuelta atrás de CEDE no era exacta** (CARPINTERO cambiaba aunque no se quedara). Era real; ahora se restaura el plan de la mano y CARPINTERO es idéntica a la ronda 2.
+- **La medida de «pausa» no veía el síntoma de BRAZO**. Era cierto: ahora también se mide lo que se mueve la corrección mientras el clip está quieto en el último medio segundo («se atora»), por brazo.
+- **La desviación se reportaba con el máximo de los dos brazos** y así ARETE parecía mejorar. Ahora se reporta por brazo (abajo).
+- **BRAZO: la mano derecha pasa 11 cm más atrás y vuelve 8 cm hacia adelante en el último cuarto de segundo.** Es cierto y sigue igual: es lo que hace la mano que se aparta. Si se ve raro, se puede limitar cuánto se va hacia atrás; queda para la revisión a ojo. El propio clip tiene un tramo de 0.25 s en que ninguna muñeca pasa de 0.15 m/s (también en N17).
+- **AYUDAR de la publicada: el puño flota sobre la palma.** Es cierto. Con la guarda nueva AYUDAR de la publicada queda como en la ronda 2, porque con la dirección nueva lo que la regla mueve la muñeca cambiaba a 1.8 m/s. La prueba que pedía «mejor que la ronda 2» quedó pendiente.
+- **BRAZO → AYUDAR en una frase**: la mano izquierda salta 19 cm al empezar la transición. Ya pasaba en la ronda 2: viene de que el AYUDAR del canal no trae mano izquierda. Queda en pendientes.
+- **Pruebas y documentos**: faltaban TÍA, CABEZA y el deletreo en la prueba de las aprobadas, una prueba de los bordes con todas las glosas, una de CONTAR (la excepción del primer cuadro), y un «Repetir» con datos de verdad; ya están. La prueba «la estirada» estaba marcada como pendiente pero pasaba desde la ronda 2: se quitó la marca. En REPARTO había cifras viejas y en esta parte una pausa de 0.05 s donde ya era 0.02 s; se corrigieron.
+- **El canal nuevo** (el de CARPINTERO): ver abajo.
+
+#### Números
+
+Medido sin navegador, en la misma máquina, con `medir_cruces.mjs`, `medir_desviacion.mjs`, `medir_mano.mjs` y `medir_linea.mjs`, y con un script de la revisión que mide por glosa y por brazo: lo que se atraviesa, el contacto, lo que la regla aparta cada muñeca en el clip, los brincos (un paso de más de 12 mm o 12° que es más de 3 veces sus vecinos), los bordes con la entrada y el regreso, la pausa al final y lo que se mueve la corrección con el clip quieto al terminar. Cada cifra dice **ronda 2 → ahora**; entre paréntesis, lo que daba la ronda 3 tal como se entregó.
+
+**BRAZO al terminar** (R, el último medio segundo del clip):
+
+| | ronda 2 | ahora |
+|---|---|---|
+| Lo más que la regla aparta el antebrazo izquierdo | 112 mm | **0 mm** |
+| Lo más que la regla aparta la mano derecha (la que baja) | 0 | 96 mm |
+| Lo que se mueve la corrección mientras el clip está quieto (izquierda / derecha) | 226 / 0 mm | **0 / 17 mm** |
+| Rapidez de la muñeca izquierda dibujada (el clip: 0.1 m/s) | hasta 1.09 m/s | **0.10 m/s** |
+| Las dos manos quietas antes de regresar | 0.05 s | 0.02 s |
+| Contacto conservado | 61 de 87 | 66 de 87 |
+| Algo atravesado | 0 | 0 |
+
+**En toda la animación** (ronda 2 → ahora; entre paréntesis, la ronda 3 entregada):
+
+| | R | P |
+|---|---|---|
+| Glosas que cambian | 10 de 279 (33) | 11 de 263 (28) |
+| Glosas con algo atravesado más de 3 mm | 0 → **0** (lo más, 2.1 mm) | 1 → **0** (DEPORTE tenía 14 mm; ahora lo más, 1.4 mm) |
+| Contacto conservado | 41.9 % → **45.3 %** (47.4 %) | 38.9 % → **41.8 %** (42.3 %) |
+| Glosas con algún brinco | 10 → 10, los mismos (9, con 3 nuevos) | 11 → 10 (8, con 3 nuevos) |
+| Brincos nuevos | ninguno | DEPORTE: el codo 12 mm a los 3.07 s, en lugar del codo 30 mm y la muñeca 56 mm de la ronda 2 |
+| Bordes con la entrada o el regreso con más de 8 mm u 8° de exceso | 4 → 4, los mismos (5: CIEGO) | 2 → 2, los mismos |
+| Glosas con más de 10 cm de desviación | 44 → 38 (37) | 50 → 46 (44) |
+| Pausa del avatar al terminar (lo más) | 0.08 → 0.08 s | 0.07 → 0.07 s |
+| Desviación con choque, p95 / lo más | 141 / 412 → 130 / 412 mm (124 / 436) | 182 / 593 → 175 / 593 mm (182 / 593) |
+| Desviación cerca de un choque, p95 / lo más | 43 / 298 → 36 / 298 mm (29 / 325) | 68 / 416 → 42 / 416 mm (55 / 416) |
+| Desviación lejos de un choque, lo más | 100 → 100 mm (173) | 120 → 120 mm (275) |
+| Largos de hueso | fijos | fijos |
+| Brazos con giros imposibles (toda la línea / clip) | 39 / 22 → 38 / 21 (40 / 23) | 42 / 23 → 42 / 23 |
+| Giro que recorre más de 180° | 5 → 5 | 1 → 1 |
+| Reposo; pasar a otra glosa a media seña (`medir_linea.mjs`) | idéntico; 16.5 mm y 4.8° en un cuadro, como antes | idéntico; 10.3 mm y 4.8° |
+
+**Las glosas que cambian** (lo más que la regla aparta cada muñeca en el clip, izquierda / derecha, mm; contacto conservado; ronda 2 → ahora). En todas, lo más que se aparta una muñeca baja o queda igual, salvo DEPORTE de la publicada (sube 37 mm, pero deja de atravesarse y de brincar):
+
+| Glosa | Muñecas | Contacto | Nota |
+|---|---|---|---|
+| BRAZO (R) | 112/34 → 45/96 | 61/87 → 66/87 | CEDE: se aparta la mano que baja |
+| METRO (R) | 325/165 → 12/200 | 0/20 → 4/20 | CEDE; la mano derecha queda hasta 18 cm detrás de su camino (antes 15) |
+| ARETE (R, P) | 305/7 → 0/94 · 305/5 → 0/104 | 3/11 → 5/13 · 2/11 → 5/14 | CEDE: el brazo izquierdo, quieto, ya no se mueve |
+| PAPÁ (R) | 158/40 → 92/76 | 20/88 → 59/87 | lo que se mueve la corrección con el clip quieto al terminar, 249 → 35 mm. En P queda como en la ronda 2 |
+| ESPOSO (R, P) | 134/36 → 58/58 | 7/27 → 18/28 | manos de lado |
+| AÑO (R) | 131/37 → 65/65 | 9/27 → 16/27 | la derecha queda hasta 5 cm detrás de su camino (antes 6 mm) |
+| GUANTE (R, P) | 35/169 → 48/48 | 28/64 → 33/58 | |
+| LIMPIAR (R) | 61/39 → 55/54 | 15/40 → 26/43 | |
+| ADULTO (R, P) | 197/35 → 197/6 | 1/16 → 5/16 | |
+| ARREGLAR (P) | 35/174 → 52/52 | 3/36 → 16/37 | se quita el brinco del codo de 28 mm |
+| COCINAR (P) | 39/280 → 74/81 | 13/74 → 32/73 | la izquierda se aparta 35 mm más |
+| DEPORTE (P) | 310/421 → 200/458 | 12/62 → 20/62 | ya no se atraviesa (14 mm) |
+| DERECHA (P) | 236/136 → 236/68 | 16/58 → 20/57 | lo que se mueve la corrección izquierda con el clip quieto, 6 → 31 mm |
+| AZUL, BLANCO, CAFE (P); DEPORTE (R) | cambios de menos de 1 cm | | |
+
+**Letras**: el deletreo no pasa por la regla (prueba nueva: nada se corrige y nada brinca en HOLA), y las frases con letras de `medir_linea.mjs` dan los mismos giros que antes.
+
+**Lo que se mueve la corrección con el clip quieto al terminar** (el síntoma de BRAZO, medido como pidió un revisor): baja en BRAZO (226 → 0 mm el brazo quieto), PAPÁ (249 → 35) y METRO (64 → 19); sube solo en DERECHA de la publicada (6 → 31 mm, la mano izquierda). En la ronda 3 entregada subía en CIEGO (219 → 304), TENEDOR, TAMAULIPAS, BAJO, PIES, BIBLIOTECA y DERECHA; ahora todas esas quedan como en la ronda 2.
+
+**La pausa al final** (todas las glosas): las manos que regresan quedan quietas más de 0.15 s solo por cuadros quietos del propio clip; lo que pone el avatar es a lo más 0.08 s en R y 0.07 s en P, igual que en la ronda 2. En METRO ahora las manos quedan quietas 0.53 s al terminar: 0.47 s son del propio clip (antes no se notaban porque el brazo izquierdo, que la regla había apartado, seguía regresando) y 0.07 s del avatar. En N17 ya había 0.73 s quietos ahí.
+
+**Tiempo de preparar** (40 glosas de R, las tres versiones intercaladas en el mismo proceso, con la máquina cargada): mediana 980 ms (ronda 2) → 1,032 ms (ahora; ronda 3 entregada: 1,354 ms); total 90 → 102 s (13 % más; ronda 3 entregada: 127 s). Lo que más tarda es que una seña que usa lo nuevo se resuelve dos veces.
+
+**Por glosa de la revisión** (R | P; cruce más hondo en mm, contacto conservado, lo más que la regla aparta cada muñeca en el clip (izquierda/derecha, mm), brincos; ronda 2 → ahora, y la ronda 3 entregada si era distinta):
+
+| Glosa | R | P |
+|---|---|---|
+| BRAZO | 0 → 0; 61/87 → 66/87; 112/34 → 45/96; 0 → 0 (igual que la ronda 3) | igual (0; 2/2; 11/4; 0) |
+| CONSTRUIR | igual (0; 14/15; 22/18; 0): el clip | igual (0; 1/15; 236/274; 0) |
+| AYUDAR | igual (0; sin contacto en los datos; 9/0; 0): falta la mano izquierda | igual (0; 13/78; 39/171; 0) (ronda 3: 22/79; 74/133) |
+| MAYO | igual (0; 13/90; 289/0) | igual (0; 15/90; 289/0) |
+| TRACTOR | igual (0; 9/74; 402/282) | igual (0; 19/75; 330/284) |
+| APRENDER | igual (0; sin contacto; 9/0; el clip termina con 2.3 s quieto) | igual (0; 4/53; 409/109) |
+| TAXI | igual (0; 7/109; 71/229; los 2 brincos de la mano de siempre) | igual (0; 22/109; 71/251) |
+| PAPÁ | 0 → 0; 20/88 → 59/87; 158/40 → 92/76; 0 → 0 (igual que la ronda 3) | igual (0; 54/89; 124/44) (ronda 3: 59/87; 92/76) |
+| CARPINTERO (no se ajusta; va a tener clip nuevo) | igual (0; 23/103; 132/0) (ronda 3: 16/102; 51/0, por la vuelta atrás inexacta) | igual (0; 8/8; 14/86) |
+| POR-FAVOR | igual (0; 58/58; 37/38) | igual (0; 58/58; 37/38) |
+| ABRAZAR | igual (0; 0/7; 72/183) | igual (0; sin contacto; 0) |
+| ACTOR | igual (0; 0/63; 28/28) | igual (0; 0/63; 28/28) |
+| TÍA | igual (0; sin contacto; 9/0) | igual (0; 0/9; 81/96) |
+| HOLA y el deletreo | igual (0 mm) | igual (0 mm) |
+| CABEZA | igual (0; sin contacto; 9/0) | igual (0; sin contacto; 0) |
+
+«Igual» quiere decir que lo dibujado es idéntico a la ronda 2 (la misma huella de codos, muñecas y manos en todos los cuadros).
+
+#### Pruebas
+
+`tests/web/cruces.test.mjs`. Con los datos de verdad (`LSM_ANIMACIONES`) se corren en las dos animaciones; las que dependen de un clip se omiten si la glosa viene de otro.
+- **al terminar con las manos juntas hasta el último cuadro, el regreso sale sin brinco ni pausa del avatar y nada entra** (clip hecho a mano). Y su premisa anterior, que el antebrazo quieto no se aparte, quedó **pendiente** (`todo`): ahí la dirección nueva no se usa.
+- con los datos de verdad, **BRAZO de la vista previa**: el antebrazo izquierdo se aparta 3 cm o menos en el último medio segundo, lo que se mueve la corrección con el clip quieto suma 2 cm o menos en el antebrazo izquierdo y 4 cm o menos en la mano derecha (ronda 2: 226 mm y 0), no hay pausa del avatar y nada entra. Falla con la ronda 2 (112 mm), sin CEDE y con la dirección de CEDE al revés.
+- con los datos de verdad, **en todas las glosas, los bordes con la entrada y el regreso**: ningún paso del codo, la muñeca o la mano excede a sus vecinos más de 8 mm u 8°, salvo los que ya había en la ronda 2 (TAXI, ESPOSA, CINE, TREN y BUENAS-TARDES), que no pueden empeorar. Falla con la ronda 3 entregada (CIEGO). Recorre las 279 (o 263) glosas: tarda unos 5 minutos por animación con la máquina cargada.
+- con los datos de verdad, **las aprobadas no cambian**: POR-FAVOR, ABRAZAR, ACTOR, TÍA, CABEZA y AYUDAR, con la desviación a lo más 2 mm más que en la ronda 2 y al menos el mismo contacto; y **el deletreo** (HOLA) no pasa por la regla y no brinca.
+- con los datos de verdad, **CONTAR** (las manos se tocan desde el primer cuadro): al entrar al clip nada brinca ni se atraviesa a 120 cuadros/s. Falla si se quita la excepción del primer cuadro.
+- con los datos de verdad, **«Repetir» a media seña en CIEGO y BRAZO**: ni la muñeca ni el codo brincan más de 1 mm, ni la mano más de 1°.
+- con los datos de verdad, **ADULTO** (dos manos que se tocan de lado y una casi quieta): la quieta se aparta 15 mm o menos (ronda 2: 35 mm). Falla con el reparto 85/15 al revés (32 mm).
+- **pendientes** (`todo`): apilar las manos alternándose (igual que antes) y el puño apoyado sobre la palma de AYUDAR.
+Se comprobó que las pruebas nuevas atrapan los errores que los revisores pusieron a propósito, con copias del código (las pruebas con datos de verdad, en las dos animaciones):
+- **sin CEDE** y **con la dirección de CEDE al revés**: falla la de BRAZO (antes de la revisión pasaban todas);
+- **sin la excepción del primer cuadro**: falla la de CONTAR, en las dos animaciones;
+- **con el reparto 85/15 al revés**: falla la de ADULTO, en las dos (antes solo fallaba una prueba hecha a mano);
+- **la ronda 2**: fallan las de BRAZO y ADULTO, y en la publicada la de las glosas difíciles (DEPORTE, 14 mm);
+- **la ronda 3 entregada**: fallan la de «Repetir» (CIEGO, la mano gira 3° al 90 % del clip) y la de los bordes (CIEGO).
+
+#### Lo que no salió y queda por revisar
+
+- **CONSTRUIR y AYUDAR de la vista previa no cambian**, porque lo que falla es el clip: en CONSTRUIR las manos casi no se mueven 1.5 s y casi no se tocan; en AYUDAR falta la mano izquierda. Esta parte no toca datos: hace falta otro clip (para AYUDAR, el de ITESO trae las dos manos) o una grabación propia.
+- **El puño sobre la palma** (AYUDAR de la publicada) queda como en la ronda 2: con la dirección nueva se tocaban más (22 de 79 cuadros), pero el puño quedaba flotando 5 cm en lo más alto y lo que la regla mueve la muñeca cambiaba a 1.8 m/s. Mantener el contacto pediría una regla que acerque, no solo una que separe.
+- **Manos que se tocan hasta el último cuadro**: ahí la dirección nueva y el reparto 85/15 ya no se usan, para que el regreso no brinque. Si una de ellas está quieta, se aparta como en la ronda 2 (en el clip hecho a mano, 98 mm al terminar). El reparto 85/15 sí queda en ADULTO y LIMPIAR (vista previa) y en ADULTO, BLANCO y CAFE (publicada).
+- **Las manos que se apilan alternándose siguen trabadas** cuando se tocan desde el primer cuadro (la prueba sigue pendiente). La raíz es que la transición de entrada se resuelve como antes y no llega a la corrección nueva del primer cuadro; quitar la excepción del primer cuadro hacía brincar CONTAR 33 cm.
+- **BRAZO**: la mano derecha pasa hasta 11 cm más atrás que en el clip y, en el último cuarto de segundo, vuelve unos 8 cm hacia adelante. Si a ojo se ve raro, se puede limitar cuánto se va hacia atrás la que se aparta. El clip mismo tiene 0.25 s casi quietos antes de que baje la mano derecha (también en N17): si la «pausa» que vio la integrante es eso, se arregla cortando el clip de otra forma (datos).
+- **En una frase**, BRAZO → AYUDAR (vista previa): la mano izquierda salta 19 cm al empezar la transición entre las dos. Ya pasaba en la ronda 2 y viene de que el AYUDAR del canal no trae mano izquierda: se arregla con el mismo cambio de clip.
+- **CEDE solo tiene prueba con datos de verdad** (BRAZO de la vista previa, que no está en el repo). No se logró un clip hecho a mano donde convenga apartar el brazo de atrás: en los que se probaron, la mano que pasa por detrás chocaba con el cuerpo o con el otro antebrazo y quedaban instantes sin resolver, y la regla se quedaba con lo de antes.
+- **Un brazo se aparta más a cambio de que el otro se aparte mucho menos** en varias de las que cambian: ARETE (la mano derecha 9 a 10 cm; el brazo izquierdo, quieto, ya no se mueve), METRO (la derecha 165 → 200 mm), COCINAR de la publicada (la izquierda 39 → 74 mm; la derecha 280 → 81) y ARREGLAR de la publicada (la izquierda 35 → 52; la derecha 174 → 52). En AÑO y METRO una mano queda más detrás de su camino (hasta 5 cm y 18 cm). Revisar a ojo que no se vean trabadas.
+- **Preparar una glosa** que usa lo nuevo la resuelve dos veces (con lo nuevo y como antes), para poder elegir.
+
+#### El canal nuevo (CARPINTERO)
+
+CARPINTERO va a tener un clip de otro canal de enseñanza de señas. Ya hay autorización de ese canal, pero sus señas son venezolanas y pueden ser distintas de las de LSM, así que **solo se va a usar ese video, no el canal entero**. En esta rama no entra nada de ese canal (ni datos ni su nombre). Cuando entre el clip, hay que anotar en `docs/DATOS.md` la autorización, que solo se usa ese video y por qué, y que se revisó que la seña coincide con la de LSM.
+
 ## P15 · ¿Entrenar también con el canal de enseñanza de LSM? (2026-12-07)
 
 **Pregunta.** El canal (alias B, docs/DATOS.md, P5) da 268 señas de 173 glosas cortadas a mano y

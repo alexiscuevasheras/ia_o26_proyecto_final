@@ -490,6 +490,11 @@ export function primitivasManoGruesa(anatomica, esIzquierda, palma) {
 // Después se revisa lo que de verdad se dibuja (la mano vuelta a limitar con el codo nuevo) y, entre cada par de muestras,
 // lo que se interpola (afinar); lo que todavía entra se arregla con un arreglo chico (arregloChico) o, en el clip, se
 // resuelve otra vez con más instantes. Al dibujar, solo una red de milímetros (ARREGLO_AL_DIBUJAR).
+// (Parte 5, ronda 3 de la integrante) Dos cambios: el que se mueve es el que se aparta (CEDE: donde el de adelante está quieto en
+// el clip y se movería mucho, se aparta el de atrás, que es el que se mueve); y dos manos que se tocan entre sí se separan en la
+// dirección que en todo el grupo pide menos (LATERAL: un puño sobre la palma, hacia arriba), la que se mueve más que la otra.
+// (Revisión de la ronda 3) Los dos se quedan solo si no empeoran (peorEnClip), en cada grupo y en toda la seña; si no, la seña
+// queda exactamente como antes. La dirección nueva no se usa en grupos que llegan al primer o al último cuadro del clip.
 
 // `activo: false`: como antes de N18 (largos de los datos y empujes por cuadro dibujado). `soloLargos: true`: largos
 // fijos pero sin la regla (para medir qué hace cada parte). `escalonar: false`: sin escalonar los brazos en las
@@ -522,8 +527,31 @@ const CERCA_GRUPO = 0.01; // m: piezas de los dos brazos a menos de esto forman 
 const PESO_PROFUNDIDAD = 0.4;
 const ZONA_PROFUNDIDAD = 0.015; // m: con menos diferencia de profundidad en el clip, no se sabe cuál va adelante
 const LATERAL_MAXIMO = 0.08; // m: lo más que se separan dos manos lado a lado (la mitad cada una)
+// Parte 5: dos manos que se tocan entre sí se separan en la dirección que en todo el grupo pide menos (direccionLateral, en
+// resolverCruces): otra que la de antes solo si pide menos que `mejor` veces lo de antes; con ella, a lo más `alcance` (m);
+// se prueba en hasta `muestras` poses del grupo (con menos de `muestrasMin`, como antes), y nunca una que vaya sobre todo
+// hacia adelante o atrás (|z| > `profundidad`: una mano quedaría detrás de la otra), salvo que en el clip una pase junto a la
+// otra (se mueven una respecto a la otra a más de `pasan`, m/s) y así pida menos de `frente` veces lo que pide de lado.
+const LATERAL = { mejor: 0.75, alcance: 0.16, muestras: 10, muestrasMin: 3, profundidad: 0.7, pasan: 0.2, frente: 0.5 };
 const CUERPO_DECIDE_ORDEN = 0.05; // m: con los brazos fuera del cuerpo, esta diferencia de profundidad decide el orden
 const PESO_BRAZO_AL_ORDENAR = 0.05; // m que suma al orden adelante/atrás tocar el brazo del otro (ver ordenDe)
+// Parte 5: el que se mueve es el que se aparta. Donde, si se aparta el de adelante, ese brazo se movería más de `desde` (m) con
+// su muñeca casi quieta en el clip (menos de `quieto`, m/s) y el de atrás va al menos `razon` veces más rápido más `margen`
+// (m/s), se aparta el de atrás (en esos instantes y `alrededor` s antes y después). Ver resolverCruces.
+export const CEDE = { razon: 2, margen: 0.1, quieto: 0.15, desde: 0.05, alrededor: 0.2, ganancia: 0.6, parte: 0.85 };
+// (Revisión de la ronda 3) CEDE y la dirección nueva de las manos se quedan solo si no empeoran el grupo ni la seña (peorQue y
+// peorEnClip): lo que se nota que se apartan los brazos (costoDe) no crece más de SUMA_NUEVA (m), y entre dos poses seguidas
+// el codo o lo que la regla mueve la muñeca no van más de SALTO_NUEVO (m/s) más rápido que antes (o que lo permitido:
+// CODO_PERMITIDO y VELOCIDAD_CORRECCION).
+const SUMA_NUEVA = 0.005;
+const SALTO_NUEVO = 0.3;
+const CODO_PERMITIDO = 1.5; // m/s: el codo puede ir así de rápido de más (lo que deja VELOCIDAD_CODO con el antebrazo de 25 cm)
+const QUITA_BRINCO = 3; // lo nuevo «quita un brinco» si antes algo iba a más de 3 veces lo permitido y ahora a la mitad o menos
+const GIRO_MANO_NUEVO = 360; // °/s: lo mismo para el giro de la mano (de más de lo que gira en el clip), en toda la seña
+/** Lo más que se aparta una muñeca ({quieto, mueve} de comoQueda o de la calidad de una seña). */
+const maximoDe = (x) => Math.max(...x.quieto, ...x.mueve);
+/** Lo que se nota que la regla aparta los brazos: por brazo, lo que se aparta quieto, o la mitad de lo que se aparta moviéndose. */
+const costoDe = (x) => [0, 1].reduce((t, i) => t + Math.max(x.quieto[i], x.mueve[i] / 2), 0);
 const JUNTAR_GRUPOS = 0.3; // s: grupos más cerca que esto son uno solo (el mismo orden adelante/atrás)
 const EXTENDER_GRUPO = 0.35; // s: el orden de un grupo vale también esto antes y después (ver gruposDeContacto)
 const JUNTAR_EPISODIOS = 0.2; // s: episodios del codo más cerca que esto, con el mismo lado
@@ -870,7 +898,7 @@ function empujarMuneca(ref, est, r, alfa0, previo, cuerpos, otro, u, exceso, { l
   for (const d of [dirPrevia, direccionDe(r.v, cuerpos, u, otro), u, r.v.normal, [0, 1, 0], [0, 0, 1]]) {
     if (!d || norma(d) < 1e-9) continue;
     const du = unitario(d);
-    if (du[2] < -ATRAS_MAXIMO) continue; // (nunca hacia atrás: ahí está el cuerpo)
+    if (du[2] < -ATRAS_MAXIMO && !otro?.atras) continue; // (nunca hacia atrás: ahí está el cuerpo; salvo el de atrás que se aparta, Parte 5)
     if (!dirs.some((x) => punto(x, du) > 0.94)) dirs.push(du);
   }
   // (ronda 3: cada dirección también con el antebrazo entero movido con la muñeca, `arrastre`; y se queda la que menos
@@ -1058,7 +1086,7 @@ function resolverSerie(refs, alfa0, obst, cuerpos, fijas, exceso, tiempos, extre
       const agregar = (x) => {
         if (!x || norma(x) < 1e-9) return;
         let u = unitario(x);
-        if (u[2] < -ATRAS_MAXIMO) u = unitario(sumar(u, [0, 0, 1]));
+        if (u[2] < -ATRAS_MAXIMO && !obst[f]?.atras) u = unitario(sumar(u, [0, 0, 1])); // (Parte 5: el de atrás que se aparta sí puede ir hacia atrás; si ahí está el cuerpo, la regla no lo deja entrar)
         if (!dirs.some((y) => punto(y, u) > 0.97)) dirs.push(u);
       };
       agregar(direccionDe(v, cuerpos[f], obst[f]?.u ?? null, obst[f]));
@@ -1221,7 +1249,8 @@ export function arregloChico(refs, cuerpos, fijas, orden = null, max = ARREGLO_C
     let quien = malos;
     let alterno = null;
     if (!malos.length) {
-      let F = orden?.F ?? 0;
+      // (Parte 5: si en ese grupo se aparta el de atrás, `cede`, primero él)
+      let F = orden?.cede ? 1 - orden.F : orden?.F ?? 0;
       if (fijas[F] && !fijas[1 - F]) F = 1 - F;
       const libres = [F, 1 - F].filter((i) => !fijas[i]);
       if (!libres.length) return null;
@@ -1234,12 +1263,13 @@ export function arregloChico(refs, cuerpos, fijas, orden = null, max = ARREGLO_C
       const otro = est[1 - i];
       const v = vc[i].prof > tolerancia(i) ? vc[i] : null;
       const dirs = [];
-      const agregar = (x) => { if (x && norma(x) > 1e-9) { const u = unitario(x); if (u[2] >= -ATRAS_MAXIMO && !dirs.some((y) => punto(y, u) > 0.94)) dirs.push(u); } };
+      const cede = Boolean(orden?.cede && i === 1 - orden.F);
+      const agregar = (x) => { if (x && norma(x) > 1e-9) { const u = unitario(x); if ((u[2] >= -ATRAS_MAXIMO || cede) && !dirs.some((y) => punto(y, u) > 0.94)) dirs.push(u); } };
       if (v) agregar(v.contra === "sinTorso" ? cuerpos.sinTorso.salida(v.punto) : cuerpos.unido.salida(v.punto));
       if (!v && otro) {
         const c = paresEntreBrazos(i === 0 ? e.piezas : otro.piezas, i === 0 ? otro.piezas : e.piezas, 0).sort((x, y) => y.prof - x.prof)[0];
         if (c) agregar(escalar(c.normal, i === 0 ? 1 : -1));
-        agregar(orden?.F === i ? orden.u : null);
+        agregar(orden?.F === i ? orden.u : cede ? escalar(orden.u, -1) : null);
       }
       agregar([0, 0, 1]);
       let mejor = null;
@@ -1304,6 +1334,21 @@ function paresEntreBrazos(I, D, cerca = CERCA_GRUPO) {
     }
   }
   return salida;
+}
+
+/** (Parte 5) La normal de la palma (hacia donde mira) de la mano de un brazo resuelto `e` (con su mano anatómica en e.ref). */
+function normalPalma(e, izquierda) {
+  const puntos = (e.ref?.mano ?? e.mano)?.puntos;
+  if (!puntos) return CERO;
+  const movidos = puntos.map((q) => sumar(q, restar(e.muneca, puntos[0])));
+  const m = marcoMano(izquierda ? movidos.map(espejo) : movidos);
+  return izquierda ? espejo(m[2]) : m[2];
+}
+
+/** (Parte 5) Las direcciones por pareja de piezas (ordenDe: `${del de adelante}-${del de atrás}`) vistas desde el de atrás. */
+function dirsAlReves(dirs) {
+  if (!dirs) return dirs;
+  return Object.fromEntries(Object.entries(dirs).map(([clave, d]) => [clave.split("-").reverse().join("-"), escalar(d, -1)]));
 }
 
 /** La dirección «por delante» de una pieza que toca el eje `eje` (unitario): adelante (+z) sin la parte a lo largo del eje. */
@@ -1455,7 +1500,9 @@ function gruposDeContacto(des, tiempos, anclado = false) {
  *   - alfaDePose(pose, i) → el ángulo del codo de partida en el clip (el del plan), o null;
  *   - excesoDe(pose, i, b) (opcional) → (muneca, codo) → cuánto quedaría la mano fuera de sus topes;
  *   - replanear(estado) (opcional): si la regla movió algo, avatar.js vuelve a planear la mano con el antebrazo que
- *     de verdad se dibuja (estado[f][i] = {codo, muneca}, por cuadro) y se resuelve otra vez con esas manos.
+ *     de verdad se dibuja (estado[f][i] = {codo, muneca}, por cuadro) y se resuelve otra vez con esas manos;
+ *   - guardarPlan() → plan y restaurarPlan(plan) (opcionales): el plan de la mano tal como está, y volver a él (para
+ *     deshacer exactamente una prueba que no conviene: probarCede).
  * Opciones: `inicio`, `fin` (en una transición): {correcciones, codos, alfas} de sus extremos, que no cambian;
  * `rampas[f][m]`: en una transición, cuánto lleva cada brazo de un extremo al otro (0–1; si los brazos van
  * escalonados, distinto); `medio(f)` (en un clip): la pose entre los cuadros f − 1 y f. Donde algo se mueve rápido o
@@ -1465,8 +1512,53 @@ function gruposDeContacto(des, tiempos, anclado = false) {
  */
 // (para depurar desde herramientas: las piezas internas, y `depurar`, que recibe lo resuelto en cada secuencia)
 export const _interno = { depurar: null, resolverSerie, violacion, ponerBrazo, contactosDe, ordenDe, gruposDeContacto, cuerpoUnido, cuerposDeRegla, piezasDeEstado, despejarMano, elegirCodo, codosQueSirven };
-export function resolverCruces(poses0, tiempos0, ctx, { inicio = null, fin = null, rampas = null, medio = null, depurar = null, subdividir = null } = {}) {
+export function resolverCruces(poses0, tiempos0, ctx, opciones = {}) {
+  // (Revisión de la ronda 3) Lo nuevo de la Parte 5 (CEDE y la dirección nueva de las manos) se queda solo si en toda la seña
+  // no queda peor que como antes (peorEnClip): si alguna vez se usó, la seña se resuelve también como antes, desde el mismo
+  // plan de la mano, y se queda la que no empeora; si no conviene, queda EXACTAMENTE como antes (la ronda 2). Decidirlo grupo
+  // por grupo y vuelta por vuelta no bastaba: una decisión que cambiaba después de volver a planear la mano dejaba la mano
+  // planeada para otro antebrazo (PAPÁ: un giro de 26°). En las transiciones no se usa nada nuevo.
+  const transicion = Boolean(opciones.inicio && opciones.fin);
+  const plan0 = transicion || opciones.comoAntes != null ? null : ctx.guardarPlan?.() ?? null;
+  const nuevo = resolverCrucesCon(poses0, tiempos0, ctx, { ...opciones, comoAntes: opciones.comoAntes ?? transicion });
+  if (!plan0 || !nuevo.usoNuevo) return nuevo;
+  const planNuevo = ctx.guardarPlan();
+  ctx.restaurarPlan(plan0);
+  const antes = resolverCrucesCon(poses0, tiempos0, ctx, { ...opciones, comoAntes: true });
+  const peor = peorEnClip(nuevo.calidad, antes.calidad);
+  _interno.depurarEleccion?.({ nuevo: nuevo.calidad, antes: antes.calidad, peor });
+  if (peor) return antes;
+  ctx.restaurarPlan(planNuevo);
+  return nuevo;
+}
+
+/**
+ * (Revisión de la ronda 3) Si lo resuelto con lo nuevo (`n`) queda peor que como antes (`a`), en un grupo (comoQueda) o en
+ * toda la seña (la calidad de resolverCrucesCon). En este orden:
+ *   1. peor si quedan más poses sin resolver o hay un brinco nuevo (el codo, lo que la regla mueve la muñeca o el giro de
+ *      la mano van más rápido que antes y que lo permitido, más SALTO_NUEVO);
+ *   2. mejor si quita poses sin resolver o un brinco grande que ya había (severidad: cuántas veces lo permitido, más de
+ *      QUITA_BRINCO y que baje a la mitad; en DEPORTE de la publicada la muñeca brincaba 56 mm y las manos quedaban 14 mm
+ *      una dentro de la otra);
+ *   3. si no, peor si se pierde contacto, si lo más que se aparta una muñeca crece o si crece lo que se nota (costoDe: lo
+ *      que se aparta un brazo mientras está quieto en el clip cuenta entero, mientras se mueve la mitad; así en BRAZO apartar
+ *      la mano que baja en vez del antebrazo quieto conviene, y en ARETE apartar la mano derecha 11 cm para que la izquierda
+ *      se aparte 4 cm menos no).
+ */
+function peorEnClip(n, a) {
+  if (n.imposibles > a.imposibles) return true;
+  const giro = (x) => x.mano ?? 0;
+  if (n.codo > Math.max(a.codo, CODO_PERMITIDO) + SALTO_NUEVO || n.muneca > Math.max(a.muneca, VELOCIDAD_CORRECCION) + SALTO_NUEVO
+    || giro(n) > Math.max(giro(a), GIRO_MANO_NUEVO) + GIRO_MANO_NUEVO / 2) return true;
+  const severidad = (x) => Math.max(x.codo / CODO_PERMITIDO, x.muneca / VELOCIDAD_CORRECCION, giro(x) / GIRO_MANO_NUEVO);
+  if (n.imposibles < a.imposibles || (severidad(a) > QUITA_BRINCO && severidad(n) <= severidad(a) / 2)) return false;
+  return n.toca < a.toca || maximoDe(n) > maximoDe(a) + 0.001 || costoDe(n) > costoDe(a) + SUMA_NUEVA;
+}
+
+/** resolverCruces una vez: `comoAntes`, sin lo nuevo de la Parte 5 (como la ronda 2). */
+function resolverCrucesCon(poses0, tiempos0, ctx, { inicio = null, fin = null, rampas = null, medio = null, depurar = null, subdividir = null, comoAntes = false } = {}) {
   const transicion = Boolean(inicio && fin);
+  let usoNuevo = false; // (si lo nuevo de la Parte 5 se quedó alguna vez: entonces resolverCruces compara con como antes)
   const brazoDe = (p, i, opciones) => {
     const b = ctx.brazo(p, i, opciones);
     if (b?.mano) b.piezas = piezasDeEstado(b, ctx.palma);
@@ -1531,7 +1623,14 @@ export function resolverCruces(poses0, tiempos0, ctx, { inicio = null, fin = nul
   const vmax = transicion ? VELOCIDAD_CORRECCION_TRANSICION : VELOCIDAD_CORRECCION;
   const serie = (i, refs, obst, cache = null) => resolverSerie(refs, columna(alfa0, i), obst, cuerpos, columna(fijas, i), columna(exceso, i), tiempos, extremo, vmax, cache);
   const conPiezas = (x) => x?.est?.piezas ?? null;
+  // (Parte 5) Qué tan rápido va cada muñeca en el clip, en cada pose (m/s).
+  const rapidez = des.map((_, f) => [0, 1].map((i) => {
+    const [a, b] = [Math.max(f - 1, 0), Math.min(f + 1, n - 1)];
+    if (b === a || !des[a][i]?.mano || !des[b][i]?.mano) return 0;
+    return norma(restar(des[b][i].muneca, des[a][i].muneca)) / Math.max(tiempos[b] - tiempos[a], 1e-6);
+  }));
   const resolverTodo = () => {
+    ultimo = null; // (si esta vez no hay orden, probarCede no usa lo de una vuelta anterior)
     // 1. Cada brazo, solo con el cuerpo.
     const S = [0, 1].map((i) => serie(i, columna(des, i), poses.map(() => null)));
     // (ronda 3) Quién va adelante: si con los brazos ya fuera del cuerpo uno queda claramente adelante (CUERPO_DECIDE_ORDEN:
@@ -1560,46 +1659,284 @@ export function resolverCruces(poses0, tiempos0, ctx, { inicio = null, fin = nul
       let g = grupoDe[f] ?? ordenDe(contactosDe({ ...des[f][0], piezas: I }, { ...des[f][1], piezas: D }));
       let [F, u, dirs] = [g.frente, g.u, g.dirs];
       if (fijas[f][F] && !fijas[f][1 - F]) [F, u, dirs] = [1 - F, escalar(u, -1), null];
-      return { F, u, dirs, lateral: g.lateral && !fijas[f][0] && !fijas[f][1], normal: g.normal };
+      // (Parte 5: `cede` se decide abajo, después de ver lo que pasa si se aparta el de adelante; se guarda en el grupo)
+      const cede = Boolean(grupoDe[f]?.cedeFija?.has(f)) && !g.lateral && !fijas[f][1 - F];
+      return { F, u, dirs, lateral: g.lateral && !fijas[f][0] && !fijas[f][1], normal: g.normal, cede };
     });
     if (!orden.some(Boolean)) return S;
+    const S4 = conOrden(S, orden);
+    ultimo = { S, orden, S4 };
+    return S4;
+  };
+  let ultimo = null;
+  /** (Parte 5) Con lo último que resolvió resolverTodo, si conviene que se aparte el de atrás (ver abajo): lo resuelto así, o null. */
+  const probarCede = ({ S, orden, S4 }) => {
+    if (transicion || comoAntes) return null; // (en las transiciones, como antes: ahí está el escalonado)
+    // (Parte 5) El que se mueve es el que se aparta: donde con el de adelante apartándose, ese brazo, que en el clip está casi
+    // quieto (CEDE.quieto), se movería mucho (más de CEDE.desde) mientras el de atrás sí se mueve (CEDE.razon, CEDE.margen),
+    // se resuelve otra vez con el de atrás apartándose (hacia atrás, por su lado de cada pareja de piezas; si ahí está el
+    // cuerpo, la regla no lo deja entrar), en esos instantes y CEDE.alrededor antes y después. En BRAZO la mano derecha baja
+    // por detrás del antebrazo izquierdo al terminar: antes era el antebrazo izquierdo, quieto en la seña, el que salía 11 cm
+    // hacia adelante y regresaba («se atora»). Solo se queda si así el brazo quieto se mueve mucho menos (CEDE.ganancia) y el
+    // grupo no queda peor (peorQue: poses sin resolver, brincos, contacto, lo más y lo que se nota que se apartan los brazos);
+    // si no, como antes. Se decide con lo último que se resolvió; si se queda, se vuelve a planear la mano y se revisa otra
+    // vez (abajo), y al final resolverCruces compara toda la seña con como antes (peorEnClip).
+    const nuevos = [];
+    for (const g of grupos) {
+      g.cedeEn = new Set();
+      if (g.lateral || (transicion && (g.primero === 0 || g.ultimo === n - 1))) continue;
+      const marcados = [];
+      for (let f = 0; f < n; f++) {
+        const o = orden[f];
+        if (grupoDe[f] !== g || !o || o.lateral || fijas[f][1 - o.F]) continue;
+        const [F, B] = [o.F, 1 - o.F];
+        const x = S4[F][f]?.est;
+        if (!x?.piezas?.mano || !des[f][F]?.mano) continue;
+        const [vf, vb] = [rapidez[f][F], rapidez[f][B]];
+        if (norma(restar(x.muneca, des[f][F].muneca)) > CEDE.desde && vf < CEDE.quieto && vb >= CEDE.razon * vf + CEDE.margen) marcados.push(tiempos[f]);
+      }
+      if (!marcados.length) continue;
+      for (let f = 0; f < n; f++) if (grupoDe[f] === g && marcados.some((t) => Math.abs(tiempos[f] - t) <= CEDE.alrededor)) g.cedeEn.add(f);
+      nuevos.push(g);
+    }
+    if (!nuevos.length) return null;
+    const marcar = () => orden.forEach((o, f) => { if (o) o.cede = Boolean(grupoDe[f]?.cedeEn?.has(f)) && !o.lateral && !fijas[f][1 - o.F]; });
+    marcar();
+    const S4b = conOrden(S, orden);
+    const quieto = (Sx, g) => masMovido(Sx, g, (f) => (g.cedeEn.has(f) && orden[f] ? [orden[f].F] : []));
+    // (revisión de la ronda 3: además, como con la dirección nueva de las manos, que el grupo no quede peor, peorQue: sin
+    // brincos ni poses sin resolver nuevas, sin perder contacto, y sin que crezca lo que se nota, donde un brazo quieto que se
+    // aparta cuenta entero y uno que se mueve, la mitad; en ARETE de la ronda 3 la mano derecha se apartaba 7 → 112 mm para
+    // que la izquierda, quieta, se apartara solo 4 cm menos)
+    const rechazados = nuevos.filter((g) => quieto(S4b, g) > CEDE.ganancia * quieto(S4, g) || peorQue(comoQueda(S4b, g), comoQueda(S4, g)));
+    _interno.depurarCede?.(nuevos.map((g) => ({ primero: g.primero, ultimo: g.ultimo, antes: comoQueda(S4, g), despues: comoQueda(S4b, g), quietoAntes: quieto(S4, g), quietoDespues: quieto(S4b, g), n: g.cedeEn.size })));
+    for (const g of rechazados) g.cedeEn = new Set();
+    marcar();
+    if (rechazados.length === nuevos.length) return null;
+    return rechazados.length ? conOrden(S, orden) : S4b;
+  };
+  /**
+   * (Parte 5, revisión de la ronda 3) Cómo queda un grupo con lo resuelto `Sx`, para comparar dos maneras de resolverlo:
+   * `quieto` y `mueve`, lo más que la regla aparta cada muñeca (m, [izquierda, derecha]) en las poses en que en el clip esa
+   * muñeca está casi quieta (CEDE.quieto) o se mueve; `toca`, en cuántas poses donde en el clip las manos (o una mano y el otro
+   * antebrazo) se tocan quedan a TOLERANCIA_CRUCES o menos; `codo` y `muneca`, lo más que, entre dos poses seguidas, el codo
+   * o lo que la regla mueve la muñeca van más rápido que en el clip (m/s: un brinco); `imposibles`, en cuántas poses la regla
+   * no pudo.
+   */
+  const comoQueda = (Sx, g) => {
+    const [quieto, mueve] = [[0, 0], [0, 0]];
+    let [toca, codo, muneca, imposibles] = [0, 0, 0, 0];
+    const MT = ["mano", "antebrazo"];
+    for (let f = 0; f < n; f++) {
+      if (grupoDe[f] !== g) continue;
+      for (const i of [0, 1]) {
+        if (Sx[i][f]?.imposible) imposibles++;
+        if (!Sx[i][f]?.est?.piezas?.mano || !des[f][i]?.mano) continue;
+        const d = norma(restar(Sx[i][f].est.muneca, des[f][i].muneca));
+        if (rapidez[f][i] < CEDE.quieto) quieto[i] = Math.max(quieto[i], d);
+        else mueve[i] = Math.max(mueve[i], d);
+      }
+      const [I, D] = [conPiezas(Sx[0][f]), conPiezas(Sx[1][f])];
+      if (I && D && des[f][0]?.piezas && des[f][1]?.piezas && honduraEntre(des[f][0].piezas, des[f][1].piezas, MT, MT) > 0 && honduraEntre(I, D, MT, MT) >= -TOLERANCIA_CRUCES) toca++;
+      if (f === 0 || grupoDe[f - 1] !== g) continue;
+      const dt = Math.max(tiempos[f] - tiempos[f - 1], 1e-6);
+      for (const i of [0, 1]) {
+        const [a, b] = [Sx[i][f - 1]?.est, Sx[i][f]?.est];
+        const [da, db] = [des[f - 1][i], des[f][i]];
+        if (!a?.piezas?.mano || !b?.piezas?.mano || !da?.mano || !db?.mano) continue;
+        codo = Math.max(codo, (norma(restar(b.codo, a.codo)) - norma(restar(db.codo, da.codo))) / dt);
+        muneca = Math.max(muneca, norma(restar(restar(b.muneca, db.muneca), restar(a.muneca, da.muneca))) / dt);
+      }
+    }
+    return { quieto, mueve, toca, codo, muneca, imposibles };
+  };
+  /** (Revisión de la ronda 3) Si `nuevo` (comoQueda de un grupo) es peor que `viejo`: peorEnClip, con lo de un grupo. */
+  const peorQue = (nuevo, viejo) => peorEnClip(nuevo, viejo);
+  // (Parte 5) Lo más que la regla mueve una muñeca (m) en las poses de un grupo (`brazosDe(f)`: cuáles; si no, los dos).
+  const masMovido = (Sx, g, brazosDe = () => [0, 1]) => {
+    let max = 0;
+    for (let f = 0; f < n; f++) {
+      if (grupoDe[f] !== g) continue;
+      for (const i of brazosDe(f)) if (Sx[i][f]?.est?.piezas?.mano && des[f][i]?.mano) max = Math.max(max, norma(restar(Sx[i][f].est.muneca, des[f][i].muneca)));
+    }
+    return max;
+  };
+  /**
+   * (Parte 5) Hacia dónde se separan dos manos que se tocan entre sí en un grupo (`lateral`: las dos, la mitad cada una), y
+   * cuánto a lo más: la dirección con la que en todo el grupo hace falta separarlas menos, entre la de antes (de muñeca a
+   * muñeca o la del contacto, `g.normal`), la normal de cada palma, de centro a centro de las manos, arriba-abajo, de lado y
+   * adelante-atrás (cada una en los dos sentidos). Se queda la de antes salvo que otra pida claramente menos (LATERAL.mejor).
+   * Con la de antes, lo más es LATERAL_MAXIMO, como antes; con otra, LATERAL.alcance. Un puño sobre la palma se separa hacia
+   * arriba, no de lado (de muñeca a muñeca, el puño se resbalaba de la palma y la muñeca salía 17 cm).
+   */
+  const direccionLateral = (g, S, orden) => {
+    const fs = [];
+    for (let f = 0; f < n; f++) if (grupoDe[f] === g && orden[f]?.lateral && S[0][f]?.est?.piezas?.mano && S[1][f]?.est?.piezas?.mano) fs.push(f);
+    if (!fs.length) return null;
+    // (con menos de LATERAL.muestrasMin poses, como antes: no hay con qué decidir; si con otra dirección quedaban metidas; y en
+    // las transiciones, que no son parte de la seña: ahí lo que la dirección nueva movía tenía que quitarse de golpe al llegar
+    // al clip, y en CONTAR la mano brincaba 33 cm)
+    // (y si el grupo empieza en el primer cuadro del clip o llega al último: ahí se une con la transición de entrada o con el
+    // regreso, que se resuelven con lo de antes; en CONTAR la mano brincaba 33 cm al entrar al clip, y en CIEGO el codo derecho
+    // brincaba 43 mm y la mano giraba 15° en el primer cuadro del regreso)
+    if (transicion || comoAntes || fs.length < LATERAL.muestrasMin || g.lateralComoAntes || g.primero === 0 || g.ultimo === n - 1) return { d: g.normal, maximo: LATERAL_MAXIMO, cambio: false, partes: [0.5, 0.5], costo: 0 };
+    // (y cuánto le toca a cada una: la mitad, salvo que una se mueva en el clip y la otra casi no, CEDE: entonces la que se
+    // mueve se aparta CEDE.parte y la quieta casi no se mueve)
+    const [vI, vD] = [0, 1].map((i) => fs.reduce((t, f) => t + rapidez[f][i], 0) / fs.length);
+    const partes = vD >= CEDE.razon * vI + CEDE.margen ? [1 - CEDE.parte, CEDE.parte] : vI >= CEDE.razon * vD + CEDE.margen ? [CEDE.parte, 1 - CEDE.parte] : [0.5, 0.5];
+    const reparte = partes[0] !== 0.5;
+    const muestra = fs.filter((_, k) => k % Math.max(1, Math.ceil(fs.length / LATERAL.muestras)) === 0);
+    let [cI, cD, nI, nD] = [CERO, CERO, CERO, CERO];
+    for (const f of muestra) {
+      const [a, b] = [S[0][f].est, S[1][f].est];
+      cI = sumar(cI, a.piezas.mano.env.c);
+      cD = sumar(cD, b.piezas.mano.env.c);
+      const iz = restar(a.piezas.mano.env.c, b.piezas.mano.env.c);
+      const orientar = (v) => (punto(v, iz) >= 0 ? v : escalar(v, -1));
+      nI = sumar(nI, orientar(normalPalma(a, true)));
+      nD = sumar(nD, orientar(normalPalma(b, false)));
+    }
+    const iz = restar(cI, cD);
+    const orientar = (v) => (punto(v, iz) >= 0 ? v : escalar(v, -1));
+    const antes = g.normal;
+    // (cada una en los dos sentidos: con dos manos encimadas, en un sentido basta poco y en el otro tendrían que pasar una
+    // por la otra)
+    // (adelante-atrás solo si una pasa junto a la otra: si no, una mano queda detrás de la otra, y eso es lo que la integrante no
+    // quería en POR-FAVOR; ver abajo)
+    const opciones = [antes, ...[nI, nD, iz, [0, 1, 0], [1, 0, 0], [0, 0, 1]].filter((v) => v && norma(v) > 1e-9).flatMap((v) => [orientar(unitario(v)), escalar(orientar(unitario(v)), -1)])].map(unitario);
+    const PASOS = [0.005, 0.01, 0.02, 0.03, 0.045, 0.06, 0.08, 0.1, 0.13, 0.16];
+    const cuanto = (d, maximo) => muestra.reduce((total, f) => {
+      const [a, b] = [S[0][f].est, S[1][f].est];
+      for (const t of PASOS.filter((x) => x <= maximo + 1e-9)) {
+        const p = ponerBrazo(des[f][0], sumar(a.muneca, escalar(d, t * partes[0])), a.alfa);
+        const q = ponerBrazo(des[f][1], sumar(b.muneca, escalar(d, -t * partes[1])), b.alfa);
+        if (honduraEntre(p.piezas, q.piezas, ["mano", "antebrazo"], ["mano", "antebrazo"]) <= -HOLGURA_CRUCES) return total + t;
+      }
+      return total + 2 * LATERAL.alcance; // (no alcanza)
+    }, 0);
+    const costoAntes = cuanto(opciones[0], LATERAL_MAXIMO);
+    let mejor = { d: opciones[0], costo: costoAntes, maximo: LATERAL_MAXIMO, cambio: reparte, partes };
+    // (salvo que una pase junto a la otra: si en el clip se mueven una respecto a la otra más rápido que LATERAL.pasan, la que
+    // pasa puede ir por delante, como al apilar las manos, y se aparta de lado o adelante, no hacia atrás de su camino)
+    const relativa = fs.reduce((t, f) => {
+      const [a, b] = [Math.max(f - 1, 0), Math.min(f + 1, n - 1)];
+      if (b === a || !des[a][0]?.mano || !des[b][0]?.mano || !des[a][1]?.mano || !des[b][1]?.mano) return t;
+      const r = restar(restar(des[b][1].muneca, des[b][0].muneca), restar(des[a][1].muneca, des[a][0].muneca));
+      return t + norma(r) / Math.max(tiempos[b] - tiempos[a], 1e-6);
+    }, 0) / fs.length;
+    const pasan = relativa > LATERAL.pasan;
+    let deFrente = null; // (la mejor que va sobre todo adelante o atrás)
+    for (const d of opciones.slice(1)) {
+      if (punto(d, opciones[0]) > 0.97) continue;
+      const frente = Math.abs(d[2]) > LATERAL.profundidad;
+      if (frente && !pasan) continue;
+      const c = cuanto(d, LATERAL.alcance);
+      if (frente) { if (!deFrente || c < deFrente.costo) deFrente = { d, costo: c }; continue; }
+      if (c < LATERAL.mejor * costoAntes && c < mejor.costo) mejor = { d, costo: c, maximo: LATERAL.alcance, cambio: true, partes };
+    }
+    // (por delante solo si así pide mucho menos que de lado: LATERAL.frente)
+    if (deFrente && deFrente.costo < LATERAL.frente * mejor.costo && deFrente.costo < LATERAL.mejor * costoAntes) mejor = { d: deFrente.d, costo: deFrente.costo, maximo: LATERAL.alcance, cambio: true, partes };
+    return mejor;
+  };
+  /**
+   * Pasos 2–4 de resolverTodo con el orden de cada pose (`S`: cada brazo solo con el cuerpo). (Parte 5: si en un grupo donde las
+   * manos se separan en otra dirección que antes quedan metidas una en otra, ese grupo vuelve a la de antes, para siempre.)
+   * (Revisión de la ronda 3: y también si con la dirección nueva el grupo queda peor que con la de antes, peorQue: lo más que
+   * se aparta una muñeca o la suma de las dos crece, se pierde contacto, el codo brinca o quedan poses sin resolver. Sin eso,
+   * CIEGO, BIBLIOTECA y TENEDOR brincaban, TAMAULIPAS se apartaba 52 cm y BANDERA ya casi no se tocaba.)
+   */
+  const conOrden = (S, orden) => {
+    const laterales = () => [...new Set(orden.map((o, f) => (o?.lateral ? grupoDe[f] : null)).filter(Boolean))];
+    let S4 = conOrdenUnaVez(S, orden);
+    const malos = new Set();
+    orden.forEach((o, f) => {
+      const g = grupoDe[f];
+      if (!o?.lateral || !g?.normalLateral?.cambio || malos.has(g)) return;
+      const [I, D] = [conPiezas(S4[0][f]), conPiezas(S4[1][f])];
+      if (I && D && honduraEntre(I, D) > TOLERANCIA_CRUCES) malos.add(g);
+    });
+    if (malos.size) {
+      for (const g of malos) g.lateralComoAntes = true;
+      S4 = conOrdenUnaVez(S, orden);
+    }
+    const cambiados = laterales().filter((g) => g.normalLateral?.cambio);
+    if (!cambiados.length) return S4;
+    const nuevas = new Map(cambiados.map((g) => [g, g.normalLateral]));
+    for (const g of cambiados) g.lateralComoAntes = true;
+    const S4antes = conOrdenUnaVez(S, orden);
+    const peores = cambiados.filter((g) => peorQue(comoQueda(S4, g), comoQueda(S4antes, g)));
+    _interno.depurarLateral?.(cambiados.map((g) => ({ primero: g.primero, ultimo: g.ultimo, d: nuevas.get(g).d, partes: nuevas.get(g).partes, nuevo: comoQueda(S4, g), antes: comoQueda(S4antes, g), peor: peores.includes(g) })));
+    for (const g of cambiados) if (!peores.includes(g)) [g.lateralComoAntes, g.normalLateral] = [false, nuevas.get(g)];
+    if (peores.length === cambiados.length) return S4antes;
+    usoNuevo = true;
+    return peores.length ? conOrdenUnaVez(S, orden) : S4;
+  };
+  const conOrdenUnaVez = (S, orden) => {
     const refs = [columna(des, 0), columna(des, 1)].map((c) => [...c]);
+    // (Parte 5) Las manos que se tocan entre sí: hacia dónde se separan, una vez por grupo (direccionLateral)
+    for (const g of new Set(orden.map((o, f) => (o?.lateral ? grupoDe[f] : null)).filter(Boolean))) g.normalLateral = direccionLateral(g, S, orden);
+    const mueve = [[], []];
     orden.forEach((o, f) => {
       if (!o?.lateral) return;
+      const normal = grupoDe[f]?.normalLateral?.d ?? o.normal;
+      const maximo = grupoDe[f]?.normalLateral?.maximo ?? LATERAL_MAXIMO;
+      const [pI, pD] = grupoDe[f]?.normalLateral?.partes ?? [0.5, 0.5];
       const [a, b] = [S[0][f].est, S[1][f].est];
-      const mover = (t) => [ponerBrazo(des[f][0], sumar(a.muneca, escalar(o.normal, t / 2)), a.alfa), ponerBrazo(des[f][1], sumar(b.muneca, escalar(o.normal, -t / 2)), b.alfa)];
+      const mover = (t) => [ponerBrazo(des[f][0], sumar(a.muneca, escalar(normal, t * pI)), a.alfa), ponerBrazo(des[f][1], sumar(b.muneca, escalar(normal, -t * pD)), b.alfa)];
       // (las manos y también las muñecas y los antebrazos, que con las manos juntas también se tocan)
       // (si para quedar lado a lado hay que separarlas más de LATERAL_MAXIMO, por ejemplo con los pulgares cruzados, mejor no:
       // se resuelven como las demás, una por delante)
-      const t = avanzar((x) => { const [p, q] = mover(x); return honduraEntre(p.piezas, q.piezas, ["mano", "antebrazo"], ["mano", "antebrazo"]); }, LATERAL_MAXIMO);
+      const t = avanzar((x) => { const [p, q] = mover(x); return honduraEntre(p.piezas, q.piezas, ["mano", "antebrazo"], ["mano", "antebrazo"]); }, maximo);
       if (t === null) return;
-      mover(t).forEach((e, i) => { refs[i][f] = { ...des[f][i], muneca: e.muneca, codo: e.codo, piezas: { ...des[f][i].piezas, mano: e.piezas.mano } }; });
+      // (donde la dirección es la de antes, como antes; donde cambió, se suaviza abajo)
+      if (!grupoDe[f]?.normalLateral?.cambio) mover(t).forEach((e, i) => { refs[i][f] = { ...des[f][i], muneca: e.muneca, codo: e.codo, piezas: { ...des[f][i].piezas, mano: e.piezas.mano } }; });
+      else mover(t).forEach((e, i) => { mueve[i][f] = restar(e.muneca, des[f][i].muneca); });
+    });
+    // (Parte 5: lo que se separan cambia a lo más vmax de una pose a la siguiente, como vector: con los datos de verdad, lo que
+    // hace falta brinca de un cuadro a otro y las manos temblaban; donde la dirección no cambió, como antes)
+    const suaves = [0, 1].map((i) => (orden.some((o, f) => o?.lateral && grupoDe[f]?.normalLateral?.cambio)
+      ? limitarVectores(poses.map((_, f) => mueve[i][f] ?? CERO), tiempos, vmax, poses.map((_, f) => extremo(f) || !(orden[f]?.lateral && grupoDe[f]?.normalLateral?.cambio)))
+      : null));
+    orden.forEach((o, f) => {
+      if (!o?.lateral || !grupoDe[f]?.normalLateral?.cambio) return;
+      [0, 1].forEach((i) => {
+        const d = suaves[i] ? suaves[i][f] : mueve[i][f];
+        if (!d || norma(d) < 1e-9) return;
+        const e = ponerBrazo(des[f][i], sumar(des[f][i].muneca, d), S[i][f].est.alfa);
+        refs[i][f] = { ...des[f][i], muneca: e.muneca, codo: e.codo, piezas: { ...des[f][i].piezas, mano: e.piezas.mano } };
+      });
     });
     // (ronda 3: si las manos se acomodaron de lado, cada brazo otra vez solo con el cuerpo desde ahí, y el de adelante se
     // aparta de ESE: antes se apartaba del de atrás sin acomodar y quedaban metidos 4 cm, que luego la revisión empujaba)
     const Sb = [0, 1].map((i) => (refs[i].some((r, f) => r !== des[f][i]) ? serie(i, refs[i], poses.map(() => null), S[i].cache) : S[i]));
+    // (Parte 5: con `cede`, el que se aparta es el de atrás: que sus piezas no entren en las del de adelante, hacia atrás, por su
+    // lado de cada pareja de piezas)
+    const quienSeAparta = (o) => (o.cede ? 1 - o.F : o.F);
     const S2 = [0, 1].map((i) => {
-      const obst = orden.map((o, f) => (o && o.F === i ? { piezas: conPiezas(Sb[1 - i][f]), pares: PARES_ADELANTE, u: o.u, dirs: o.dirs } : null));
+      const obst = orden.map((o, f) => {
+        if (!o || quienSeAparta(o) !== i) return null;
+        if (!o.cede) return { piezas: conPiezas(Sb[1 - i][f]), pares: PARES_ADELANTE, u: o.u, dirs: o.dirs };
+        return { piezas: conPiezas(Sb[1 - i][f]), pares: PARES_ADELANTE, u: escalar(o.u, -1), dirs: dirsAlReves(o.dirs), atras: true };
+      });
       return obst.some(Boolean) ? serie(i, refs[i], obst, S[i].cache) : Sb[i];
     });
-    // 3. Si la mano o el antebrazo del de atrás entran en el BRAZO del de adelante (el hombro no se mueve), se aparta.
+    // 3. Si la mano o el antebrazo del que no se apartó entran en el BRAZO del otro (el hombro no se mueve), se aparta.
     const S3 = [0, 1].map((i) => {
       const obst = orden.map((o, f) => {
-        if (!o || o.F === i || !conPiezas(S2[i][f]) || !conPiezas(S2[1 - i][f])) return null;
+        if (!o || quienSeAparta(o) === i || !conPiezas(S2[i][f]) || !conPiezas(S2[1 - i][f])) return null;
         const atras = { piezas: conPiezas(S2[1 - i][f]), pares: PARES_ATRAS, u: null };
         return violacion(S2[i][f].est, cuerpos[f], atras, ["mano", "antebrazo"]).prof > FACTIBLE ? atras : null;
       });
       return obst.some(Boolean) ? serie(i, refs[i], obst, S[i].cache) : S2[i];
     });
     // 4. Lo que todavía se toca (el de atrás se movió): el de adelante otra vez, contra el de atrás ya puesto.
-    const S4 = [0, 1].map((i) => {
+    return [0, 1].map((i) => {
       const obst = orden.map((o, f) => (o && o.F === i && conPiezas(S3[i][f]) && conPiezas(S3[1 - i][f]) && honduraEntre(conPiezas(S3[0][f]), conPiezas(S3[1][f])) > FACTIBLE
         ? { piezas: conPiezas(S3[1 - i][f]), pares: PARES_ADELANTE, u: o.u, dirs: o.dirs } : null));
       if (!obst.some(Boolean)) return S3[i];
       const obstTodo = orden.map((o, f) => (o && o.F === i ? { piezas: conPiezas(S3[1 - i][f]), pares: PARES_ADELANTE, u: o.u, dirs: o.dirs } : null));
       return serie(i, refs[i], obstTodo, S[i].cache);
     });
-    return S4;
   };
   let sol = resolverTodo(); // sol[i][f]
   const movio = () => sol.some((col, i) => col.some((x, f) => x?.est?.piezas?.mano && (Math.abs(x.delta) > 1e-6 || norma(restar(x.est.muneca, des[f][i].muneca)) > 1e-6)));
@@ -1625,6 +1962,43 @@ export function resolverCruces(poses0, tiempos0, ctx, { inicio = null, fin = nul
       sol = resolverTodo();
     }
   }
+  // (Parte 5) y al final, si conviene, el que se mueve es el que se aparta (probarCede); si se queda, las manos se planean otra
+  // vez con ese antebrazo y se resuelve una última vez con esa decisión (si no, la mano daba un giro: CARPINTERO, 35°)
+  // (revisión de la ronda 3: si así queda peor, peorQue, se vuelve EXACTAMENTE a lo de antes de probar: lo resuelto, el plan de
+  // la mano, las poses de en medio y los grupos como estaban. Antes se volvía a planear la mano con el antebrazo de antes, pero
+  // planear parte de la mano ya planeada, y CARPINTERO cambiaba (132 → 51 mm, contacto 23 → 16 cuadros) aunque no se quedara)
+  const antesDeCede = ultimo ? { sol, des, exceso, poses: [...poses], cuerpos: [...cuerpos], grupos: grupos.map((g) => ({ ...g })), plan: null, uso: usoNuevo } : null;
+  const conCede = ultimo ? probarCede(ultimo) : null;
+  if (conCede) {
+    antesDeCede.plan = ctx.guardarPlan?.() ?? null; // (probarCede no vuelve a planear la mano: el plan es el de antes)
+    const cediendo = grupos.filter((g) => g.cedeEn?.size);
+    const sinCede = cediendo.map((g) => comoQueda(antesDeCede.sol, g));
+    for (const g of grupos) g.cedeFija = g.cedeEn;
+    sol = conCede;
+    usoNuevo = true;
+    if (ctx.replanear) {
+      ctx.replanear(estadoDe());
+      if (medio && !transicion) deMedio.forEach((lista, f) => lista.forEach(({ u, k }) => { poses[k] = medio(f, u); cuerpos[k] = cuerposDe(poses[k]); }));
+      des = deseados();
+      exceso = excesos();
+      sol = resolverTodo();
+      // (si con las manos planeadas otra vez queda peor que sin apartarse el de atrás, como antes, exactamente)
+      // (avatar.js da guardarPlan y restaurarPlan; sin ellos, la mano se queda con el último plan)
+      const conCedeAhora = cediendo.map((g) => comoQueda(sol, g));
+      if (cediendo.some((g, j) => peorQue(conCedeAhora[j], sinCede[j]))) {
+        if (antesDeCede.plan) ctx.restaurarPlan(antesDeCede.plan);
+        ({ sol, des, exceso } = antesDeCede);
+        antesDeCede.poses.forEach((p, k) => { poses[k] = p; });
+        antesDeCede.cuerpos.forEach((c, k) => { cuerpos[k] = c; });
+        grupos.forEach((g, j) => {
+          for (const clave of Object.keys(g)) if (!(clave in antesDeCede.grupos[j])) delete g[clave];
+          Object.assign(g, antesDeCede.grupos[j]);
+        });
+        usoNuevo = antesDeCede.uso;
+        _interno.depurarCede?.({ revierte: cediendo.map((g, j) => ({ sin: sinCede[j], con: conCedeAhora[j] })) });
+      }
+    }
+  }
   const delta = poses.map((_, f) => [0, 1].map((i) => (sol[i][f]?.est?.piezas?.mano ? restar(sol[i][f].est.muneca, des[f][i].muneca) : CERO)));
   const giro = poses.map((_, f) => [0, 1].map((i) => sol[i][f]?.delta ?? 0));
   // La regla con lo que de verdad se dibuja: la mano se vuelve a limitar con el codo nuevo y puede quedar un poco
@@ -1638,8 +2012,8 @@ export function resolverCruces(poses0, tiempos0, ctx, { inicio = null, fin = nul
   const ordenes = poses.map((_, f) => {
     const g = grupoDe[f];
     if (!g) return null;
-    let o = { F: g.frente, u: g.u, dirs: g.dirs };
-    if (fijas[f][o.F] && !fijas[f][1 - o.F]) o = { F: 1 - o.F, u: escalar(o.u, -1), dirs: null };
+    let o = { F: g.frente, u: g.u, dirs: g.dirs, cede: Boolean(g.cedeEn?.has(f)) && !g.lateral && !fijas[f][1 - g.frente] };
+    if (fijas[f][o.F] && !fijas[f][1 - o.F]) o = { F: 1 - o.F, u: escalar(o.u, -1), dirs: null, cede: false };
     return o;
   });
   const VUELTAS_REPARAR = 4;
@@ -1770,14 +2144,58 @@ export function resolverCruces(poses0, tiempos0, ctx, { inicio = null, fin = nul
   if (pideMas.size && medio && !transicion && !subdividir) {
     pideMas.delete(-1);
     pideMas.delete(0);
-    if (pideMas.size) return resolverCruces(poses0, tiempos0, ctx, { medio, depurar, subdividir: pideMas });
+    if (pideMas.size) {
+      // (si lo nuevo se usó en esta vuelta, también cuenta: la mano ya se planeó con ello)
+      const r = resolverCrucesCon(poses0, tiempos0, ctx, { medio, depurar, subdividir: pideMas, comoAntes });
+      r.usoNuevo ||= usoNuevo;
+      return r;
+    }
   }
   // Lo que la regla no pudo (para medir).
   const imposibles = [];
   sol.forEach((col, i) => col.forEach((x, f) => { if (x?.imposible) imposibles.push({ f, t: tiempos[f], i, prof: x.v?.prof ?? null, parte: x.v?.parte ?? null, contra: x.v?.contra ?? null, modo: grupoDe[f]?.modo ?? null, frente: grupoDe[f]?.frente ?? null }); }));
   if (depurar) depurar({ grupos: grupos.map((g) => ({ primero: g.primero, ultimo: g.ultimo, frente: g.frente, lateral: g.lateral, z: g.z })), imposibles });
   const medios = new Map([...deMedio].map(([f, lista]) => [f, lista.map(({ u, k }) => ({ u, correcciones: correcciones[k], codos: codos[k], orden: ordenes[k] }))]));
+  // (revisión de la ronda 3) Cómo quedó la seña, para que resolverCruces compare con como antes (peorEnClip): como comoQueda,
+  // en toda la seña y con lo que de verdad se dibuja, más lo más que la mano gira de más de una muestra a la siguiente (°/s).
+  // El contacto, con la mano fina (como se dibuja y como lo mide medir_cruces), no con la gruesa con que se resuelve: con la
+  // gruesa, en BANDERA las manos «se tocaban» aunque en lo dibujado ya no.
+  let calidad = null;
+  if (!transicion) {
+    calidad = { quieto: [0, 0], mueve: [0, 0], toca: 0, codo: 0, muneca: 0, mano: 0, imposibles: imposibles.length };
+    const fina = (b) => ({ antebrazo: b.piezas.antebrazo, mano: piezaDeMano(b.mano, b.izquierda, ctx.palma) });
+    const PARES = [["mano", "mano"], ["mano", "antebrazo"], ["antebrazo", "mano"]];
+    const reales = poses.map((_, f) => [0, 1].map((i) => (des[f][i]?.mano ? realDe(f, i) : null)));
+    for (let f = 0; f < n; f++) {
+      const real = reales[f];
+      for (const i of [0, 1]) {
+        if (!real[i]) continue;
+        const d = norma(delta[f][i]);
+        if (rapidez[f][i] < CEDE.quieto) calidad.quieto[i] = Math.max(calidad.quieto[i], d);
+        else calidad.mueve[i] = Math.max(calidad.mueve[i], d);
+      }
+      if (real[0] && real[1]) {
+        const [d0, d1] = [fina(des[f][0]), fina(des[f][1])];
+        const pares = PARES.filter(([x, y]) => profundidadPiezas(d0[x], d1[y]) > 0);
+        if (pares.length) {
+          const [r0, r1] = [fina(real[0]), fina(real[1])];
+          if (Math.min(...pares.map(([x, y]) => -profundidadPiezas(r0[x], r1[y]))) <= TOLERANCIA_CRUCES) calidad.toca++;
+        }
+      }
+      if (f === 0) continue;
+      const dt = Math.max(tiempos[f] - tiempos[f - 1], 1e-6);
+      for (const i of [0, 1]) {
+        const [a, b, da, db] = [reales[f - 1][i], real[i], des[f - 1][i], des[f][i]];
+        if (!a || !b || !da?.mano || !db?.mano) continue;
+        calidad.codo = Math.max(calidad.codo, (norma(restar(b.codo, a.codo)) - norma(restar(db.codo, da.codo))) / dt);
+        calidad.muneca = Math.max(calidad.muneca, norma(restar(delta[f][i], delta[f - 1][i])) / dt);
+        const giro = (x, y) => (180 / Math.PI) * Math.acos(Math.max(-1, Math.min(1, (punto(x[0], y[0]) + punto(x[1], y[1]) + punto(x[2], y[2]) - 1) / 2)));
+        calidad.mano = Math.max(calidad.mano, (giro(marcoMano(a.mano.puntos), marcoMano(b.mano.puntos)) - giro(marcoMano(da.mano.puntos), marcoMano(db.mano.puntos))) / dt);
+      }
+    }
+  }
   return {
+    calidad, usoNuevo,
     correcciones: deCuadro.map((k) => correcciones[k]), codos: deCuadro.map((k) => codos[k]), medios, ordenes: deCuadro.map((k) => ordenes[k]), extras,
     grupos: grupos.map((g) => ({ ...g, primero: deCuadro.findIndex((k) => k >= g.primero), ultimo: deCuadro.findLastIndex((k) => k <= g.ultimo) })), imposibles,
   };
