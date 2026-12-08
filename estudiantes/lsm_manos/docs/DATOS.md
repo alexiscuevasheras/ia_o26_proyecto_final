@@ -388,3 +388,17 @@ misma glosa puede tener variantes regionales distintas.
   Recognition of Mexican Sign Language Alphabet», *Computación y Sistemas*: **no lo encontramos todavía**
   (ni URL ni DOI); no citaremos su F1 hasta leerlo.
 - daktilos.cicese.mx: el certificado TLS del sitio falló al consultarlo; sin verificar.
+
+## P8. Palabras: un video de un diccionario de señas (alias D, solo CARPINTERO)
+
+- **Qué es:** un solo video público de un canal de YouTube con un diccionario de señas, usado con autorización
+  por escrito de su dueña, con la misma condición que los canales B y C y que CONADIS: en el repo no hay caras,
+  video, títulos ni nombres; solo `resultados/canal_d_anotaciones.json` y, fuera del repo, los puntos
+  (`datos/secuencias_canal_d.npz`; el video en `datos/crudos/canal_d/`). El intérprete es «alias D».
+- **Por qué uno solo:** las señas del canal son venezolanas y pueden cambiar respecto a la LSM. La integrante eligió
+  solo este video para CARPINTERO, porque el clip del canal B se veía mal; el tramo (de 0 a 3 s) lo dio ella.
+- **Limpieza:** la misma del canal. El dibujo del carpintero junto al intérprete no se detecta como mano (tapándolo
+  sale igual), así que no se tapa; sin acercamiento (solo agregaba una mano en un cuadro); la limpieza de
+  confusiones no cambia ningún cuadro. Revisado dibujando las manos sobre los cuadros.
+- **En el avatar:** `animaciones.REPETICION_FIJA` fija CARPINTERO en este clip (dentro del canal; la prioridad entre
+  datasets no cambia). Para usarlo hay que agregar `datos/secuencias_canal_d.npz` a `--secuencias`.

@@ -11,9 +11,10 @@ from lsm.palabras.extraer import muestras_canal
 RESULTADOS = Path(__file__).resolve().parent.parent / "resultados"
 MANIFIESTO = RESULTADOS / "canal_lsm_anotaciones.json"
 MANIFIESTO_C = RESULTADOS / "canal_c_anotaciones.json"
+MANIFIESTO_D = RESULTADOS / "canal_d_anotaciones.json"
 
 
-@pytest.mark.parametrize("manifiesto", [MANIFIESTO, MANIFIESTO_C], ids=["B", "C"])
+@pytest.mark.parametrize("manifiesto", [MANIFIESTO, MANIFIESTO_C, MANIFIESTO_D], ids=["B", "C", "D"])
 def test_el_manifiesto_es_coherente(manifiesto):
     datos = json.loads(manifiesto.read_text())
     glosas = {fila["glosa"] for fila in conjunto.leer_vocabulario().values()}
@@ -994,3 +995,14 @@ def test_limpieza_regresa_la_orilla_larga_que_puso_acomodar_manos_si_la_pose_dic
             manos[f, 1], manos[f, 0] = manos[f, 0].copy(), np.nan
         m, _, ev = _limpiar(cuerpo, manos, manos * 2)
         assert sorted(ev) == [("cambio", f, 1) for f in range(rojos)] and np.isnan(m[:, 1]).all()
+
+
+def test_el_canal_d_es_un_solo_video_para_carpintero():
+    """Del canal D (señas venezolanas) solo se usa un video, para CARPINTERO, de 0 a 3 s."""
+    datos = json.loads(MANIFIESTO_D.read_text())
+    assert datos["carpeta_videos"] == "datos/crudos/canal_d" and set(datos["interpretes"]) == {"D"}
+    assert "@" not in MANIFIESTO_D.read_text()
+    [m] = muestras_canal(MANIFIESTO_D)
+    assert (m.clase, m.persona, m.ident, m.tramo) == ("CARPINTERO", "D", "bDt77K_llS8/00", (0.0, 3.0))
+    assert m.archivos[0] == Path("datos/crudos/canal_d/bDt77K_llS8.mp4")
+
