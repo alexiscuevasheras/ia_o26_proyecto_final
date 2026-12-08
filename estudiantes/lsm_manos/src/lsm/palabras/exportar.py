@@ -3,12 +3,14 @@
 Uso:
     python -m lsm.palabras.exportar modelo modelos/palabras.json \
         --uaemex datos/secuencias_uaemex.npz --recortes datos/secuencias_uaemex_recortes.npz \
-        [--iteso datos/secuencias_iteso.npz]
+        [--iteso datos/secuencias_iteso.npz] [--cicese datos/secuencias_cicese.npz]
     python -m lsm.palabras.exportar compactar modelos/palabras_listas.json modelos/palabras.json
     python -m lsm.palabras.exportar paridad web/fixtures/paridad_palabras.json
 
 El modelo final (`modelos.MODELO_PAGINA`) se entrena con todas las personas
 menos las de prueba y con las 3 extracciones de UAEMex (conjunto.EXTRACCIONES).
+El publicado usa UAEMex, ITESO y el CICESE (N16, P14), en ese orden: el orden
+de los archivos es el orden en que la red ve las señas al entrenar.
 Es un ensamble, y se exporta como lo corre web/gru.js: cada GRU y cada TCN
 sin su capa de salida, la cabeza lineal con su estandarización y una sola
 capa de salida V, c sobre todos los resúmenes puestos uno tras otro (ver
@@ -229,6 +231,7 @@ def main():
     m.add_argument("--uaemex", type=Path, required=True)
     m.add_argument("--recortes", type=Path, required=True, help="la extracción de UAEMex con recortes")
     m.add_argument("--iteso", type=Path)
+    m.add_argument("--cicese", type=Path, help="el CICESE (N16): el modelo publicado lo usa")
     m.add_argument("--propios", type=Path)
     m.add_argument("--no-se", type=Path, default=Path("resultados/p5_no_se_pagina.json"),
                    help="P5 del ensamble de la página: temperatura y umbral del «no sé»")
@@ -246,7 +249,7 @@ def main():
     if args.que == "modelo":
         if not args.no_se.is_file():
             ap.error(f"falta la calibración P5 del modelo de la página: {args.no_se}")
-        datos = entrenar_final([args.uaemex] + [r for r in (args.iteso, args.propios) if r], args.recortes)
+        datos = entrenar_final([args.uaemex] + [r for r in (args.iteso, args.cicese, args.propios) if r], args.recortes)
         datos["temperatura"], datos["umbral"] = calibracion(args.no_se)
     elif args.que == "compactar":
         datos = compactar(json.loads(args.entrada.read_text()))
