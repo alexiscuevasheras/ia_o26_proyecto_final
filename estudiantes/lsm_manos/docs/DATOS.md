@@ -187,6 +187,30 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
     `manos_juntas` (una mano va sobre la otra), dos manos en 39 %; en los demás cuadros una mano tapa a la otra.
     La regla de las encimadas no se cambió para todo el canal: en sus 268 señas, la distancia punto a punto de los
     pares que quita va de 0.22 a 1.96 palmas, sin un corte limpio entre «la misma mano dos veces» y «dos manos».
+  - Acercamiento (2026-12-07, **apagado** por omisión; `extraer canal ... --acercamiento` lo prende): un segundo detector
+    mira la zona de la persona ampliada al doble (1.2 anchos de hombro a cada lado y desde 0.6 arriba de la nariz) y agrega
+    las manos que el cuadro entero no vio. PIES pasa de 39 % a 86 % de cuadros con dos manos (con una zona de 1.8 y 1.0,
+    79 % y el dibujo de la nariz entraba como mano en NARIZ; con 0.8 y 0.3, 61 %), y en todo el canal de 26 % a 29 %. Pero
+    ese porcentaje cuenta copias de la misma mano: con acercamiento hay más confusiones (78 contra 58 con la primera medida;
+    36 copias contra 24 que quita la limpieza final) y manos deformes en CAMIONETA. AYUDAR casi no cambia. La integrante
+    decide mirando `web/revision_manos.html` (N23 de `docs/NOTAS_ESTUDIO.md`).
+  - `limpiar_confusiones`, el último paso (2026-12-07, **encendida** por omisión; `--sin-limpieza` la apaga y
+    `extraer limpiar` la aplica a un .npz ya extraído): sigue a cada mano por su posición y su forma para que cada ranura
+    siga a la misma mano todo el clip. Quita copias (la misma mano en las dos ranuras; se queda la detección más
+    completa) y regresa a su ranura los tramos en que una mano sale del otro color: en medio de su pista,
+    de hasta 4 cuadros, o hasta 15 si la pose lo apoya; al principio o al final de la pista, también
+    (la mano izquierda que sube sale roja hasta que la pose ve su muñeca:
+    TECHO, MESA, PARED, ABRAZAR, LEER). Una aparición de hasta 4 cuadros del otro lado del cuerpo pasa al otro brazo
+    si la muñeca que estima la pose está junto a ella; si no, se quita. Si la ranura destino está ocupada decide la
+    pose, o se queda la detección más completa si las dos están juntas; si no se puede decidir, la mano se quita
+    (mejor un hueco, que el avatar rellena, que el brazo equivocado). No toca las señas `manos_juntas` (PIES).
+    Cambia 283 cuadros de 60 señas sin acercamiento y 298 de 60 con él. De los 124 grupos de cuadros que cambia,
+    revisados en video (el primero, el de en medio y el último de cada grupo): 113 bien, 7 dudosos (manos juntas
+    en AUTOBÚS, BARCO y POR-FAVOR, desenfoque en BICICLETA, el puño en AÑO) y 4 manos falsas a las que solo les
+    cambia el color (los dibujos de HACER y BIEN, una raya en TÍA, el codo en ROPERO). No quita manos falsas del
+    lado correcto del cuerpo ni dibujos que duran toda la seña (en HACER la mano izquierda real sigue roja 16
+    cuadros), ni arregla las manos deformes que agrega el acercamiento (CAMIONETA). Una mano falsa de pocos cuadros
+    del lado contrario se queda si la otra mano está cerca del centro del cuerpo (no se sabe cuál es cuál).
   - En el avatar, el clip del canal gana a los de ITESO, CONADIS y UAEMex, pero no a las grabaciones propias
     (`animaciones.PRIORIDAD`, decisión del equipo del 2026-12-07): 20 glosas que usaban ITESO pasan al canal.
   - Resultado: en los pronombres queda solo la mano derecha (69–91 % de los cuadros; antes había dos manos en
@@ -209,9 +233,17 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
   señas tienen mano en menos de la mitad de sus cuadros (NOSOTROS del video de pronombres, YO de Bebidas y ESCUCHAR).
 - - Uso: para el avatar (prioridad 2, como ITESO y CONADIS; las grabaciones propias siguen primero; para que la
   página los use hay que regenerar `modelos/animaciones.json` agregando `datos/secuencias_canal.npz` a
-  `--secuencias`). Una persona y una repetición por seña: no sirve para entrenar ni para evaluar el reconocimiento.
+  `--secuencias`: es la extracción sin opciones, ya limpia; no las `*_sin_limpiar.npz`). Una persona y una repetición
+  por seña: no sirve para entrenar ni para evaluar el reconocimiento.
 - Reproducir: `yt-dlp --js-runtimes node -f 134 -o "datos/crudos/canal_lsm/%(id)s.%(ext)s" <url>` y luego
-  `python -m lsm.palabras.extraer canal resultados/canal_lsm_anotaciones.json datos/secuencias_canal.npz`.
+  `python -m lsm.palabras.extraer canal resultados/canal_lsm_anotaciones.json datos/secuencias_canal.npz` (con la limpieza
+  y sin acercamiento). Las cuatro versiones de `web/revision_manos.html` salen de extraer con `--sin-limpieza` (con y sin
+  `--acercamiento`, en `datos/secuencias_canal_sin_limpiar.npz` y `datos/secuencias_canal_acercamiento_sin_limpiar.npz`),
+  de `extraer limpiar` sobre cada una (`datos/secuencias_canal_limpia.npz` y `datos/secuencias_canal_acercamiento_limpia.npz`)
+  y de `python -m lsm.palabras.revision_manos`, que escribe solo puntos en `web/revision_manos/`. El generador se niega si
+  una base ya está limpia. Para que salgan los mismos archivos hacen falta los videos en `datos/crudos/canal_lsm/`: sin
+  ellos los tiempos de cada cuadro son aproximados (cambian `t0` y `dt` en 66 de los 110 archivos de seña e `indice.json`)
+  y la página ya no pone el video debajo de los puntos.
 
 ## Vocabulario
 
