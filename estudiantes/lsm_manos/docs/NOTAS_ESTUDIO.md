@@ -1524,3 +1524,153 @@ Por glosa (lo más que se mueve la muñeca, R, ronda 2 → ahora): CONSTRUIR 453
 - **Preparar una glosa tarda el doble que en la ronda 2** (hasta 1.6 s en node): en un teléfono lento puede trabarse al llegar a DEPORTE o CONSTRUIR. Habría que prepararlas en un Worker o con anticipación.
 - **Escalonar** casi no se nota (0.06 s) y solo pasa en las transiciones; los cruces dentro de la seña (BRAZO, ABRAZAR) los resuelve la regla, no escalonando.
 - **DEPORTE** en P queda con las manos 14 mm una dentro de la otra en un instante.
+
+## P15 · ¿Entrenar también con el canal de enseñanza de LSM? (2026-12-07)
+
+**Pregunta.** El canal (alias B, docs/DATOS.md, P5) da 268 señas de 173 glosas cortadas a mano y
+revisadas una por una: una sola persona y casi siempre una repetición por seña, pero trae ejemplos de
+las 11 glosas de la validación (NOS-VEMOS 8, GRACIAS 6, las demás 1 o 2). ¿Agregarlo a la receta de hoy
+(UAEMex 01–09, ITESO y CICESE, que aprobó P14) hace que la red reconozca mejor a nuestras personas con
+webcam?
+
+**Protocolo** (`src/lsm/palabras/experimentos/p15_canal.py`, fijado y aprobado por el equipo antes de
+entrenar): el mismo de P14. La base es la variante «cicese» de P14, ya entrenada (se comprobó que las
+glosas y las etiquetas sean idénticas); la variante canal agrega las 267 señas del canal cuya glosa ya
+está en la red (ESTAR queda fuera). Decide la validación de T5 (p1 y p2, 220 señas, que ya decidieron
+P14): pasa si sube al menos 0.02, ninguna persona baja y la prueba de signos por celdas persona × glosa
+da p < 0.05; guarda: UAEMex 01–06 no baja más de 0.012.
+
+**Resultado** (`resultados/p15_canal.json`): **no pasa.**
+
+| | base | canal |
+|---|---|---|
+| validación, top-1 | 0.427 | 0.468 (+0.041) |
+| p1 / p2 | | +0.064 / +0.018 |
+| celdas que mejoran / empeoran (de 22) | | 4 / 2, p = 0.44 |
+| UAEMex 01–06 (guarda) | 0.395 | 0.399 (+0.004) |
+
+Las condiciones (a), (b) y la guarda se cumplen; falla (c): solo 6 de las 22 celdas cambian, y con eso
+la prueba no puede distinguir la mejora del azar. Como dice el protocolo, se reporta como «no se
+demostró que ayude», no como «no ayuda».
+
+**Diagnóstico (no decide).** En GRACIAS y NOS-VEMOS, las glosas con más señas del canal, el top-1 pasa
+de 0.750 a 0.825; en las otras 9, de 0.356 a 0.389. En el dataset propio anterior (500 señas, ya usado
+en P12 y P13, por eso no puede decidir) sube de 0.186 a 0.348. Revolver el movimiento sigue sin cambiar
+casi nada (0.006–0.009): el canal no hace que la red use el movimiento; lo que cambia es la forma y la
+trayectoria. Las dos señales apuntan a que el canal ayuda, pero la validación de dos personas y 11
+glosas no tiene la fuerza para demostrarlo. Probarlo otra vez exigiría datos de validación nuevos y
+una regla fijada antes; no se puede repetir con estos mismos.
+
+**Nota para no olvidar (acordado con el equipo el 2026-12-07): volver a probar el canal DESPUÉS de la N14.**
+Hoy la red recibe las manos repartidas por el seguimiento por continuidad, y en 25 de las 268 señas del
+canal (9 %) ese seguimiento pone la mano derecha en el brazo izquierdo: la red aprende de esas señas con
+la mano volteada. La N14 (asignación híbrida, PR #44) arregla eso. El orden es: primero el experimento de
+la N14 (su regla ya está escrita); si pasa, la receta cambia y entonces se vuelve a preguntar por el canal.
+Al revés no sería justo, porque el canal seguiría llegando con las manos confundidas. Y para esa segunda
+prueba conviene validación nueva (otras personas grabando, N2): preguntarle dos veces lo mismo a las
+mismas sesiones de T5 la va gastando.
+
+## N3 · ¿Cuánto ayuda adaptar, y cuánto nos reconoce la receta de P9? (2026-12-07)
+
+Es medición, no decide la receta. Datos: solo el dataset propio anterior (`datos/secuencias_propias.npz`): p1 con 270
+señas de 27 glosas y p2 con 230 de 23 que p1 también grabó; 10 repeticiones seguidas por glosa. No se usó ninguna sesión
+p4, ni la validación de T5, ni uaemex-10/11. Los scripts fallan si llega una sesión p4 (uaemex-10/11 se siguen quitando
+antes de entrenar). La validación no la puede detectar el código, porque son las mismas personas; por eso los dos JSON
+guardan la huella sha256 de cada archivo y las 9 sesiones que entraron (5 de p1 y 4 de p2, hasta el 3 de diciembre).
+Ninguna es de las de la validación (p1 el 5 de diciembre, p2 el 6).
+
+Qué glosas se cubren: la lista vigente del grabador (T5, `web/grabar.js`) tiene 39, y las 27 del dataset propio están
+todas en ella, así que P4 y P1 cubren 27 de 39. Las 12 restantes (BUENOS-DIAS, BUENAS-TARDES, BUENAS-NOCHES, GRACIAS,
+POR-FAVOR, NOS-VEMOS, COMO-PREGUNTA, SORDO, BONITO, ALTO, GORDO y DELGADO) solo están en la validación de T5 (11 de ellas,
+según P14) o en p4 (todas menos COMO-PREGUNTA, que tampoco tiene p2, según la bitácora): por eso no se midieron. Las «43
+glosas» del pedido eran la lista anterior (`resultados/simulacion_vivo_vocabulario_t5.json`). El dataset propio trae 7 de
+ellas, y 26 (NOSOTROS, USTEDES, ELLOS, AYUDAR, BUSCAR, JUGAR, ESCUCHAR, OLVIDAR, HACER, LIMPIAR, CERRAR, ESCRIBIR, LEER,
+AMAR, FAMILIA, HERMANA, ESCUELA, CASA, BAÑO, COMIDA, DOCTOR, MAESTRO, HOSPITAL, DIA, SEMANA y LENGUA-DE-SEÑAS) no las ha
+grabado nadie del equipo con webcam: para esas no faltan permisos, faltan datos.
+
+**P4: adaptar el modelo de la página** (`p4_adaptacion.py --pagina` → `resultados/p4_adaptacion_pagina.json`). Se volvió
+a correr y la curva sale igual que el 3 de diciembre; ahora cuenta también celdas y prueba entre personas. Top-1
+compitiendo solo entre las glosas de cada persona (la referencia justa: la adaptación solo ve esas), media de p1 y p2:
+
+| ejemplos por glosa | 0 | 1 | 2 | 5 |
+|---|---|---|---|---|
+| top-1 entre sus glosas | 0.403 | 0.767 | 0.854 | 0.902 |
+
+- Con 1 ejemplo mejoran 32 de las 50 celdas persona × glosa y empeoran 13 (p < 0.001).
+- Adaptando con todas las señas de la **otra** persona, en las 23 glosas que comparten (entre esas glosas): p2 pasa de
+  0.426 a 0.752 y p1 de 0.378 a 0.717.
+- Las glosas que no se adaptaron **empeoran**: adaptando con p2, las 40 señas de p1 de ABUELO, HERMANO, MAMA y PAPA bajan
+  de 0.200 a 0.125 (entre las 280), y el 40 % se contesta con una glosa de p2 (sin adaptar, ninguna). Son 4 celdas de
+  una sola persona.
+
+**P1 con la receta de P9** (`p1_reconocimiento.py --recortes --personas` → `resultados/p1_propios_p9.json`). Se entrena
+la receta de la página con UAEMex 01–09 (3 extracciones), ITESO y la otra persona propia, y se prueba en la que queda
+fuera, entre las 280 glosas. Se compara seña por seña con la misma receta sin nadie del dataset propio (la base de P13):
+
+| | sin webcam al entrenar | con la otra persona |
+|---|---|---|
+| p1 | 0.204 | 0.622 |
+| p2 | 0.213 | 0.713 |
+
+En celdas, 35 de 50 mejoran y ninguna empeora (p < 0.001). Pero la mejora está solo en las glosas que la otra persona
+grabó (p1: 0.204 → 0.691); en las 4 que no grabó (ABUELO, HERMANO, MAMA, PAPA), 0.200 → 0.225.
+
+Qué significa: lo que más falta es ver cada glosa hecha con webcam. Al **reentrenar**, una sola persona más que la grabe
+sube a otra de ~0.2 a ~0.7 en esa glosa, entre las 280; las glosas que nadie más grabó casi no cambian. Al **adaptar**
+con las señas de otra persona, entre las glosas adaptadas sube de 0.38–0.43 a 0.72–0.75, pero las que no se adaptaron
+pierden contra las adaptadas. Es lo mismo que vio P14 con el CICESE: la mejora se queda en las glosas que se ven con
+webcam. Ojo: son 2 personas, las repeticiones son seguidas (adaptar con la propia persona es optimista) y casi todas las
+glosas son meses y días.
+
+Qué se puede comparar: P1 nuevo contra la base de P13, sí (misma receta, mismas 500 señas, 280 glosas). P4 sin adaptar
+(0.213 entre 280) es casi lo mismo, pero en 250 de esas señas por semilla. No se comparan con el piloto viejo de P1 y P4
+(4 glosas), ni con UAEMex 07–09 (0.309: fotos y otras personas), ni con P14 (la validación de T5, otras glosas). Adaptar
+con la otra persona no es lo mismo que reentrenar con ella: entre sus glosas da parecido, pero la página adaptada empuja
+las demás hacia las glosas adaptadas; al reentrenar no se vio eso (0.200 → 0.225, también 4 celdas). Los pliegues de UAEMex de P1 no se corrieron: dirían si conviene
+entrenar con el dataset propio, y eso es decidir la receta.
+
+Pregunta: ¿por qué adaptar con las señas de la otra persona sirve para separar lo que es «de la persona» de lo que es
+«de la cámara»?
+
+## N22 · Curvas de error: ¿en qué situación está la red? (2026-12-07)
+
+Las dos gráficas que pide el curso para diagnosticar una red, hechas para la red de la página
+(`resultados/curvas_error.svg`, números en `resultados/curvas_error.json`, código en
+`src/lsm/palabras/curvas_error.py`). Solo entrenamiento y validación: la validación son las sesiones de T5
+de p1 y p2 (220 señas); la prueba final (p4, UAEMex 10 y 11) no se toca.
+
+### Cómo se leen
+
+- **Error contra época** (unidad 10.1.5): una época es una vuelta completa a los datos de entrenamiento.
+  Si la validación llega a un mínimo y luego sube mientras el entrenamiento sigue bajando, es sobreajuste.
+  Lo que importa es la validación.
+- **Pérdida contra época**: el error solo ve si la primera opción es la correcta; la entropía cruzada
+  también castiga equivocarse muy segura.
+- **Curva de aprendizaje** (definición 9.3.3.2): el error al final contra el número de señas de
+  entrenamiento. La distancia entre las dos líneas es la brecha; si la validación pasa del doble del
+  entrenamiento, la brecha es grande y el diagnóstico es sobreajuste (menos capacidad, regularización o más
+  datos). Más datos bajan la varianza, no el ruido ni el error de aproximación (observación 9.3.3.4).
+
+### Qué muestran
+
+| | entrenamiento | validación | validación con 10 % de las señas |
+|---|---|---|---|
+| Red publicada (sin CICESE) | 0.022 | 0.827 | 0.886 |
+| Misma receta con el CICESE | 0.010 | 0.573 | 0.777 |
+
+- Las dos redes se aprenden el entrenamiento casi perfecto; la validación queda plana desde la época 14–16.
+- La pérdida de validación **sube** mientras su error baja: atina unas cuantas señas más, pero en las que
+  falla está cada vez más segura de la seña equivocada.
+- Sin CICESE, más fotos del mismo tipo casi no bajan la validación. Con CICESE (video de 12 personas) sí
+  baja al crecer los datos. La brecha sigue grande: **sobreajuste**, con un cambio de condiciones (fotos y
+  otros videos contra la webcam de la página). Lo que más ayuda son datos de video de muchas personas.
+- La cabeza lineal, con un tercio del voto, sola falla todas las señas de validación de la red publicada
+  (cada GRU y TCN sola falla entre 77 % y 85 %). Eso se prueba en P17 con reglas fijadas antes.
+
+### Tres preguntas (contestar sin ver el código)
+
+1. ¿Por qué entrenar 40 épocas en vez de 20 no ayudaría?
+2. Si la pérdida de validación sube mientras su error baja, ¿qué está pasando con la seguridad de la red?
+3. ¿Por qué conseguir 1,000 fotos más como las de UAEMex ayudaría menos que 200 videos de webcam de 10
+   personas distintas?
+

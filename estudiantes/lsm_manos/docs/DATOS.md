@@ -170,13 +170,25 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
   - En los pronombres MediaPipe ve manos en el estampado de la blusa, y con **más** confianza que la mano real (en
     YO, a 0.5 solo queda la falsa): subir la confianza no sirve. Lo que las separa es el color bajo los huesos de
     la mano (`fraccion_de_piel`, YCrCb): mediana 1.00 en las reales y 0.21–0.36 en las falsas; se quitan las que
-    tienen menos de 0.5 (el valle del histograma). El rango de piel es fijo: con otra piel u otra luz hay que
-    volver a medirlo antes de usarlo en otro dataset.
+    tienen menos de 0.5 (el valle del histograma). Ese rango fijo falló en otros videos del canal con otra luz
+    (en Interrogativas hasta la cara quedaba fuera y no pasaba ninguna mano real; en Días y Meses, 31 %), así que
+    un punto también cuenta como piel si queda a ±10 (en Cr y Cb) del color de las mejillas de ella en ese video
+    (`color_de_la_cara`). Con la unión pasan 98–100 % de las manos reales en ocho videos y ninguna de las 163
+    manos falsas de la blusa (la más alta, 0.49). Para otro dataset hay que volver a medirlo.
   - `acomodar_manos`, por seña: se quita la mano que queda a más de 1 ancho de hombros de las dos muñecas cuando la
     pose ve las dos (en PIES, el dibujo del pie de la orilla del video era la «mano izquierda»); dos manos casi
     encimadas son la misma; y si la pose no ve la muñeca izquierda (en los pronombres la mano izquierda está abajo,
     fuera del cuadro) solo hay una mano, la derecha (B es diestra), y si quedan dos (la cara o el cuello también
     son piel) se queda la que sigue de donde iba.
+  - Por seña, en el manifiesto (2026-12-07): `tapar` pinta de gris cajas del cuadro antes de MediaPipe, y
+    `manos_juntas` apaga la regla de las encimadas. En PIES el dibujo del pie tiene color de piel y MediaPipe, que
+    busca máximo dos manos, lo tomaba por mano en todos los cuadros: le quitaba el lugar a la segunda mano real y
+    `acomodar_manos` lo quitaba después, ya sin ella (dos manos en 0 % de los cuadros). Con el dibujo tapado y
+    `manos_juntas` (una mano va sobre la otra), dos manos en 39 %; en los demás cuadros una mano tapa a la otra.
+    La regla de las encimadas no se cambió para todo el canal: en sus 268 señas, la distancia punto a punto de los
+    pares que quita va de 0.22 a 1.96 palmas, sin un corte limpio entre «la misma mano dos veces» y «dos manos».
+  - En el avatar, el clip del canal gana a los de ITESO, CONADIS y UAEMex, pero no a las grabaciones propias
+    (`animaciones.PRIORIDAD`, decisión del equipo del 2026-12-07): 20 glosas que usaban ITESO pasan al canal.
   - Resultado: en los pronombres queda solo la mano derecha (69–91 % de los cuadros; antes había dos manos en
     hasta 87 %), y las señas del cuerpo pierden sus segundas manos falsas. NOSOTROS se queda con mano en 12 % de
     los cuadros (la mano va casi fuera del cuadro): no sirve para el avatar ni aporta para entrenar.
@@ -187,11 +199,69 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
     3D (las falsas también salen «derechas») y quedarse con la pista que más se mueve (la falsa tiembla y suma más
     recorrido que la real quieta). Queda un detalle en YO: al inicio, 5 cuadros toman el antebrazo mientras la mano
     sube borrosa.
-- Uso: para el avatar (prioridad 2, como ITESO y CONADIS; las grabaciones propias siguen primero; para que la
+- Los otros videos del canal (2026-12-06): agentes revisaron los 44 restantes con una foto por segundo y encontraron
+  146 glosas del vocabulario con letrero propio; la integrante eligió qué cortar, con indicaciones por seña (palabras
+  compuestas como «Comedor» = MESA + COMER + SILLAS, frases, dónde empieza o termina). Ocho agentes cortaron 260
+  señas con la misma regla y ella revisó cada una en video: **252 aprobadas** (8 rehechas en una segunda pasada) y 8
+  descartadas (en «descartadas» del manifiesto, con el motivo: «Hasta luego» es HASTA y no NOS-VEMOS, dibujos que
+  tapan las manos, señas que no se separan de la de al lado). MESA tiene dos señas en el canal y se guardan las dos.
+  En total el canal da 268 señas de 173 glosas; tras la limpieza, la mediana de cuadros con mano es 0.97 y solo 3
+  señas tienen mano en menos de la mitad de sus cuadros (NOSOTROS del video de pronombres, YO de Bebidas y ESCUCHAR).
+- - Uso: para el avatar (prioridad 2, como ITESO y CONADIS; las grabaciones propias siguen primero; para que la
   página los use hay que regenerar `modelos/animaciones.json` agregando `datos/secuencias_canal.npz` a
   `--secuencias`). Una persona y una repetición por seña: no sirve para entrenar ni para evaluar el reconocimiento.
 - Reproducir: `yt-dlp --js-runtimes node -f 134 -o "datos/crudos/canal_lsm/%(id)s.%(ext)s" <url>` y luego
   `python -m lsm.palabras.extraer canal resultados/canal_lsm_anotaciones.json datos/secuencias_canal.npz`.
+
+## P6. Palabras: corpus de 22 señas de la Universidad de Guadalajara (corpus22, solo validación)
+
+- Fuente: «22 señas del vocabulario conversacional cotidiano de la LSM», Rafael Becerra Aguayo y Auria Lucia
+  Jiménez Gutiérrez (Universidad de Guadalajara), Zenodo, https://doi.org/10.5281/zenodo.23744039 (publicado el
+  2026-10-28). Licencia CC BY 4.0: se puede usar citando la fuente. Es el corpus del artículo que cita el README
+  (doi:10.3390/app162211248). Dos zips, verificados con su md5: `DataSet_5_SIGNERS.zip` (45 MB, md5
+  03ddbec46c180f9dfb65c85159b48c40) y `Supplementary_Materials.zip` (9.6 MB, md5
+  c9e74ba5d68df530d945948470406972; las particiones y resultados de las 1,440 corridas del artículo, sin puntos).
+- Son puntos de MediaPipe (Hand y Pose Landmarker en modo video), sin video ni caras, de 5 personas que el corpus
+  llama S1–S5 (aquí c22_01 a c22_05). Cada clip trae sus puntos normalizados (menos el punto medio de los hombros
+  y entre su ancho), el origen y la escala para deshacerlo, qué se detectó en cada cuadro y cuántos cuadros son.
+- Qué entra: 9 de sus 22 señas son glosas nuestras: AYUDAR, BIEN, CASA, COMER, EL, GRACIAS, TU, YO y
+  COMO-PREGUNTA (su «cómo»; que sea la pregunta es suposición). Las otras 13 (AHORA, HOLA, NO…) no están en el
+  vocabulario. Son 687 señas, muy desbalanceadas: c22_01 360 (40 por glosa), c22_02 63, c22_03 69, c22_04 46
+  (no tiene TU ni YO) y c22_05 149. No hay duplicados exactos entre ellas. El `conteo_persona_clase.csv` del zip
+  no cuadra con los archivos en 7 celdas de nuestras glosas (por ejemplo, BIEN de S5: dice 12 y hay 19); se usan
+  los archivos.
+- Conversión (`importar_corpus22`): deshace la normalización como dice el LEEME del zip y arma cada clip como una
+  repetición de una sesión de `web/grabar.html`, que pasa por `importar_propios` igual que nuestras grabaciones.
+  Da los mismos puntos (glosas, cuadros y coordenadas, diferencia 0) que el convertidor `corpus22_a_sesion.py`
+  del zip que se descargó el 2026-12-07; el .npz que sale de nuestras sesiones y el que sale de las suyas son
+  iguales. De la pose vienen ojos, hombros, codos y muñecas; la nariz no, así que N15 (`nariz=True`) no aplica.
+- Proporción del video: no viene en el corpus. Se usa 16:9 para las cinco personas. La forma de las manos estima
+  1.81, 2.0, 1.95, 1.81 y 1.78, pero la curva es casi plana cerca de 16:9 y 2.0 es el tope de la búsqueda; 4:3
+  queda peor en las cinco. Las sesiones del zip ya traían 16:9 (aunque su LEEME dice que el aspecto se estimó).
+  Casi no importa: con lo estimado, el top-1 del modelo publicado cambia a lo más 2 señas por persona y el macro
+  queda igual (`resultados/corpus22_validacion.json`).
+- Cómo viene: mediana de 60 a 73 cuadros por seña (de 4 a 150; en T5, 88), alguna mano en 62–78 % de los cuadros
+  (c22_01: 95 %; en T5, 92 %) y hombros en casi todos. El video no está en espejo (el hombro izquierdo de la
+  persona queda a la derecha de la imagen, como en nuestra webcam). c22_01 sale zurda; da igual, porque la entrada
+  se espeja según la mano dominante. El encuadre cambia de un clip a otro de la misma persona (el centro de los
+  hombros se mueve 0.58–0.85 anchos de hombro; en T5, 0.11–0.24), así que, como en CONADIS y el canal, no se usa el
+  centro de respaldo por persona (`conjunto.centros_por_persona`).
+- ¿Se cruza con otros datos? Son personas de la Universidad de Guadalajara: no son las de la prueba final (p4,
+  uaemex-10 y 11), ni p1 y p2, ni el CICESE (Ensenada). ITESO también es de Guadalajara y no dice quién es quién,
+  así que no se puede descartar del todo que alguien salga en los dos.
+- Modelo publicado (`modelos/palabras.json`, sin adaptar, top-1 entre las 280 glosas): 0.239, 0.349, 0.406,
+  0.413 y 0.282 de c22_01 a c22_05 (macro por persona 0.338). Reproduce la medición que venía en el LEEME del zip
+  (0.24, 0.35, 0.41, 0.41, 0.28), y la red con la entrada que arma Python desde el .npz da exactamente lo mismo
+  que la tubería de la página. El CICESE entrena 5 de estas 9 glosas (AYUDAR, CASA, EL, GRACIAS y YO); BIEN y
+  COMO-PREGUNTA solo vienen de ITESO.
+- Uso: **solo validación**, junto con T5 (`src/lsm/palabras/experimentos/validacion.py`, desde N20; decidido el
+  2026-12-07). El LEEME del zip pide usarlo para una sola cosa (entrenar, validar o examinar), así que nunca
+  entrena ni sirve de examen. Antes de esto solo se había usado para medir el modelo publicado.
+- Los zips y los puntos se quedan en `datos/crudos/corpus22/` y `datos/secuencias_corpus22.npz`, fuera de Git.
+  Reproducir: bajar los dos zips de Zenodo, descomprimir las carpetas `Interprete_*/{ayudar,bien,casa,comer,el,`
+  `gracias,tu,yo,como}` de `DataSet_5_SIGNERS.zip` en `datos/crudos/corpus22/zenodo/extraido/` y correr
+  `python -m lsm.palabras.importar_corpus22 datos/crudos/corpus22/zenodo/extraido --sesiones
+  datos/crudos/corpus22/sesiones` (los pasos de la medición están en `revisar_corpus22.py`).
 
 ## Vocabulario
 
