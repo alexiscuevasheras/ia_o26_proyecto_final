@@ -4,9 +4,10 @@ Por glosa se elige el medoide: la repetición cuya secuencia de features
 está, en promedio, más cerca de las demás de esa glosa. No se promedian
 repeticiones porque el promedio de dos movimientos emborrona los dos. Se
 prefiere el dataset propio (webcam continua, grabado con web/grabar.html),
-luego ITESO (video continuo a 15 fps) y al final UAEMex (~14 fotos sueltas
-por seña, estiradas a 2 s: el avatar inventa el movimiento entre fotos y
-se ve amorfo).
+luego el canal (B antes que C), ITESO y CONADIS (video continuo) y al final
+UAEMex (~14 fotos sueltas por seña, estiradas a 2 s: el avatar inventa el
+movimiento entre fotos y se ve amorfo). Algunas glosas tienen el clip fijado
+a mano (CLIP_FIJO), por encima de esa prioridad.
 
 Cómo se arma cada cuadro. La pose 3D del cuerpo que da MediaPipe en estos
 videos es poco confiable (en UAEMex, ropa negra sobre fondo negro), pero las
@@ -55,6 +56,7 @@ Uso:
 
 import argparse
 import json
+import sys
 from collections import Counter
 from pathlib import Path
 
@@ -84,26 +86,57 @@ EJES = np.array([1.0, -1.0, -1.0])
 # 2026-12-07): sus 268 señas se cortaron a mano y la integrante revisó cada una en video. Empatado con
 # ITESO, 20 de sus 173 glosas usaban el clip de ITESO (APRENDER, AYUDAR y CONSTRUIR, entre otras).
 PRIORIDAD = {"propio": 4, "canal": 3, "iteso": 2, "conadis": 2, "uaemex": 1}
+# Dentro del canal (decisión de la integrante, 2026-12-08): si los canales B y C traen la misma glosa, gana el B, cuyos
+# cortes ella revisó antes en video; el C llena las glosas que B no tiene (ADULTO y ESPOSO, que salían de fotos de
+# UAEMex). BLUSA y PANTALÓN salen del C porque se quitaron de B («descartadas» de resultados/canal_lsm_anotaciones.json;
+# PANTALÓN además va en CLIP_FIJO). El D solo trae CARPINTERO, fijado en CLIP_FIJO.
+PRIORIDAD_EN_CANAL = {"canal-B": 2, "canal-C": 1}
+# Clips fijados a mano: la glosa usa ESTE clip (el origen exacto, como sale en animaciones.json) aunque otra fuente
+# tenga más prioridad, incluso una grabación propia, y sin los filtros automáticos (mano levantada, CONADIS_EN_AVATAR).
+# Los eligió la integrante mirando el avatar y los videos (revisiones del 2026-12-08). Si el clip no está en las
+# secuencias (no se pasó su .npz en --secuencias), el generador lo avisa y decide la regla normal.
+CLIP_FIJO = {
+    # PAPÁ lleva una sola mano y las propias levantaban las dos. De los dos PAPÁ del canal C, el short suelto: la mano en
+    # P sube de abajo directo a la barbilla y la otra se queda abajo (MediaPipe la ve en un solo cuadro, que la limpieza
+    # quita). El otro sale de la frase «Tengo papá»: empieza con la mano ya en el pecho y pone el índice en los labios.
+    # El de B (TzfEPqQtYFc/04, el que ganaría sin fijar) también es de una mano, pero su corte empieza donde acaba de
+    # deletrear la P, a un lado de la cara, y la mano cruza de lado hasta la barbilla (13 cm en el avatar): ese
+    # movimiento viene del deletreo. Falta que la integrante confirme entre los dos.
+    "PAPA": "canal-C/Zav7eyTr6po/00",
+    # MAYO: la del canal C (la integrante pidió que gane); la propia se veía perdida y la del B es otra forma.
+    "MAYO": "canal-C/dkLoFfU4uio/00",
+    # PANTALÓN: la del canal C (la integrante pidió quitar la del B). Va fijada porque se hace a la altura de la cadera
+    # y el filtro de mano levantada (MINIMO_ARRIBA, pensado para las fotos de UAEMex) la descartaría.
+    "PANTALON": "canal-C/_cxw20l5pz0/02",
+    # AYUDAR y CONSTRUIR: los del canal B no sirven (en AYUDAR MediaPipe no ve el brazo izquierdo; en CONSTRUIR las
+    # manos casi no se mueven), así que se quedan los de ITESO. Con ellos la integrante vio mejor AYUDAR (ronda 3 de
+    # límites) y CONSTRUIR «medio bien» (ronda 1; en la ronda 3 se vio peor con el mismo clip).
+    "AYUDAR": "iteso-0/Ayudar/32",
+    "CONSTRUIR": "iteso-1/Construir/2_1",
+    # CARPINTERO: el clip del canal B se veía mal; la integrante eligió el del canal D (resultados/canal_d_anotaciones.json).
+    "CARPINTERO": "canal-D/bDt77K_llS8/00",
+}
+# Un clip fijado de los canales B o C se usa entero, sin quitarle el reposo del principio y del final (sin_reposo_largo,
+# pensado para los videos de ITESO de 5 s): esos cortes ya van desde que empieza el movimiento de la seña hasta que
+# acaba (la regla del proyecto). A PANTALÓN, que acaba con las manos en la cadera, le quitaba 10 de sus 19 cuadros y en
+# el avatar la mano izquierda no bajaba. El D no entra: su corte (del inicio del video al segundo 3, el que dio la
+# integrante) trae 1.2 s de reposo con las manos entrelazadas. Los clips del canal que no están fijados se siguen
+# recortando: cambiarlos movería glosas que la integrante ya revisó en el avatar (CABEZA, CINE, ESCUCHAR…).
+CANALES_CORTADOS_A_LA_SENA = {"canal-B", "canal-C"}
 # Solo en estas glosas el clip de CONADIS se usa en el avatar: se ve mejor que el de UAEMex (o igual
 # y más fiel a la seña), medido como lo dibuja la página (herramientas/medir_avatar.mjs;
 # resultados/conadis_avatar.json). En BUENAS-TARDES (los antebrazos se cruzan y la profundidad de
 # una sola cámara los encima) y NOS-VEMOS se ve peor, así que ahí se queda UAEMex.
 CONADIS_EN_AVATAR = {"POR-FAVOR", "BUENAS-NOCHES", "BUENOS-DIAS", "GRACIAS", "POLICIA", "BOMBERO"}
-# Repeticiones fijadas a mano porque la regla automática elige mal. Cada una solo decide entre las de su
-# propio dataset (el del origen), así que la prioridad entre datasets no cambia.
+# Repeticiones fijadas a mano porque la regla automática elige mal. A diferencia de CLIP_FIJO, cada una solo decide
+# entre las de su propio dataset (el del origen), así que la prioridad entre datasets no cambia.
 # - BUENAS-TARDES: la elegida de UAEMex (uaemex-10/10002) casi no se mueve (MediaPipe no vio la mano en la
 #   barbilla ni la izquierda en TARDE, y su marco del cuerpo quedó en la coronilla), así que el avatar «se ve
 #   fluido» pero no se parece a la seña; 06002 es la más parecida al video de CONADIS (distancia DTW de las
 #   muñecas 0.47 contra 1.52). Una grabación propia de la glosa sigue ganando por prioridad.
-# - PAPA (2026-12-08): de las 10 repeticiones propias (una sola sesión de p1), la elegida (0034) era la más corta
-#   (63 cuadros contra 85–114) y la integrante la vio mal; 0016 es la más típica de las otras nueve (la de menor
-#   distancia a las demás) y la que menos brinca.
-# - CARPINTERO (2026-12-08): el clip del canal B se veía mal; la integrante eligió el del canal D
-#   (resultados/canal_d_anotaciones.json).
+# PAPA (la repetición propia 0016) y CARPINTERO (canal D) estuvieron aquí; ahora van en CLIP_FIJO.
 REPETICION_FIJA = {
     "BUENAS-TARDES": "uaemex-06/06002",
-    "PAPA": "propio-p1/sesion_p1_2026-12-02-00-35/0016",
-    "CARPINTERO": "canal-D/bDt77K_llS8/00",
 }
 # En UAEMex el detector pierde la mano justo cuando sube frente a la cara (caras
 # pixeladas y fotos movidas): una repetición sirve para el avatar solo si la mano
@@ -497,9 +530,10 @@ def cuadros_del_clip(dataset, n):
     return None
 
 
-def clip_de_muestra(manos, manos_3d, centro, escala, espejo, dataset):
-    """Lista de cuadros {cuerpo, manos} en el sistema del avatar (ver el docstring)."""
-    inicio, fin = sin_reposo_largo(manos, centro, escala)
+def clip_de_muestra(manos, manos_3d, centro, escala, espejo, dataset, entero=False):
+    """Lista de cuadros {cuerpo, manos} en el sistema del avatar (ver el docstring). Con `entero`, sin quitar el
+    reposo (CANALES_CORTADOS_A_LA_SENA)."""
+    inicio, fin = (0, len(manos)) if entero else sin_reposo_largo(manos, centro, escala)
     manos, manos_3d = manos[inicio:fin], manos_3d[inicio:fin]
     n_cuadros = cuadros_del_clip(dataset, len(manos))
     munecas, presente = munecas_desde_imagen(manos, centro, escala, espejo)
@@ -617,6 +651,11 @@ def mas_plausible(lista):
     return k, clips[k]
 
 
+def prioridad_de(dataset, persona):
+    """(prioridad del dataset, prioridad dentro del canal): primero decide el dataset y, entre canales, el B."""
+    return PRIORIDAD[dataset], PRIORIDAD_EN_CANAL.get(persona, 0)
+
+
 def elegir_candidato(lista):
     """Prioridad del dataset, reposo, encuadre y por último medoide de la misma fuente. En
     UAEMex (fotos sueltas), en vez del medoide, la más creíble entre las más típicas
@@ -682,9 +721,33 @@ def no_es_la_fijada(glosa, dataset, origen):
     return bool(fija) and fija.split("-", 1)[0] == dataset and origen != fija
 
 
+def elegir_de_glosa(glosa, lista):
+    """El clip fijado de la glosa (CLIP_FIJO) si está entre las candidatas; si no, la regla normal (elegir_candidato)."""
+    fijado = [c for c in lista if c[3] == CLIP_FIJO.get(glosa)]
+    return fijado[0] if fijado else elegir_candidato(lista)
+
+
+def clips_fijos_faltantes(candidatos):
+    """[(glosa, origen)] de CLIP_FIJO cuya glosa tiene candidatas pero no la fijada (falta su .npz en --secuencias)."""
+    return [(glosa, origen) for glosa, origen in sorted(CLIP_FIJO.items())
+            if glosa in candidatos and all(c[3] != origen for c in candidatos[glosa])]
+
+
 def animaciones_de_glosas(rutas):
+    return elegir_clips(candidatos_por_glosa(rutas))
+
+
+def elegir_clips(candidatos):
+    glosas = {}
+    for glosa, lista in sorted(candidatos.items()):
+        _, _, datos, origen, _, _ = elegir_de_glosa(glosa, lista)
+        glosas[glosa] = {"origen": origen, "cuadros": clip_de_muestra(*datos)}
+    return glosas
+
+
+def candidatos_por_glosa(rutas):
     vocabulario = leer_vocabulario()
-    candidatos = {}  # glosa → [(prioridad, X, datos para el clip, origen)]
+    candidatos = {}  # glosa → [(prioridad, X, datos para el clip, origen, afuera, extremos en reposo)]
     for ruta in rutas:
         z = leer_secuencias(ruta)
         personas = personas_de(z)
@@ -699,27 +762,28 @@ def animaciones_de_glosas(rutas):
             preparar = con_lado_de_la_pose if z["dataset"][i] in LADO_DE_LA_POSE_EN else preparar_sena
             manos, centro, escala, origen = preparar(z["cuerpo"][a:b], manos_crudas, aspecto, respaldo.get(p))
             d = dominante[p]
+            glosa = glosa_de(vocabulario, z["dataset"][i], z["clase"][i])
+            origen_clip = f"{p}/{z['ident'][i]}"
+            # Un clip fijado no pasa por los filtros automáticos: lo eligió una persona mirando el video
+            # (PANTALÓN se hace a la altura de la cadera y MINIMO_ARRIBA lo descartaría).
+            fijado = CLIP_FIJO.get(glosa) == origen_clip
             altura = (manos[:, d, 0, 1] - centro[1]) / escala
-            if np.mean(altura < ARRIBA) < MINIMO_ARRIBA:  # NaN cuenta como no vista
+            if not fijado and np.mean(altura < ARRIBA) < MINIMO_ARRIBA:  # NaN cuenta como no vista
+                continue
+            if not fijado and z["dataset"][i] == "conadis" and glosa not in CONADIS_EN_AVATAR:
+                continue
+            if no_es_la_fijada(glosa, str(z["dataset"][i]), origen_clip):
                 continue
             X = secuencia(z["cuerpo"][a:b], manos_crudas, aspecto, d, 16, respaldo.get(p))
             manos_3d = reordenar(z["manos_3d"][a:b], origen)  # mismas manos por brazo que en las features
             manos, manos_3d = descruzar(manos, manos_3d)
-            datos = (manos, manos_3d, centro, escala, d == 0, str(z["dataset"][i]))
-            glosa = glosa_de(vocabulario, z["dataset"][i], z["clase"][i])
-            if z["dataset"][i] == "conadis" and glosa not in CONADIS_EN_AVATAR:
-                continue
-            if no_es_la_fijada(glosa, str(z["dataset"][i]), f"{p}/{z['ident'][i]}"):
-                continue
+            entero = fijado and p in CANALES_CORTADOS_A_LA_SENA
+            datos = (manos, manos_3d, centro, escala, d == 0, str(z["dataset"][i]), entero)
             afuera = fuera_del_espacio(manos, centro, escala, d == 0)
             reposo_ok = extremos_en_reposo(manos, centro, escala, d)
             candidatos.setdefault(glosa, []).append(
-                (PRIORIDAD[z["dataset"][i]], X, datos, f"{p}/{z['ident'][i]}", afuera, reposo_ok))
-    glosas = {}
-    for glosa, lista in sorted(candidatos.items()):
-        _, _, datos, origen, _, _ = elegir_candidato(lista)
-        glosas[glosa] = {"origen": origen, "cuadros": clip_de_muestra(*datos)}
-    return glosas
+                (prioridad_de(str(z["dataset"][i]), p), X, datos, origen_clip, afuera, reposo_ok))
+    return candidatos
 
 
 def contar_origenes(glosas):
@@ -727,11 +791,16 @@ def contar_origenes(glosas):
     return Counter(clip["origen"].split("-", 1)[0] for clip in glosas.values())
 
 
-def exigir_cobertura_propia(glosas, minimo):
-    """Evita publicar un avatar viejo si faltan sesiones propias en la entrada."""
+def exigir_cobertura_propia(glosas, minimo, candidatos=None):
+    """Evita publicar un avatar viejo si faltan sesiones propias en la entrada. Con `candidatos` también cuentan las
+    glosas con grabación propia en las que CLIP_FIJO eligió otro clip (PAPA y MAYO): esa sesión sí se pasó."""
     if minimo < 0:
         raise ValueError("--min-glosas-propias no puede ser negativo")
-    propias = contar_origenes(glosas)["propio"]
+    con_propia = {g for g, clip in glosas.items() if clip["origen"].startswith("propio-")}
+    for glosa, lista in (candidatos or {}).items():
+        if any(c[3].startswith("propio-") for c in lista):
+            con_propia.add(glosa)
+    propias = len(con_propia)
     if propias < minimo:
         raise ValueError(f"glosas con grabaciones propias: {propias}; se requieren {minimo}. "
                          "Comprueba que importaste todas las sesiones y pasaste secuencias_propias.npz "
@@ -763,12 +832,16 @@ def main():
     ap.add_argument("--secuencias", type=Path, nargs="+", required=True)
     ap.add_argument("--letras", type=Path, required=True)
     ap.add_argument("--min-glosas-propias", type=int, default=0,
-                    help="rechaza la exportación si se eligieron menos glosas de sesiones propias")
+                    help="rechaza la exportación si menos glosas traen sesiones propias en la entrada")
     args = ap.parse_args()
 
-    glosas = animaciones_de_glosas(args.secuencias)
+    candidatos = candidatos_por_glosa(args.secuencias)
+    for glosa, origen in clips_fijos_faltantes(candidatos):
+        print(f"aviso: {glosa} tiene fijado {origen} (CLIP_FIJO), pero ese clip no está en --secuencias; "
+              "decide la regla normal", file=sys.stderr)
+    glosas = elegir_clips(candidatos)
     try:
-        exigir_cobertura_propia(glosas, args.min_glosas_propias)
+        exigir_cobertura_propia(glosas, args.min_glosas_propias, candidatos)
     except ValueError as error:
         ap.error(str(error))
     datos = {
