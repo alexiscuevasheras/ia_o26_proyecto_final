@@ -30,6 +30,8 @@ if (process.argv[1]?.endsWith("comparar_b6.mjs")) {
   const bytes = readFileSync(process.argv[3] ?? "modelos/palabras.json");
   const sesion = JSON.parse(readFileSync(process.argv[2], "utf8"));
   console.log(JSON.stringify({ modelo_sha256: createHash("sha256").update(bytes).digest("hex"),
+    segmentador_sha256: createHash("sha256").update(readFileSync(new URL("../web/segmentador.js", import.meta.url))).digest("hex"),
+    errores_captura: sesion.errores ?? [],
     captura_sha256: createHash("sha256").update(readFileSync(process.argv[2])).digest("hex"),
     nota: "Diferencias de cantidad no distinguen fusiones de omisiones. Revisar salidas y referencias antes de concluir.",
     intentos: comparar(sesion, descompactar(JSON.parse(bytes))) }, null, 2));

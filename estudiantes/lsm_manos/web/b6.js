@@ -3,7 +3,7 @@ import { cargarDetectores, cicloDeVideo, encenderCamara } from "./camara.js";
 const $ = (id) => document.getElementById(id);
 const plan = ["BUENOS-DIAS", "GORDO", "ALTO"].flatMap((g) => Array.from({ length: 5 }, () => [g]))
   .concat(Array.from({ length: 5 }, () => ["BUENOS-DIAS", "ALTO"]));
-const sesion = { version: 1, tipo: "captura_b6", inicio: new Date().toISOString(), intentos: [] };
+const sesion = { version: 1, tipo: "captura_b6", inicio: new Date().toISOString(), errores: [], intentos: [] };
 let activo = null;
 let motor = null;
 let guardado = true;
@@ -23,7 +23,10 @@ $("camara").onclick = async () => {
     motor = true;
     cicloDeVideo($("video"), detectores, (cuadro) => {
       if (activo) activo.cuadros.push(structuredClone(cuadro));
-    }, (e) => { $("estado").textContent = `Error de captura: ${e.message}`; });
+    }, (e) => {
+      sesion.errores.push({ t: performance.now(), intento: activo ? sesion.intentos.length + 1 : null, mensaje: e.message });
+      $("estado").textContent = `Error de captura: ${e.message}`;
+    });
     $("estado").textContent = "Cámara lista. Mantén dos segundos de reposo al principio y al final.";
     mostrar();
   } catch (e) {
