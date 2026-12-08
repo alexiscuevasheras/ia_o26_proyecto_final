@@ -1547,3 +1547,46 @@ entrenar con el dataset propio, y eso es decidir la receta.
 
 Pregunta: ¿por qué adaptar con las señas de la otra persona sirve para separar lo que es «de la persona» de lo que es
 «de la cámara»?
+
+## N22 · Curvas de error: ¿en qué situación está la red? (2026-12-07)
+
+Las dos gráficas que pide el curso para diagnosticar una red, hechas para la red de la página
+(`resultados/curvas_error.svg`, números en `resultados/curvas_error.json`, código en
+`src/lsm/palabras/curvas_error.py`). Solo entrenamiento y validación: la validación son las sesiones de T5
+de p1 y p2 (220 señas); la prueba final (p4, UAEMex 10 y 11) no se toca.
+
+### Cómo se leen
+
+- **Error contra época** (unidad 10.1.5): una época es una vuelta completa a los datos de entrenamiento.
+  Si la validación llega a un mínimo y luego sube mientras el entrenamiento sigue bajando, es sobreajuste.
+  Lo que importa es la validación.
+- **Pérdida contra época**: el error solo ve si la primera opción es la correcta; la entropía cruzada
+  también castiga equivocarse muy segura.
+- **Curva de aprendizaje** (definición 9.3.3.2): el error al final contra el número de señas de
+  entrenamiento. La distancia entre las dos líneas es la brecha; si la validación pasa del doble del
+  entrenamiento, la brecha es grande y el diagnóstico es sobreajuste (menos capacidad, regularización o más
+  datos). Más datos bajan la varianza, no el ruido ni el error de aproximación (observación 9.3.3.4).
+
+### Qué muestran
+
+| | entrenamiento | validación | validación con 10 % de las señas |
+|---|---|---|---|
+| Red publicada (sin CICESE) | 0.022 | 0.827 | 0.886 |
+| Misma receta con el CICESE | 0.010 | 0.573 | 0.777 |
+
+- Las dos redes se aprenden el entrenamiento casi perfecto; la validación queda plana desde la época 14–16.
+- La pérdida de validación **sube** mientras su error baja: atina unas cuantas señas más, pero en las que
+  falla está cada vez más segura de la seña equivocada.
+- Sin CICESE, más fotos del mismo tipo casi no bajan la validación. Con CICESE (video de 12 personas) sí
+  baja al crecer los datos. La brecha sigue grande: **sobreajuste**, con un cambio de condiciones (fotos y
+  otros videos contra la webcam de la página). Lo que más ayuda son datos de video de muchas personas.
+- La cabeza lineal, con un tercio del voto, sola falla todas las señas de validación de la red publicada
+  (cada GRU y TCN sola falla entre 77 % y 85 %). Eso se prueba en P17 con reglas fijadas antes.
+
+### Tres preguntas (contestar sin ver el código)
+
+1. ¿Por qué entrenar 40 épocas en vez de 20 no ayudaría?
+2. Si la pérdida de validación sube mientras su error baja, ¿qué está pasando con la seguridad de la red?
+3. ¿Por qué conseguir 1,000 fotos más como las de UAEMex ayudaría menos que 200 videos de webcam de 10
+   personas distintas?
+
