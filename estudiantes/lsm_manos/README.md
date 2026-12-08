@@ -293,7 +293,8 @@ para nuestras mejoras es P8 frente a P9 sobre las mismas personas 07–09.
 
 ## Créditos
 
-Ver `docs/DATOS.md` para las citas de los datasets (D1, UAEMex, MX-ITESO-100) y de MediaPipe.
+Ver `docs/DATOS.md` para las citas de los datasets (D1, UAEMex, MX-ITESO-100, CICESE y el corpus de 22 señas
+de la Universidad de Guadalajara) y de MediaPipe.
 
 ### B7: rendimiento de búsqueda en recortes
 
