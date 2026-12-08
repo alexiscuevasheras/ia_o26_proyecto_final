@@ -33,6 +33,8 @@ const datos = JSON.parse(readFileSync(rutaDatos, "utf8"));
 
 const A = await cargarAvatar(raiz);
 const PALMA = A.M.PALMA_AVATAR; // el largo de palma con que dibuja esa versión
+// y su muñeca (desde la ronda 3 de N18, más delgada: BRAZO.muneca; antes, el antebrazo afinado con FINO)
+const RADIO_MUNECA = A.K.BRAZO?.muneca ?? (A.K.BRAZO?.antebrazo ?? 0.041) * (A.K.FINO ?? 0.88);
 let t0 = performance.now();
 const avatar = A.M.crear(datos);
 const tiempoCrear = (performance.now() - t0) / 1000;
@@ -79,7 +81,7 @@ function piezasDe(pose, ladosCodoMuneca, manos) {
   const k = norma(restar(p(11), p(12))) / 0.36;
   return brazos.map((br, i) => {
     const { codo, muneca } = ladosCodoMuneca[i];
-    const b = K.piezasDelBrazo({ hombro: pose.cuerpo[br.hombro], hombros, codo, muneca, k });
+    const b = K.piezasDelBrazo({ hombro: pose.cuerpo[br.hombro], hombros, codo, muneca, k, radioMuneca: RADIO_MUNECA });
     return { ...b, mano: manos[i] ? K.piezaDeMano(manos[i], i === 0, PALMA, 0.06) : null };
   });
 }

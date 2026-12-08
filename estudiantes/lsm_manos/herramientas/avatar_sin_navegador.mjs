@@ -13,14 +13,15 @@ const SENALAR_DE_AQUI = new URL("../web/senalar.js", import.meta.url).href;
 // N18 (cruces): calcularBrazo, fijarCodos, contextoCruces, resolverTransicion… solo existen desde la parte de cruces.
 // (girarConAntebrazo solo existió antes de la revisión de N18: se copia si está, para medir esa versión)
 const NUEVAS_N18 = ["resolverClip", "calcularBrazo", "girarConAntebrazo", "actualizarBrazosAntes", "fijarCodos", "contextoCruces", "resolverTransicion", "conPlanDeTransicion",
-  "transicionGuardada", "alfaEn"];
+  "transicionGuardada", "alfaEn", "rampasDe", "mezclarEscalonado", "brazosSencillos", "choqueEnCamino", "brazoQueCruza", "escalonDeTransicion", "reglaAlDibujar", "resolverTransicionCon"];
 const OPCIONALES = new Set(["promedioMovilManos", "RADIO_ANTEBRAZO", "mezclarManos", "prepararClips", "RADIOS_MUESTRAS", "FINO", "planearSiFalta", "planearClip",
-  "MUESTRAS_TRANSICION", "MOVIMIENTO_PARA_MEDIO", "VARIACION_DE_LARGO", "TRANSICIONES", "MUESTRAS_LETRA", ...NUEVAS_N18]);
+  "MUESTRAS_TRANSICION", "MOVIMIENTO_PARA_MEDIO", "VARIACION_DE_LARGO", "TRANSICIONES", "MUESTRAS_LETRA", "RETRASOS", "CHOQUE_EN_CAMINO", "MUESTRAS_ESCALON", "AREA_PARA_ESCALONAR", "CONTEXTOS", "REGLA_AL_DIBUJAR", ...NUEVAS_N18]);
 const FUNCS = ["mediana", "mezclarManos", "mezclarPoses", "copiarPose", "orientarMano", "codoIK", "puntoDeTrazo", "crearEsqueleto",
   "crearReposo", "rellenarManos", "promedioMovil", "promedioMovilManos", "suavizar", "prepararClip", "planearSiFalta", "planearClip", "prepararClips",
   "actualizarCabeza", "actualizarCuerpo", ...NUEVAS_N18];
 const CONSTS = ["PALMA_AVATAR", "RADIOS_MUESTRAS", "RADIO_ANTEBRAZO", "TRANSICION", "CAMBIO_LETRA", "LETRA", "LETRA_CON_TRAZO", "A_REPOSO",
-  "BASE_DE_MOVIMIENTO", "TRAZOS", "DIGRAFOS", "ESPACIO_DELETREO", "POLO_CODO", "TORSO_CODO", "PESOS", "suave", "FINO", "mezclarManos", "MUESTRAS_TRANSICION", "MOVIMIENTO_PARA_MEDIO", "VARIACION_DE_LARGO", "TRANSICIONES", "MUESTRAS_LETRA"];
+  "BASE_DE_MOVIMIENTO", "TRAZOS", "DIGRAFOS", "ESPACIO_DELETREO", "POLO_CODO", "TORSO_CODO", "PESOS", "suave", "FINO", "mezclarManos", "MUESTRAS_TRANSICION", "MOVIMIENTO_PARA_MEDIO", "VARIACION_DE_LARGO", "TRANSICIONES", "MUESTRAS_LETRA",
+  "RETRASOS", "CHOQUE_EN_CAMINO", "MUESTRAS_ESCALON", "AREA_PARA_ESCALONAR", "CONTEXTOS", "REGLA_AL_DIBUJAR"];
 const ANIDADAS = ["poseDeLetra", "piezasDeLetra", "construirLinea", "recorrerCorrida", "poseDeClip"]; // dentro de crearAvatar
 
 /** Stubs de las piezas de three.js: cada segmento guarda sus extremos en `__seg`. */
@@ -113,6 +114,9 @@ ${FUNCS.map((f) => funcion(f)).join("\n")}
 const M = { mediana, mezclarPoses, copiarPose, crearEsqueleto, crearReposo, prepararClip, actualizarCuerpo, PALMA_AVATAR, TRANSICION, A_REPOSO, suave,
   RADIO_ANTEBRAZO: typeof RADIO_ANTEBRAZO === "undefined" ? 0.041 : RADIO_ANTEBRAZO,
   calcularBrazo: typeof calcularBrazo === "function" ? calcularBrazo : null, contextoCruces: typeof contextoCruces === "function" ? contextoCruces : null,
+  escalonDeTransicion: typeof escalonDeTransicion === "function" ? escalonDeTransicion : null, choqueEnCamino: typeof choqueEnCamino === "function" ? choqueEnCamino : null,
+  brazosSencillos: typeof brazosSencillos === "function" ? brazosSencillos : null,
+  REGLA_AL_DIBUJAR: typeof REGLA_AL_DIBUJAR === "object" ? REGLA_AL_DIBUJAR : null,
   prepararClips: typeof prepararClips === "function" ? prepararClips
     : (datos, esqueleto, relajada) => new Map(Object.entries(datos.glosas).map(([g, glosa]) => [g, prepararClip(glosa, esqueleto, relajada)])) };
 /** Lo que crearAvatar arma antes de la escena, más su línea de tiempo (construirLinea). */

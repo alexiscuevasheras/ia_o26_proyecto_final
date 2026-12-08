@@ -1441,3 +1441,86 @@ Los 7 codos de más de 100 mm por cuadro (CREER, ROPERO, CABEZA…) son transici
 - **El brazo casi recto.** Con el codo casi recto el tope del giro se abre. Al doblarse el codo en una transición, el tope se cierra rápido y la mano puede girar 40° en un cuadro (lo vi en una prueba sintética con la mano al otro lado de la cadera; en los datos de verdad, MAYO tiene un brinco de 16° en el clip).
 - **El tiempo con la CPU frenada.** Una glosa nueva todavía tarda ~0.12–0.5 s en prepararse. Para no trabar nada habría que prepararla en un Worker (el plan no usa three.js); no lo hice.
 - **Las ligas de `.venv`, `datos` y `modelos`** de la copia de trabajo aparecen sin seguimiento en git. No pude cambiar `.gitignore` (no es de los archivos que me tocan). Al hacer el commit hay que agregar solo `web/`, `tests/web/`, `herramientas/` y los documentos, sin `git add -A`.
+
+### Parte 4 · Límite dentro del movimiento (rondas 2 y 3, revisión de la integrante)
+
+La integrante revisó la ronda 1 a ojo (rescate, 279 glosas). Lo central: «BRAZO se sigue cruzando, casi igual. ¿Qué no habíamos dicho que te ibas a meter a los límites del avatar en sí? ¿Ahora qué hace si detecta un movimiento donde va a cruzar los brazos?»; CARPINTERO «ya no cruza las manos, pero ya no hace bien la seña»; POR-FAVOR «pone una mano atrás de la otra»; ACTOR «le falta marcar más el balanceo»; TAXI «los dedos siguen sin estar bien». Aprobó CONSTRUIR, ABRAZAR, ACTOR (en esencia), TÍA, HOLA y el deletreo y CABEZA. Y propuso: **antes de acomodar los brazos, ver si se van a cruzar y subir primero el que cruza y luego el otro.** Esta parte solo toca los límites del avatar; lo que falla por el clip (manos que faltan en CANSADO, PIES, MAYO, TRACTOR, PAPÁ) no se arregla aquí (ver «PIES» abajo).
+
+La **ronda 2** cambió el empuje con tope por una regla dentro del solucionador. Dos revisores la midieron y encontraron problemas serios: brincos nuevos de 15 a 25 cm en un cuadro (CONSTRUIR, DEPORTE → AUTOBÚS), una revisión al dibujar que movía hasta 20 cm sin memoria, manos que se tocan quedando a varios centímetros por la muñeca de 7.2 cm, CONSTRUIR (47 cm) y ABRAZAR (40 cm, ya sin cruzar) deshechas, POR-FAVOR con una mano detrás de la otra por 0.8 mm de ruido, y «Repetir» girando la mano 35° en CONSTRUIR. La **ronda 3** corrige eso. Cada cifra dice **N17 → ronda 1 (e10bca2) → ronda 2 → ahora**; R = rescate (279 glosas), P = publicada (263); a 60 cuadros por segundo en la línea reposo → glosa → reposo, salvo donde se dice. Las de N17, ronda 1 y ronda 2 se midieron cada una con su muñeca (la de 7.2 cm); las de ahora, con la de 5 cm.
+
+#### Qué hace ahora, en palabras sencillas
+
+1. **Una muñeca de verdad** (`web/cuerpo.js`, `BRAZO.muneca`): el antebrazo se afina hasta una muñeca de 5 cm (antes 7.2 cm, más ancha que la palma). Se dibuja y se mide igual. Con la de antes, dos manos palma con palma tenían que quedar a 7 cm para que las muñecas no se atravesaran.
+2. **La regla, brazo por brazo** (`web/colision.js`, `resolverSerie`), una vez por clip y por transición:
+   - el brazo como lo pide el clip; si nada choca, se queda así;
+   - si la mano queda dentro de algo, sale lo justo y se queda tocando;
+   - el codo se acomoda (programación dinámica para toda la seña, sin cambiar de lado de golpe);
+   - **(nuevo)** donde ni así, el brazo se empuja **en orden en el tiempo**: cada instante sale de lo que tenía el anterior, que se va quitando poco a poco, y si algo entra se empuja **lo justo desde ahí**. Se mueve el antebrazo entero (muñeca y codo juntos) en vez de solo la muñeca, que con la palanca tenía que moverse el doble; el brazo de arriba, primero solo con el codo. Se prueban pocas direcciones y se queda la que menos cambia la seña: **hacia adelante o atrás cuenta menos** que de lado o arriba y abajo, porque de frente casi no se ve (y es lo que MediaPipe mide peor);
+   - de atrás hacia adelante, lo que pide un instante se empieza a poner antes, para que no aparezca de golpe: lo que la regla mueve la muñeca cambia, **como vector**, a lo más 0.6 m/s en el clip y 0.8 m/s en las transiciones, y lo que aparta el codo a lo más 0.9 m/s. (En la ronda 2 solo se cuidaba el tamaño, y entre dos instantes que empujaban en direcciones distintas había brincos.)
+3. **Quién va adelante** (`ordenDe`): lo dice la profundidad del clip **donde se cruzan los antebrazos**; si ahí no se sabe (menos de 1.5 cm de diferencia), la de las muñecas; si el cuerpo ya empujó un brazo claramente hacia adelante (más de 5 cm, como en CONSTRUIR, donde el brazo izquierdo pasa por la panza), ese. Contra otro brazo, cada pieza sale **por su lado** (una mano que se apoya en el otro antebrazo sigue encima de él); dos antebrazos en X, por delante. Dos manos palma con palma se acomodan **las dos, la mitad cada una, de lado**, si así basta con poco (8 cm); si no (por ejemplo con los pulgares cruzados), una por delante.
+4. **Entre dos instantes guardados** (`afinar`): se revisa lo que se va a interpolar (a la mitad, a un cuarto y a tres cuartos, otra vez con las muestras nuevas). Lo que entra se arregla con un **arreglo chico** (lo justo desde lo interpolado, sin pasar de lo que la muñeca puede cambiar en ese tiempo); si no alcanza, ese cuadro del clip se resuelve **otra vez con tres instantes** y solo como último recurso con un empuje mayor.
+5. **Al dibujar** (`reglaAlDibujar`) ya no hay empuje grande: solo una red de milímetros (a lo más 5 mm). Actúa en 1 de 48,502 cuadros (R) y 4 de 44,260 (P).
+6. **Escalonar** (la idea de la integrante, sin cambios de fondo): si en una transición los brazos se cruzan en el camino, primero va el que cruza y luego el otro; al preparar se comprueba con la regla y, si el otro orden o moverlos a la vez corrige menos, se usa ese. Arreglado: el brazo que va después toma también su propio antebrazo del plan y el codo de la tabla (antes los tomaba del brazo que va primero).
+7. La mano se vuelve a planear con el antebrazo que de verdad se dibuja (`replanearMano`) y, si después la regla cambia más de 3 cm, otra vez (en TRACTOR el primer plan tenía el codo dentro del pecho y la mano se planeaba para un antebrazo que luego no se dibujaba).
+
+#### Números
+
+**Cruces** (`medir_cruces.mjs`, glosas con algo atravesado más de 3 mm en alguna parte de la línea):
+
+| | R | P |
+|---|---|---|
+| Algo atravesado | 231 → 80 → 0 → **0** (lo más, 2.1 mm) | 199 → 80 → 0 → **1** (DEPORTE, 14 mm entre las manos) |
+| A 30 y 120 cuadros/s | 0 y 0 | (no medido) |
+| La regla al dibujar actúa | (ronda 2: 27 cuadros, hasta 68 mm) → **1 cuadro, 4 mm** | (ronda 2: 31, hasta 197 mm) → **4 cuadros**; en 3 no alcanza (DEPORTE) |
+| Contacto conservado | 32 % → 48 % → 47 % → **40 %** | 29 % → 48 % → 42 % → **39 %** |
+| Largos de hueso | siempre fijos | siempre fijos |
+
+POR-FAVOR se toca en 58 de 58 cuadros; BRAZO 61/87 (ronda 2: 67/96); **AYUDAR 0/79** (ronda 2: 60/80): sus manos ya no se atraviesan pero quedan separadas.
+
+**¿Cambia la seña?** (`medir_desviacion.mjs`, ahora por brazo: «con choque» si ese brazo entra en algo en el clip sin la regla; «cerca», a 0.2 s o menos; «lejos», lo demás). R: 10,324 brazos-cuadro lejos, 1,468 cerca y 5,986 con choque.
+
+| R | N17 | ronda 1 | ronda 2 | ahora |
+|---|---|---|---|---|
+| Con choque: p95 / lo más (mm) | 48 / 84 | 100 / 100 | 171 / 453 | **163 / 412** |
+| Con choque y la muñeca movida más de 2 × lo hondo + 3 cm | 15 | 351 | 693 | **569** |
+| Cerca: p95 / lo más | 7 / 75 | 47 / 100 | 74 / 303 | **66 / 298** |
+| Lejos: lo más | 277 | 68 | 108 | **170** |
+| Glosas con más de 100 mm con choque | 0 | 0 | 49 | **50** |
+
+En P: con choque p95 49 → 100 → 171 → **182 mm**, lo más 84 → 100 → 497 → **593 mm**.
+
+Por glosa (lo más que se mueve la muñeca, R, ronda 2 → ahora): CONSTRUIR 453 → **243**, ABRAZAR 399 → **183** (sigue cruzada; se aparta al entrar al cruce), ACTOR 81 → **28**, TÍA 9 → 9, CABEZA 9 → 9, CARPINTERO 152 → **130** (N17 65), POR-FAVOR 78 → **38**, PAPÁ 342 → **132**, TAXI 180 → 255, BRAZO 97 → 107, AYUDAR 146 → **338**, APRENDER 407 → 409. En resumen: las aprobadas cambian mucho menos que en la ronda 2, pero en total la regla sigue moviendo tanto como en la ronda 2; donde el clip mete un brazo muy dentro del cuerpo (APRENDER, DEPORTE, BANDERA, TRACTOR) la muñeca se mueve 25 a 40 cm.
+
+**Brincos** (un paso de un cuadro de más de 12 mm o 12° y 3 veces mayor que los vecinos): glosas con alguno 11 → 5 → 13 → **7** (R) y 9 → 4 → 11 → **11** (P); a 30 y 120 cuadros/s, 9 y 5 (R). Ninguna de las aprobadas. Quedan DERECHA (al entrar al clip, 15 cm), DEPORTE, ESPOSA, BUENOS-DÍAS, CHISTOSO, TRACTOR y TAXI (R), y TAMAULIPAS, HELICÓPTERO, BARCO y otras (P).
+
+**«Repetir» a media seña** (las 279 glosas al 50 %; CONSTRUIR, BRAZO y ABRAZAR también al 25 y 75 % y a media transición): la muñeca y el codo 0 mm; la mano, lo más 1.6° (ronda 2: CONSTRUIR 35°).
+
+**La mano** (`medir_mano.mjs`): brazos con giros imposibles en toda la línea 295 → 37 → 63 → **45** (R) y 276 → 36 → 61 → **42** (P); giro que recorre más de 180°, 4 → 5 → **4** (R) y 1 → 3 → **1** (P).
+
+**Escalonar** (R: 836 transiciones; P: 788): con los dos brazos a la vez se cruzarían en el camino 14 (R) y 10 (P); se escalonan 14 y 8 (primero el que cruza 11 y 2; primero el otro 3 y 6). Al preparar, con la regla: el orden decidido 11 y 3, el otro orden 2 y 4, a la vez 1 y 1. Los retrasos siguen siendo cortos (casi siempre 0.06 s).
+
+**Letras**: idénticas a la ronda 1 (0 mm), también HOLA, M N R, J Z Ñ y el abecedario.
+
+**Tiempo** (preparar todos los clips, node, un solo proceso, misma máquina): R 10.2 s (ronda 1) → 20.0 s (ronda 2) → **40.3 s**; P 9.2 → 16.5 → **40.9 s**; mediana por glosa 29 → 47 → **90 ms**; lo más 0.16 → 0.54 → **1.3 s** (R, DEPORTE) y 0.11 → 0.50 → **1.6 s** (P). Cada glosa se prepara la primera vez que se usa.
+
+**ACTOR y TAXI** (sin cambios en esta ronda): el tope de 720 °/s no aplana el balanceo de ACTOR; lo que se perdió respecto a N17 es el doblez de lado de la muñeca, más allá del tope humano. Los dedos de TAXI difieren del clip lo mismo en las tres versiones: es el clip.
+
+**PIES**: el clip del canal que vio la integrante (`animaciones_limites.json`, hecho a las 00:21 del 7 de diciembre) tiene la segunda mano en 0 de 28 cuadros. El arreglo de datos ya existe: el PR #60 (unido en `main`) tapa el dibujo del pie antes de MediaPipe y desactiva la regla de «manos encimadas»; con él el corte trae las dos manos en 11 de 28 cuadros (`datos/secuencias_canal.npz`). Además, el trabajo de acercamiento al video (`nadia/canal-acercamiento`, sin commit todavía) llega a 24 de 28. La vista del rescate no se volvió a generar con eso. Esta parte no toca datos: el avatar dibuja las manos que trae el clip.
+
+#### Pruebas
+
+`tests/web/cruces.test.mjs`:
+- **nuevas (ronda 3)**: al dibujar, la regla nunca mueve una muñeca más de 5 mm (cinco clips sintéticos, a 30, 60 y 120 cuadros/s); dos manos encimadas en los datos siguen tocándose (a 1 cm o menos); si el regreso se escalona, en lo dibujado arranca primero el brazo que dice la decisión; con datos de verdad, las aprobadas (y CARPINTERO) no brincan y la regla no las mueve más que un tope (CONSTRUIR 32 cm, ABRAZAR 20, ACTOR 4, TÍA 11, CABEZA 2, CARPINTERO 15; en la ronda 2 eran 45, 42, 8, 10, 1 y 15);
+- **quién va adelante**: el caso de dos antebrazos en X ahora dice en el comentario que donde se cruzan quedan a casi la misma profundidad y decide la de las muñecas;
+- **pendiente** (marcada como `todo`, se corre pero no falla): en la «estirada», al regresar al reposo la mano derecha gira unos 35–39° en un cuadro;
+- con datos de verdad (`LSM_ANIMACIONES`), las 17 glosas difíciles: pasan las 17 en R; en P falla DEPORTE (14 mm).
+- Todas las demás siguen pasando (sin tope, toda la línea a 30/60/120, escalonar, letras, «Repetir», sin brincos en BRAZO y JUNTAS).
+
+#### Lo que no salió y queda por revisar
+
+- **La regla sigue moviendo mucho algunas señas**: en total, tanto como en la ronda 2 (50 glosas con más de 10 cm en cuadros con choque). Mejoraron las aprobadas, POR-FAVOR y PAPÁ; empeoró **AYUDAR** (34 cm, y sus manos ya no se tocan) y TAXI.
+- **POR-FAVOR** se toca todo el tiempo, pero no pude comprobar si quedan lado a lado: su clip es de la sesión reservada para la prueba final y no lo analicé por dentro. En el caso de prueba JUNTAS (palmas que se miran con los pulgares cruzados) quedan una delante de la otra.
+- **Brincos**: 7 glosas (R) y 11 (P), ninguna aprobada; DERECHA tiene uno de 15 cm al entrar al clip.
+- **Preparar una glosa tarda el doble que en la ronda 2** (hasta 1.6 s en node): en un teléfono lento puede trabarse al llegar a DEPORTE o CONSTRUIR. Habría que prepararlas en un Worker o con anticipación.
+- **Escalonar** casi no se nota (0.06 s) y solo pasa en las transiciones; los cruces dentro de la seña (BRAZO, ABRAZAR) los resuelve la regla, no escalonando.
+- **DEPORTE** en P queda con las manos 14 mm una dentro de la otra en un instante.
