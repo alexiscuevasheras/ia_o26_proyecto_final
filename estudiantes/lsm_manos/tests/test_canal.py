@@ -1,4 +1,4 @@
-"""Videos del canal de enseñanza de LSM (alias B): el manifiesto y cómo se leen sus señas."""
+"""Videos de los canales de enseñanza de LSM (alias B y C): los manifiestos y cómo se leen sus señas."""
 
 import json
 from pathlib import Path
@@ -8,11 +8,15 @@ import pytest
 from lsm.palabras import conjunto
 from lsm.palabras.extraer import muestras_canal
 
-MANIFIESTO = Path(__file__).resolve().parent.parent / "resultados" / "canal_lsm_anotaciones.json"
+RESULTADOS = Path(__file__).resolve().parent.parent / "resultados"
+MANIFIESTO = RESULTADOS / "canal_lsm_anotaciones.json"
+MANIFIESTO_C = RESULTADOS / "canal_c_anotaciones.json"
+MANIFIESTO_D = RESULTADOS / "canal_d_anotaciones.json"
 
 
-def test_el_manifiesto_es_coherente():
-    datos = json.loads(MANIFIESTO.read_text())
+@pytest.mark.parametrize("manifiesto", [MANIFIESTO, MANIFIESTO_C, MANIFIESTO_D], ids=["B", "C", "D"])
+def test_el_manifiesto_es_coherente(manifiesto):
+    datos = json.loads(manifiesto.read_text())
     glosas = {fila["glosa"] for fila in conjunto.leer_vocabulario().values()}
     for v in datos["videos"]:
         assert v["interprete"] in datos["interpretes"] and len(v["interprete"]) == 1, "solo alias"
@@ -29,8 +33,33 @@ def test_el_manifiesto_es_coherente():
         distintos = sorted(set(tramos))
         for (a1, b1), (a2, b2) in zip(distintos, distintos[1:]):
             assert b1 <= a2, "dos señas distintas no pueden traslaparse"
-    texto = MANIFIESTO.read_text().lower()
+    texto = manifiesto.read_text().lower()
     assert "nombre\"" not in texto
+
+
+def test_el_manifiesto_del_canal_c_dice_carpeta_volteo_y_limpieza():
+    """Shorts del canal C: sin títulos ni @usuario (la condición del permiso), su carpeta de videos, y por video o por
+    seña solo las marcas que entiende extraer.py, con cajas dentro del cuadro."""
+    datos = json.loads(MANIFIESTO_C.read_text())
+    assert datos["carpeta_videos"] == "datos/crudos/canal_c" and set(datos["interpretes"]) == {"C"}
+    assert "@" not in MANIFIESTO_C.read_text() and "titulo" not in MANIFIESTO_C.read_text().lower()
+    for v in datos["videos"]:
+        assert set(v) <= {"id", "url", "tema", "interprete", "resolucion", "espejo", "acercamiento", "senas",
+                          "descartadas"}, v["id"]
+        assert v.get("espejo", True) is True and v.get("acercamiento", True) is True  # solo se marcan los que sí
+        assert v["url"] == f"https://www.youtube.com/shorts/{v['id']}"
+        for s in v["senas"]:
+            assert set(s) <= {"glosa", "texto", "t_inicio", "t_fin", "nota", "confianza", "tapar", "manos_juntas"}
+            for x0, y0, x1, y1 in s.get("tapar", ()):
+                assert 0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1
+    # los shorts que no se pudieron bajar quedan anotados aparte (id y glosa), no como videos con señas
+    bajados = {v["id"] for v in datos["videos"]}
+    assert all(set(x) == {"id", "glosa"} and x["id"] not in bajados for x in datos["sin_bajar"]["shorts"])
+    muestras = muestras_canal(MANIFIESTO_C)
+    assert len(muestras) == sum(len(v["senas"]) for v in datos["videos"])
+    assert {m.persona for m in muestras} == {"C"} and {m.dataset for m in muestras} == {"canal"}
+    assert all(m.archivos[0].parent == Path("datos/crudos/canal_c") for m in muestras)
+    assert len({m.ident for m in muestras}) == len(muestras)
 
 
 def test_una_muestra_por_sena_con_su_tramo(tmp_path):
@@ -42,6 +71,25 @@ def test_una_muestra_por_sena_con_su_tramo(tmp_path):
     assert [(x.dataset, x.clase, x.persona, x.ident, x.tramo) for x in m] == [
         ("canal", "YO", "B", "abc/00", (1.0, 2.0)), ("canal", "TU", "B", "abc/01", (3.0, 4.5))]
     assert m[0].archivos == (tmp_path / "abc.mp4",) and m[0].recorte is None
+
+
+def test_la_carpeta_el_volteo_y_el_acercamiento_salen_del_manifiesto(tmp_path):
+    """Canal C: el manifiesto dice dónde están sus videos y qué videos se voltean o usan el acercamiento; una carpeta
+    dada a mano gana, y sin ninguna de las dos es la del canal B."""
+    from lsm.palabras.extraer import CARPETA_CANAL
+    manifiesto = tmp_path / "m.json"
+    datos = {"carpeta_videos": "datos/crudos/canal_c", "videos": [
+        {"id": "abc", "interprete": "C", "espejo": True, "acercamiento": True,
+         "senas": [{"glosa": "YO", "t_inicio": 1.0, "t_fin": 2.0}]},
+        {"id": "def", "interprete": "C", "senas": [{"glosa": "TU", "t_inicio": 1.0, "t_fin": 2.0}]}]}
+    manifiesto.write_text(json.dumps(datos))
+    volteado, derecho = muestras_canal(manifiesto)
+    assert volteado.archivos == (Path("datos/crudos/canal_c/abc.mp4"),) and volteado.espejo and volteado.acercamiento
+    assert not derecho.espejo and not derecho.acercamiento
+    assert muestras_canal(manifiesto, tmp_path)[0].archivos == (tmp_path / "abc.mp4",)
+    del datos["carpeta_videos"]
+    manifiesto.write_text(json.dumps(datos))
+    assert muestras_canal(manifiesto)[0].archivos == (CARPETA_CANAL / "abc.mp4",)
 
 
 def test_la_clase_del_canal_ya_es_la_glosa():
@@ -290,6 +338,97 @@ def test_procesar_solo_acerca_si_el_dataset_esta_en_acercar_en(tmp_path, monkeyp
     monkeypatch.setattr(ex, "ACERCAR_EN", {"canal"})
     ex.procesar(muestra)
     assert llamadas["iniciar"][-1]["acercar"] is True and llamadas["caja"] == 1
+
+
+def test_con_espejo_cada_cuadro_se_voltea_despues_de_tapar(tmp_path, monkeypatch):
+    """La caja de «tapar» va en coordenadas del video original: se pinta antes de voltear. MediaPipe recibe el cuadro
+    volteado (los puntos guardados son del cuadro volteado)."""
+    import numpy as np
+    from lsm.palabras import extraer as ex
+    manifiesto = tmp_path / "m.json"
+    manifiesto.write_text(json.dumps({"videos": [{"id": "abc", "interprete": "C", "espejo": True, "senas": [
+        {"glosa": "YO", "t_inicio": 0.0, "t_fin": 0.01, "tapar": [[0.0, 0.0, 0.25, 1.0]]}]}]}))
+    [muestra] = muestras_canal(manifiesto, tmp_path)
+    cuadro = np.zeros((10, 20, 3), np.uint8)
+    cuadro[:, 10:] = 200  # la mitad derecha del video es clara
+    vistos = []
+
+    class Video:
+        def __init__(self, ruta): self.leidos = 0
+        def get(self, prop): return 30.0
+        def read(self):
+            self.leidos += 1
+            return (True, cuadro.copy()) if self.leidos == 1 else (False, None)
+        def release(self): pass
+
+    def puntos(rgb, t):
+        vistos.append(rgb.copy())
+        return (np.full((33, 4), np.nan, np.float32), np.full((2, 21, 3), np.nan, np.float32),
+                np.full((33, 3), np.nan, np.float32), np.full((2, 21, 3), np.nan, np.float32))
+
+    monkeypatch.setattr(ex, "_iniciar", lambda *a, **k: None)
+    monkeypatch.setattr(ex, "color_de_la_cara", lambda *a, **k: None)
+    monkeypatch.setattr(ex.cv2, "VideoCapture", Video)
+    monkeypatch.setattr(ex, "puntos_de_cuadro", puntos)
+    assert ex.procesar(muestra)[1] is not None
+    [rgb] = vistos
+    assert (rgb[:, :10] == 200).all() and (rgb[:, 10:15] == 0).all() and (rgb[:, 15:] == 128).all()
+
+
+def test_el_acercamiento_por_video_voltea_su_caja(tmp_path, monkeypatch):
+    """Un video marcado con «acercamiento» lo usa aunque el canal no esté en ACERCAR_EN; si además va en espejo, la zona
+    (medida en el cuadro original) se voltea como el cuadro."""
+    from lsm.palabras import extraer as ex
+    manifiesto = tmp_path / "m.json"
+    manifiesto.write_text(json.dumps({"videos": [{"id": "abc", "interprete": "C", "espejo": True, "acercamiento": True,
+                                                  "senas": [{"glosa": "ESPOSO", "t_inicio": 0.0, "t_fin": 1.0}]}]}))
+    [muestra] = muestras_canal(manifiesto, tmp_path)
+    llamadas = _procesar_sin_cuadros(ex, monkeypatch)
+    monkeypatch.setattr(ex, "ACERCAR_EN", set())
+    monkeypatch.setattr(ex, "caja_de_acercamiento", lambda *a, **k: (0.1, 0.2, 0.5, 1.0))
+    ex.procesar(muestra)
+    assert llamadas["iniciar"][-1]["acercar"] is True
+    assert ex._caja_cerca == pytest.approx((0.5, 0.2, 0.9, 1.0))
+    monkeypatch.setattr(ex, "_caja_cerca", None)
+
+
+def test_sin_la_otra_muneca_se_queda_la_mano_entera_y_no_un_pedazo():
+    """BIEN del canal C: al bajar la mano al pecho MediaPipe ve además una manita en la punta de los dedos. Su «muñeca»
+    queda más cerca de donde iba la muñeca, pero es un pedazo (cae dentro de la mano y es mucho más chica) y la mano
+    entera es del tamaño de la del cuadro anterior: se queda la entera, en la ranura dominante."""
+    import numpy as np
+    from lsm.palabras.extraer import acomodar_manos
+    cuerpo = _cuerpo(2, izq_visible=False)
+    manos = np.full((2, 2, 21, 3), np.nan, np.float32)
+    manos[0, 1] = _mano_abierta(0.45, 0.50, 0.06)
+    manos[1, 0] = _mano_abierta(0.42, 0.62, 0.06)  # la mano entera, más abajo
+    manos[1, 1] = _mano_abierta(0.42, 0.53, 0.012)  # el pedazo, entre sus dedos y más cerca de donde iba la muñeca
+    m, m3 = acomodar_manos(cuerpo, manos, manos * 2, 1.0)
+    assert np.allclose(m[1, 1], manos[1, 0]) and np.allclose(m3[1, 1], manos[1, 0] * 2) and np.isnan(m[1, 0, 0, 0])
+
+
+def test_sin_la_otra_muneca_un_puno_frente_a_la_cara_no_cambia_por_la_cara():
+    """Si la mano de antes era chica (un puño frente a la cara), la detección grande que la contiene (la cara) no gana:
+    se queda la que sigue de donde iba, como siempre."""
+    import numpy as np
+    from lsm.palabras.extraer import acomodar_manos
+    cuerpo = _cuerpo(2, izq_visible=False)
+    manos = np.full((2, 2, 21, 3), np.nan, np.float32)
+    manos[0, 1] = _mano_abierta(0.50, 0.30, 0.012)
+    manos[1, 1] = _mano_abierta(0.50, 0.30, 0.012)  # el puño, donde iba
+    manos[1, 0] = _mano_abierta(0.50, 0.40, 0.06)  # la cara, grande y alrededor del puño (no encimada)
+    m, _ = acomodar_manos(cuerpo, manos, manos.copy(), 1.0)
+    assert np.allclose(m[1, 1], manos[1, 1]) and np.isnan(m[1, 0, 0, 0])
+
+
+def test_extraer_limpiar_usa_el_manifiesto_que_se_le_da(tmp_path, monkeypatch):
+    """`extraer limpiar` lee manos_juntas del manifiesto: con --manifiesto, el del canal C."""
+    from lsm.palabras import extraer as ex
+    vistos = []
+    monkeypatch.setattr(ex, "limpiar_archivo", lambda entrada, salida, manifiesto: vistos.append(manifiesto) or {})
+    ex.main(["limpiar", str(tmp_path / "a.npz"), str(tmp_path / "b.npz")])
+    ex.main(["limpiar", str(tmp_path / "a.npz"), str(tmp_path / "b.npz"), "--manifiesto", str(MANIFIESTO_C)])
+    assert vistos == [ex.MANIFIESTO_CANAL, MANIFIESTO_C]
 
 
 @pytest.mark.parametrize("opciones, acercar, limpiar", [
@@ -856,3 +995,14 @@ def test_limpieza_regresa_la_orilla_larga_que_puso_acomodar_manos_si_la_pose_dic
             manos[f, 1], manos[f, 0] = manos[f, 0].copy(), np.nan
         m, _, ev = _limpiar(cuerpo, manos, manos * 2)
         assert sorted(ev) == [("cambio", f, 1) for f in range(rojos)] and np.isnan(m[:, 1]).all()
+
+
+def test_el_canal_d_es_un_solo_video_para_carpintero():
+    """Del canal D (señas venezolanas) solo se usa un video, para CARPINTERO, de 0 a 3 s."""
+    datos = json.loads(MANIFIESTO_D.read_text())
+    assert datos["carpeta_videos"] == "datos/crudos/canal_d" and set(datos["interpretes"]) == {"D"}
+    assert "@" not in MANIFIESTO_D.read_text()
+    [m] = muestras_canal(MANIFIESTO_D)
+    assert (m.clase, m.persona, m.ident, m.tramo) == ("CARPINTERO", "D", "bDt77K_llS8/00", (0.0, 3.0))
+    assert m.archivos[0] == Path("datos/crudos/canal_d/bDt77K_llS8.mp4")
+

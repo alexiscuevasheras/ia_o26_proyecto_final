@@ -295,6 +295,71 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
   `python -m lsm.palabras.importar_corpus22 datos/crudos/corpus22/zenodo/extraido --sesiones
   datos/crudos/corpus22/sesiones` (los pasos de la medición están en `revisar_corpus22.py`).
 
+## P7. Palabras: shorts de un segundo canal de enseñanza de LSM (alias C)
+
+- Fuente: shorts públicos (videos verticales cortos) de otro canal de YouTube de enseñanza de LSM, usados con
+  autorización por escrito de su dueña (2026-12-08), con la misma condición que el canal B y CONADIS: en el repo
+  solo está `resultados/canal_c_anotaciones.json`, sin caras, video, títulos ni nombres (ni el del canal). Los
+  videos se quedan en `datos/crudos/canal_c/` y los puntos en `datos/secuencias_canal_c.npz`, fuera de Git. La
+  intérprete es la alias C; en dos shorts la intérprete tiene el pelo claro y otro fondo y falta confirmar si es la
+  misma persona (las dos firman con la derecha).
+- Qué hay: **90 señas de 71 glosas en 62 shorts** (casi todos de 720×1280, 30 fps): familia, verbos, colores,
+  tiempo, meses, días de la semana, saludos, pronombres y ropa. **22 shorts con glosas del vocabulario no se pudieron
+  bajar** porque YouTube pidió iniciar sesión (entre ellos AYUDAR, GRACIAS completa, NOS-VEMOS, LUNES, BUENAS-NOCHES,
+  DORMIR y ABRIR); están en `sin_bajar` del manifiesto. Para bajarlos hacen falta las cookies de una sesión, con
+  permiso de la integrante, o que ella los baje.
+- Cortes: la regla del canal B (la primera vez que se hace la seña, de que sube la mano a justo antes de repetirla
+  o bajarla; en las quietas, la subida más ~1 s; fuera las letras y números que se muestran antes). Cuando la seña
+  repite su movimiento sin pausa, el corte lleva los mismos ciclos que la misma seña en B: dos toques en TIO, PRIMO
+  y SOBRINO, un giro en los meses (como los 12 de B), un trayecto en MUJER y HIJO, dos cierres en APRENDER y
+  ANARANJADO, dos veces en ADIOS; si B no la tiene, los dos primeros ciclos (BEBE). La nota de cada seña dice hasta
+  dónde iría con todas las vueltas. 18 glosas salen dos o más veces (los días, AZUL, la familia) y se guardan todas.
+  Descartadas (en el manifiesto, con el motivo): «Hasta pronto» (es HASTA, no NOS-VEMOS, como en B), ELLA y GRACIAS
+  del short de familia, GRACIAS de ropa (incompleta) y ARREGLAR y ESCRIBIR (MediaPipe no sigue la mano que se mueve:
+  no sirven para el avatar). Esta vez la integrante revisa directamente los cortes con la detección final.
+- Limpieza, la de B con lo que cambia en estos videos (revisado dibujando las manos sobre los cuadros):
+  - **Espejo**: en 34 shorts la mano que hace la seña sale del lado derecho de la imagen; en los demás, del
+    izquierdo, como una diestra sin espejo (de enero a marzo firma con la mano de la izquierda de la imagen y de
+    abril a diciembre con la de la derecha: esos parecen guardados en espejo). Esos videos llevan `espejo` y
+    `extraer.py` voltea cada cuadro antes de MediaPipe, después de `tapar` (las cajas van en coordenadas del video).
+    Así la mano dominante queda en la ranura derecha, como suponen la limpieza (`DOMINANTE_CANAL`) y el avatar
+    (que elige la mano dominante por persona). Medido con los 93 cortes de antes de la revisión: sin voltearlos la
+    limpieza movía 143 manos contra 53 y en las señas de una mano la dominante quedaba en la ranura izquierda.
+  - **Piel**: el filtro de B (rango fijo y color de las mejillas) sirve sin cambios: quita 58 detecciones, casi
+    todas falsas (como el emoji junto a la palabra en NOVIO, en 27 cuadros). Pierde unos pocos cuadros de manos
+    reales con luz de color (2 de BIEN con pared turquesa, 3 de la palma sobre la blusa azul en AZUL); bajar el
+    umbral a 0.3 dejaría entrar textos de la parte de abajo (0.31–0.41).
+  - **Tapar**: el dibujo del pantalón en PANTALON (daba una mano falsa en la ranura del otro brazo); en los siete
+    días del short de días de la semana, la esquina de abajo a la derecha, donde asoma el antebrazo que descansa y
+    MediaPipe lo tomaba por mano izquierda (hasta en 82 % de los cuadros; el filtro de piel solo lo quitaba a veces);
+    y en PAPA, MAMA y HERMANA del short de familia, la panza descubierta, donde MediaPipe veía una mano chica junto
+    al ombligo y la ponía como la otra mano (con una caja solo sobre el ombligo aparecía en la orilla de la caja).
+    No se tapa en BEBE, que mece los brazos a esa altura. Tapar los emojis de ADULTO y ABUELO, como proponían los
+    cortes, no hace falta con la detección final, y en ADULTO la caja gris agregaba una mano falsa junto a ella.
+  - **Acercamiento** (por video, `acercamiento` en el manifiesto): solo en los dos donde la intérprete sale lejos.
+    En ESPOSO, sin él MediaPipe veía una sola mano al juntarse las dos; con él se ve también la que agarra la
+    muñeca. En PANTALON se ven las dos manos en la cadera. Mirado en los cuadros, cada color sigue a la misma mano
+    y no aparecen copias. En los de cámara cerca agrega copias de la misma mano y en el de familia casi no cambia.
+  - `manos_juntas` en AMAR (las manos cruzadas sobre el pecho).
+  - `acomodar_manos` tiene una regla nueva (`PEDAZO`): sin la otra muñeca y con dos manos, si una es un pedazo de la
+    otra (4 o más veces más chica y dentro de ella) se queda la entera cuando su tamaño sigue al de la mano anterior.
+    Arregla 4 cuadros (el final de BIEN, donde quedaba una manita en la punta de los dedos, y uno de BUENAS-TARDES).
+    En B cambiaría 15 de sus 7601 cuadros (BIEN, PAPA, ANARANJADO y OREJAS), todos hacia la mano entera;
+    `datos/secuencias_canal.npz` no se regeneró.
+  - La limpieza de confusiones (encendida, como en B) cambia 50 manos en 18 señas (sobre todo tramos cortos en la
+    ranura del otro brazo y copias de la misma mano). Al final solo queda un cuadro con señal de confusión (BEBE en
+    cuna).
+  - Resultado: ninguna seña tiene la mano dominante en menos de la mitad de los cuadros; la que menos, COMER
+    (0.73: la mano entra tarde).
+- Uso: para el avatar, como el canal B (dataset `canal`, persona `canal-C`). Para que la página lo use hay que agregar
+  `datos/secuencias_canal_c.npz` a `--secuencias` al regenerar `modelos/animaciones.json`. Una persona y una muestra
+  por aparición: no sirve para entrenar ni para evaluar el reconocimiento.
+- Reproducir: bajar cada short (`yt-dlp --js-runtimes node -f "bv*[ext=mp4]" -o "datos/crudos/canal_c/%(id)s.%(ext)s"
+  https://www.youtube.com/shorts/<id>`) y `python -m lsm.palabras.extraer canal resultados/canal_c_anotaciones.json
+  datos/secuencias_canal_c.npz` (el manifiesto dice su carpeta de videos). Para limpiar aparte un .npz extraído con
+  `--sin-limpieza`: `python -m lsm.palabras.extraer limpiar entrada.npz salida.npz --manifiesto
+  resultados/canal_c_anotaciones.json`.
+
 ## Vocabulario
 
 `src/lsm/palabras/vocabulario.csv` asigna a cada clase una glosa en español y sinónimos (para la
@@ -323,3 +388,17 @@ misma glosa puede tener variantes regionales distintas.
   Recognition of Mexican Sign Language Alphabet», *Computación y Sistemas*: **no lo encontramos todavía**
   (ni URL ni DOI); no citaremos su F1 hasta leerlo.
 - daktilos.cicese.mx: el certificado TLS del sitio falló al consultarlo; sin verificar.
+
+## P8. Palabras: un video de un diccionario de señas (alias D, solo CARPINTERO)
+
+- **Qué es:** un solo video público de un canal de YouTube con un diccionario de señas, usado con autorización
+  por escrito de su dueña, con la misma condición que los canales B y C y que CONADIS: en el repo no hay caras,
+  video, títulos ni nombres; solo `resultados/canal_d_anotaciones.json` y, fuera del repo, los puntos
+  (`datos/secuencias_canal_d.npz`; el video en `datos/crudos/canal_d/`). El intérprete es «alias D».
+- **Por qué uno solo:** las señas del canal son venezolanas y pueden cambiar respecto a la LSM. La integrante eligió
+  solo este video para CARPINTERO, porque el clip del canal B se veía mal; el tramo (de 0 a 3 s) lo dio ella.
+- **Limpieza:** la misma del canal. El dibujo del carpintero junto al intérprete no se detecta como mano (tapándolo
+  sale igual), así que no se tapa; sin acercamiento (solo agregaba una mano en un cuadro); la limpieza de
+  confusiones no cambia ningún cuadro. Revisado dibujando las manos sobre los cuadros.
+- **En el avatar:** `animaciones.REPETICION_FIJA` fija CARPINTERO en este clip (dentro del canal; la prioridad entre
+  datasets no cambia). Para usarlo hay que agregar `datos/secuencias_canal_d.npz` a `--secuencias`.

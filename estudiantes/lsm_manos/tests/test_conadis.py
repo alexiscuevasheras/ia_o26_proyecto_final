@@ -76,4 +76,18 @@ def test_se_quita_la_mano_puesta_en_el_brazo_ajeno_y_se_quedan_dos_manos_juntas(
 
 
 def test_buenas_tardes_usa_la_repeticion_de_uaemex_mas_parecida_a_la_sena():
-    assert REPETICION_FIJA == {"BUENAS-TARDES": "uaemex-06/06002"}
+    assert REPETICION_FIJA["BUENAS-TARDES"] == "uaemex-06/06002"
+
+
+def test_la_repeticion_fijada_solo_decide_dentro_de_su_dataset():
+    """PAPA fija una repetición propia y CARPINTERO el clip del canal D: las otras del mismo dataset se descartan,
+    las de otros datasets no (la prioridad entre datasets no cambia)."""
+    from lsm.palabras.animaciones import no_es_la_fijada
+    assert REPETICION_FIJA["PAPA"] == "propio-p1/sesion_p1_2026-12-02-00-35/0016"
+    assert REPETICION_FIJA["CARPINTERO"] == "canal-D/bDt77K_llS8/00"
+    assert no_es_la_fijada("PAPA", "propio", "propio-p1/sesion_p1_2026-12-02-00-35/0034")
+    assert not no_es_la_fijada("PAPA", "propio", "propio-p1/sesion_p1_2026-12-02-00-35/0016")
+    assert not no_es_la_fijada("PAPA", "uaemex", "uaemex-03/03100")
+    assert no_es_la_fijada("CARPINTERO", "canal", "canal-B/-xWV7RdmP9I/01")
+    assert not no_es_la_fijada("CARPINTERO", "canal", "canal-D/bDt77K_llS8/00")
+    assert not no_es_la_fijada("MAMA", "propio", "propio-p1/x/0001")
