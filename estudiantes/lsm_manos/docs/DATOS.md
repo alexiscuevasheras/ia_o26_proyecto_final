@@ -323,21 +323,22 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
   videos se quedan en `datos/crudos/canal_c/` y los puntos en `datos/secuencias_canal_c.npz`, fuera de Git. La
   intérprete es la alias C; en dos shorts tiene el pelo claro y otro fondo, y la integrante confirmó (2026-12-08)
   que es la misma persona.
-- Qué hay: **88 señas de 69 glosas en 60 shorts** después de la revisión del 2026-12-08 (casi todos de 720×1280, 30 fps): familia, verbos, colores,
-  tiempo, meses, días de la semana, saludos, pronombres y ropa. **22 shorts con glosas del vocabulario no se pudieron
-  bajar** porque YouTube pidió iniciar sesión (entre ellos AYUDAR, GRACIAS completa, NOS-VEMOS, LUNES, BUENAS-NOCHES,
-  DORMIR y ABRIR); están en `sin_bajar` del manifiesto. Para bajarlos hacen falta las cookies de una sesión, con
-  permiso de la integrante, o que ella los baje.
+- Qué hay: **108 señas de 86 glosas en 80 shorts** (casi todos de 720×1280, 30 fps): familia, verbos, colores,
+  tiempo, meses, días de la semana, saludos, pronombres y ropa. Son las 88 señas de 69 glosas en 60 shorts que
+  quedaron después de la revisión del 2026-12-08, más 20 de los 22 shorts que al principio no se pudieron bajar
+  (YouTube pidió iniciar sesión) y que se bajaron el mismo día (ver abajo). `sin_bajar` del manifiesto quedó vacío.
 - Cortes: la regla del canal B (la primera vez que se hace la seña, de que sube la mano a justo antes de repetirla
   o bajarla; en las quietas, la subida más ~1 s; fuera las letras y números que se muestran antes). Cuando la seña
   repite su movimiento sin pausa, el corte lleva los mismos ciclos que la misma seña en B: dos toques en TIO, PRIMO
   y SOBRINO, un giro en los meses (como los 12 de B), un trayecto en MUJER y HIJO, dos cierres en APRENDER y
   ANARANJADO, dos veces en ADIOS; si B no la tiene, los dos primeros ciclos (BEBE). La nota de cada seña dice hasta
-  dónde iría con todas las vueltas. 18 glosas salen dos o más veces (los días, AZUL, la familia) y se guardan todas.
-  Descartadas (en el manifiesto, con el motivo): «Hasta pronto» (es HASTA, no NOS-VEMOS, como en B), ELLA y GRACIAS
-  del short de familia, GRACIAS de ropa (incompleta), ARREGLAR y ESCRIBIR (MediaPipe no sigue la mano que se mueve:
-  no sirven para el avatar), y, por la revisión de la integrante, BUENAS-TARDES y «Señor» (no es HOMBRE). «Naranja»
-  sí va como ANARANJADO.
+  dónde iría con todas las vueltas. 20 glosas salen dos o más veces (los días, AZUL, la familia, NOS-VEMOS) y se
+  guardan todas.
+  Descartadas (en el manifiesto, con el motivo): «Hasta pronto» y «Hasta luego» (son HASTA, no NOS-VEMOS, como en
+  B), ELLA y GRACIAS del short de familia, GRACIAS de ropa (incompleta), ARREGLAR y ESCRIBIR (MediaPipe no sigue la
+  mano que se mueve: no sirven para el avatar), una canción de comida (no enseña señas: ninguna se ve clara como
+  COMER) y, por la revisión de la integrante, BUENAS-TARDES y «Señor» (no es HOMBRE). «Naranja» sí va como
+  ANARANJADO.
 - Revisión de los cortes (2026-12-08): la integrante revisó los 90 cortes con la detección final, en una página
   local con el video, y se corrigieron 25 con la regla del proyecto: la seña va desde que empieza su movimiento (no
   mientras solo enseña la configuración de la mano, la letra o la seña anterior) hasta que acaba el movimiento
@@ -350,8 +351,23 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
   vuelta final, CAFÉ empieza con la mano de abajo ya puesta y ELLOS, después del barrido a la altura del pecho, lleva
   los dos barridos iguales señalando hacia abajo (acaba en 11.33 s, cuando termina el segundo). Cada nota dice qué
   cambió. Al volver a extraer, solo cambian esas 25 señas; las otras 63 salen idénticas.
+- Los 22 shorts que faltaban (2026-12-08): se bajaron después y dos agentes los cortaron directamente con esa regla
+  corregida (hojas de contacto y trayectoria de la mano). Salen **20 señas de 20 glosas, una por short**: LIMPIAR,
+  ESCUCHAR, ORDENAR, CLARO, AZUL, COLORES, DORMIR, DAR, CORRER, CERRAR, CALLAR, BORRAR, BAILAR, AYUDAR, ABRIR, AYER,
+  LUNES, NOS-VEMOS, GRACIAS y BUENAS-NOCHES (17 glosas que C no tenía). Llevan `espejo` 16 de ellos: si la mano que
+  hace la seña sale del lado derecho de la imagen y, en los cuatro de seña simétrica (CLARO, DAR, CORRER y CERRAR),
+  porque son de la misma serie (mismo fondo y logo) que los demás volteados. No se cortaron «Hasta luego» (es HASTA,
+  como decidió la integrante) ni la canción de comida; dentro de los cortados tampoco CIELO (no está en el
+  vocabulario), la segunda forma de ESCUCHAR ni las otras dos formas de ABRIR (la nota dice dónde están). Dudas
+  anotadas: el final de ORDENAR (3.0 s, o 2.5 s si apartar la O no es parte de la seña), CORRER (las dos O van al
+  centro y regresan a la vez; el de B son puños que suben y bajan alternados), cuál forma de ESCUCHAR usar y
+  BUENAS-NOCHES (de sus 3.27 s, unos 1.4 s no son movimiento de la seña: la mano abajo esperando y la G quieta con
+  su letrero, como en la BUENAS-TARDES que se descartó; falta que la integrante decida si se descarta). Al
+  volver a extraer el canal completo, las 88 señas de antes salen idénticas (puntos de cuerpo y manos, cuadro por
+  cuadro; la copia anterior es `datos/secuencias_canal_c_antes_22.npz`).
 - Limpieza, la de B con lo que cambia en estos videos (revisado dibujando las manos sobre los cuadros):
-  - **Espejo**: en 34 shorts la mano que hace la seña sale del lado derecho de la imagen; en los demás, del
+  - **Espejo**: en 50 shorts (34 de la primera tanda y 16 de los 22) la mano que hace la seña sale del lado derecho
+    de la imagen; en los demás, del
     izquierdo, como una diestra sin espejo (de enero a marzo firma con la mano de la izquierda de la imagen y de
     abril a diciembre con la de la derecha: esos parecen guardados en espejo). Esos videos llevan `espejo` y
     `extraer.py` voltea cada cuadro antes de MediaPipe, después de `tapar` (las cajas van en coordenadas del video).
@@ -362,7 +378,10 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
   - **Piel**: el filtro de B (rango fijo y color de las mejillas) sirve sin cambios: con los cortes corregidos quita
     50 detecciones, casi todas falsas (como el emoji junto a la palabra en NOVIO, en 22 cuadros). Pierde unos pocos cuadros de manos
     reales con luz de color (2 de BIEN con pared turquesa, 3 de la palma sobre la blusa azul en AZUL); bajar el
-    umbral a 0.3 dejaría entrar textos de la parte de abajo (0.31–0.41).
+    umbral a 0.3 dejaría entrar textos de la parte de abajo (0.31–0.41). En los 20 cortes nuevos quita 15 más y solo
+    2 son falsas (en la blusa); las otras 13 son manos reales: la palma de abajo de canto o tapada por la otra mano
+    (BORRAR 6 cuadros, LIMPIAR 3, con 0.39–0.50) y manos borrosas al moverse (BAILAR 2, AZUL de azul cielo 1,
+    GRACIAS 1). Tampoco ahí se bajó el umbral.
   - **Tapar**: el dibujo del pantalón en PANTALON (daba una mano falsa en la ranura del otro brazo); en los siete
     días del short de días de la semana, la esquina de abajo a la derecha, donde asoma el antebrazo que descansa y
     MediaPipe lo tomaba por mano izquierda (hasta en 82 % de los cuadros; el filtro de piel solo lo quitaba a veces);
@@ -370,21 +389,32 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
     al ombligo y la ponía como la otra mano (con una caja solo sobre el ombligo aparecía en la orilla de la caja).
     No se tapa en BEBE, que mece los brazos a esa altura. Tapar los emojis de ADULTO y ABUELO, como proponían los
     cortes, no hace falta con la detección final, y en ADULTO la caja gris agregaba una mano falsa junto a ella.
+    En los 20 cortes nuevos no hizo falta tapar nada: ningún letrero, logo, palabra ni emoji dio manos falsas. En
+    BAILAR la palabra roza la mano, pero taparla taparía también la mano.
   - **Acercamiento** (por video, `acercamiento` en el manifiesto): solo en los dos donde la intérprete sale lejos.
     En ESPOSO, sin él MediaPipe veía una sola mano al juntarse las dos; con él se ve también la que agarra la
     muñeca. En PANTALON se ven las dos manos en la cadera. Mirado en los cuadros, cada color sigue a la misma mano
     y no aparecen copias. En los de cámara cerca agrega copias de la misma mano y en el de familia casi no cambia.
-  - `manos_juntas` en AMAR (las manos cruzadas sobre el pecho).
+    En los nuevos se probó en siete (BAILAR, AYUDAR, ABRIR, CLARO, BORRAR, LIMPIAR y GRACIAS): solo cambia BAILAR
+    (las dos manos de 49 % a 59 % de los cuadros) y ahí agrega cambios de lado y copias, así que no se usa.
+  - `manos_juntas` en AMAR (las manos cruzadas sobre el pecho) y en AZUL del short de azul cielo (la A se desliza
+    apoyada sobre la palma; sin la marca, la limpieza quitaba la palma, que es real, en los dos últimos cuadros).
   - `acomodar_manos` tiene una regla nueva (`PEDAZO`): sin la otra muñeca y con dos manos, si una es un pedazo de la
     otra (4 o más veces más chica y dentro de ella) se queda la entera cuando su tamaño sigue al de la mano anterior.
     Arregla 3 cuadros (el final de BIEN, donde quedaba una manita en la punta de los dedos).
     En B cambia 15 de sus 7601 cuadros (BIEN, PAPA, ANARANJADO y OREJAS), todos hacia la mano entera;
     `datos/secuencias_canal.npz` se regeneró el 2026-12-08 (ver P5).
-  - La limpieza de confusiones (encendida, como en B) cambia 48 manos en 16 señas (sobre todo tramos cortos en la
-    ranura del otro brazo y copias de la misma mano). Al final solo queda un cuadro con señal de confusión (BEBE en
-    cuna).
-  - Resultado: ninguna seña tiene la mano dominante en menos de la mitad de los cuadros; la que menos, COMER
-    (0.73: la mano entra tarde).
+    En los 20 cortes nuevos, el acomodo quita 13 manos: 7 son la misma mano dos veces (LUNES, BUENAS-NOCHES) y 6 son
+    manos reales en la orilla del cuadro al final de CLARO y de ABRIR (3 y 3), porque la pose pone esa muñeca apenas
+    fuera del cuadro y la regla de la muñeca que no se ve deja solo la dominante. Con las marcas del manifiesto no se
+    arregla.
+  - La limpieza de confusiones (encendida, como en B) cambia 53 manos en 19 señas (sobre todo tramos cortos en la
+    ranura del otro brazo y copias de la misma mano; de ellas, 5 en 3 de las señas nuevas: copias en BAILAR y DORMIR
+    y el cruce de las manos en CLARO). Al final quedan dos cuadros con señal de confusión: BEBE en cuna y uno de AZUL
+    de azul cielo, donde la pose duda de qué brazo es la palma (mirado en el cuadro, está bien).
+  - Resultado: ninguna seña tiene la mano dominante (la de la ranura derecha, en el `.npz` final) en menos de la
+    mitad de los cuadros; las que menos, BAILAR (0.62: las manos van muy abajo, borrosas y en la orilla, y falta
+    alguna en 20 de sus 39 cuadros), LEER (0.64), ESPOSO (0.72) y COMER (0.73: la mano entra tarde).
 - Uso: para el avatar, con la prioridad del canal (dataset `canal`, persona `canal-C`). Si B trae la misma glosa, gana
   B (`animaciones.PRIORIDAD_EN_CANAL`; decisión de la integrante, 2026-12-08: los cortes de B los revisó antes). Así,
   C llena las glosas que B no tiene: con los `.npz` del 2026-12-08, ADULTO, ESPOSO, BEBE y LLORAR (antes salían de
@@ -402,11 +432,21 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
     pensado para las fotos de UAEMex) lo quitaría. Se usa entero (19 cuadros): el recorte del reposo lo dejaba en 9,
     y en el avatar la mano izquierda no hacía la bajada.
   Por eso, de los 25 cortes corregidos en la revisión, al avatar solo llega MAYO: las demás glosas corregidas salen
-  de B o de las grabaciones propias. Para que la página lo use hay que agregar `datos/secuencias_canal_c.npz` a
+  de B o de las grabaciones propias. De las 20 señas nuevas, B no tiene ORDENAR, CLARO, CALLAR ni BORRAR: al
+  regenerar el avatar con este `.npz` esas cuatro pueden salir de C (si no hay grabación propia); las demás las trae
+  B o una grabación propia. Antes de regenerarlo hay que ver CLARO y BORRAR en la página: CLARO tiene las dos manos
+  solo en 8 de sus 14 cuadros (MediaPipe ve una sola cuando se cruzan, cuadros 5–7, y el acomodo quita la de la
+  orilla en los 3 últimos) y BORRAR pierde la palma en 6 de 27 (filtro de piel); si se ven mal, dejarlas fuera o
+  fijar otro clip. AYUDAR sigue fijado en ITESO (`iteso-0/Ayudar/32`): comparados en los cuadros, el de ITESO
+  tiene la seña más completa (la A sobre la palma sube hasta la barbilla y regresa; las muñecas suben media anchura de
+  hombros) aunque MediaPipe pierde una mano en 6 de los 20 cuadros de la seña; el de C es más nítido (la A se ve en
+  todos los cuadros) pero el corte dura 0.6 s, el movimiento es corto y casi todo hacia la cámara, y la palma no se
+  ve en los 3 primeros cuadros. Para que la página lo use hay que agregar `datos/secuencias_canal_c.npz` a
   `--secuencias` al regenerar `modelos/animaciones.json`. Una persona y una muestra por aparición: no sirve para
   entrenar ni para evaluar el reconocimiento.
 - Reproducir: bajar cada short (`yt-dlp --js-runtimes node -f "bv*[ext=mp4]" -o "datos/crudos/canal_c/%(id)s.%(ext)s"
-  https://www.youtube.com/shorts/<id>`) y `python -m lsm.palabras.extraer canal resultados/canal_c_anotaciones.json
+  https://www.youtube.com/shorts/<id>`; si YouTube pide iniciar sesión, como pasó con 22, hacen falta las cookies de
+  una sesión, con permiso de la integrante) y `python -m lsm.palabras.extraer canal resultados/canal_c_anotaciones.json
   datos/secuencias_canal_c.npz` (el manifiesto dice su carpeta de videos). Para limpiar aparte un .npz extraído con
   `--sin-limpieza`: `python -m lsm.palabras.extraer limpiar entrada.npz salida.npz --manifiesto
   resultados/canal_c_anotaciones.json`.

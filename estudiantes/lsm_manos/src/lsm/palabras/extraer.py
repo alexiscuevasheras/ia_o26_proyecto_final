@@ -159,7 +159,7 @@ def muestras_canal(manifiesto, carpeta=None):
     """Una muestra por seña anotada: el mismo video con su tramo (sin la repetición). La clase es la
     glosa y la persona, el alias de la intérprete (nunca su nombre). Los videos están en `carpeta`; sin ella, en la
     que dice el manifiesto («carpeta_videos», p. ej. el canal C en datos/crudos/canal_c) o en CARPETA_CANAL (B).
-    Un video con «espejo» se voltea al extraer (canal C: la intérprete es diestra, pero en 34 de sus shorts la mano
+    Un video con «espejo» se voltea al extraer (canal C: la intérprete es diestra, pero en 50 de sus shorts la mano
     que hace la seña sale del lado derecho de la imagen, como en un video en espejo; así todas las señas quedan con
     la mano dominante en la ranura derecha, como supone DOMINANTE_CANAL). Un video con «acercamiento» usa el
     acercamiento aunque el dataset no esté en ACERCAR_EN (canal C: solo donde se comprobó que ayuda)."""
