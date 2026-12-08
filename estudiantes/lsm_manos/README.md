@@ -199,6 +199,28 @@ Toda la evaluación separa por persona: el modelo nunca ve a la persona con la q
 En cada dataset hay personas de prueba fijadas antes de ver resultados, que no se usan para
 elegir nada.
 
+### La receta del curso, paso a paso
+
+Así seguimos la receta de la unidad 9 del curso («La metodología», tabla «La receta, paso a paso»)
+para las palabras. Cada fila apunta a dónde está la evidencia.
+
+| Paso | Qué hicimos | Dónde | Estado |
+|---|---|---|---|
+| 0 · Uso | Una persona que el modelo no vio seña frente a su webcam, en el navegador, con un vocabulario de 280 glosas | inicio de este README | ✅ |
+| 1 · Métrica y meta | Top-1 por persona nueva entre todas las glosas (y top-5); en la página, además, cuánto contesta y cuánto atina cuando contesta. No fijamos una cifra meta al empezar: la regla fue que un cambio entra solo si sube en validación con personas que no entrenan | tabla de resultados | ✅ métrica; sin cifra meta |
+| 2 · Separar | Por persona, nunca al azar entre señas. La prueba final se fijó antes de ver resultados: UAEMex 10 y 11, D1 18 y 20 y las sesiones de webcam p4. Validación: T5 de p1 y p2 y, desde N20, el corpus de 22 señas (7 personas) | `src/lsm/palabras/reservados.py`, `src/lsm/palabras/experimentos/validacion.py` | ✅ |
+| 3 · Benchmark | El azar: 1/249 = 0.004 en UAEMex y 1/11 = 0.091 en las 11 glosas compartidas de P3 | tabla de resultados | ✅ |
+| 4 · Modelo simple | Antes de la GRU, P1 midió logística (0.114), SVM (0.105), red densa (0.105) y kNN (0.069); la GRU sola, 0.146 | P1 | ✅ |
+| 5 · Analizar el error | Qué parte de la entrada importa (P2), personas conocidas contra nuevas (P6), manos perdidas por MediaPipe (P7), curvas de error y de aprendizaje | P2, P6, P7 | ✅ |
+| 6 · Cambiar una cosa | Un cambio a la vez contra su referencia, con la misma validación. P9 eligió con las personas 01–06 y confirmó una sola vez con las 07–09 (0.211 → 0.309). P14 (CICESE) pasó: 0.173 → 0.427 en T5, p = 0.010. P15 (canal) no pasó: 0.427 → 0.468, p = 0.44 | P8–P15, `resultados/p14_cicese.json`, `resultados/p15_canal.json` | ✅ |
+| 7 · Cerrar | Fijar todo, volver a entrenar con entrenamiento + validación (sin reservas) y abrir la prueba una sola vez | `src/lsm/palabras/experimentos/p9_prueba_final.py` (exige `--ejecutar-final`) | pendiente (B1) |
+
+**Reservas.** El umbral del «no sé» (0.30) se eligió con las personas 01–09, las mismas con que
+se reporta P5; la receta pide elegirlo en una parte de la validación y reportarlo en otra. B3 lo
+medirá con sesiones nuevas sin volver a elegirlo.
+
+### Resultados por experimento
+
 - **Letras (D1):** E1–E3 y E8, en `resultados/e*.json`.
 - **Palabras** (`resultados/p*.json`; azar con 249 glosas: 0.004):
 
