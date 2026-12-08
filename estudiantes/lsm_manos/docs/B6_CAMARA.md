@@ -92,3 +92,40 @@ B6 sigue abierta: falta anotar límites temporales de referencia y revisar los
 fallos sobre estos puntos, además de evaluar otras personas. Esta tanda ya es
 evidencia exploratoria usada; no reutilizarla como confirmación independiente
 si se ajusta la regla a partir de sus fallos.
+
+## Diagnóstico temporal de la misma captura
+
+`herramientas/diagnosticar_b6.mjs` reproduce el marco de 90 cuadros, el respaldo
+de hombros y los cortes, sin clasificar ni entrenar. El resultado versionado es
+`resultados/b6_diagnostico_p1_20261207.json`; sus tiempos son segundos relativos
+al primer cuadro de cada intento. La captura está en `datos/evaluaciones/B6/`.
+
+| Motivo observado | Anterior | Actual |
+|---|---:|---:|
+| Cortes totales | 63 | 57 |
+| Cortes por máximo de 150 cuadros | 6 | 6 |
+| Cierres cuyos últimos cuadros no tienen ninguna mano detectada | 56 | 49 |
+| Cierres con manos detectadas abajo en todos los cuadros de cierre | 0 | 0 |
+
+Los dos motivos de cierre por reposo de la tabla no cubren las ventanas mixtas.
+En la actual quedan dos cierres mixtos, además de los seis por máximo. «Sin
+manos» describe los puntos del detector, no demuestra una falla del detector:
+las manos también pueden haberse bajado fuera del encuadre.
+
+Los cinco intentos BUENOS-DIAS y la última pareja tienen un corte por máximo.
+El tiempo desde el inicio detectado hasta ese corte va de 3.603 a 4.458 s:
+el límite usa cuadros, no segundos, e incluye el margen previo. Tras ese corte,
+el código actual puede volver a iniciar aunque la mano siga arriba. B11 aborda
+ese reinicio, pero estaba pendiente de integración al producir esta captura.
+Es una causa mecánica identificada que conviene comprobar sobre esta misma
+entrada antes de pedir nuevas grabaciones. No prueba que explique cada salida extra.
+
+Los intentos 8, 9, 11 y 12 tienen una sola salida con ambas reglas. GORDO da
+«no sé» o MOTO; ALTO da «no sé» o AVION. Aquí la cantidad de cortes coincide
+con la referencia, pero el reconocimiento sigue fallando. No se puede aislar
+la calidad del clip sin límites temporales independientes.
+
+Siguiente paso: contrastar B11 sobre esta captura como diagnóstico exploratorio
+y medir por separado el modelo con CICESE cuando esté publicado. Conservar este
+resultado P9 como referencia; ni el cambio de modelo ni el ajuste con esta tanda
+constituyen una confirmación nueva ni cierran B6.
