@@ -62,3 +62,33 @@ Los 15 registros manuales previos de p1 se conservan como diagnóstico: 0/15
 primeras predicciones correctas, cinco «no sé» y posibles fragmentaciones
 anotadas en cuatro intentos. El primero tenía adaptación previa. No contienen
 los puntos necesarios para esta comparación y no se mezclan con la tanda nueva.
+
+## Resultado de la captura de p1 (7 de diciembre, hora de México)
+
+Archivo `b6_p1_2026-12-08T02-53-34.152Z.json`: la fecha del nombre es UTC.
+Se conservó íntegro en `datos/evaluaciones/`, fuera de Git. Contiene los 20
+intentos previstos y cero errores de captura registrados. La huella y las salidas
+por intento están en `resultados/b6_camara_p1_20261207.json`.
+
+| Medida | Anterior | Actual |
+|---|---:|---:|
+| Individuales sin salida | 0 | 0 |
+| Salidas extra en los 15 individuales | 28 | 25 |
+| Parejas con cantidad distinta de dos (de 5) | 4 | 4 |
+| Intentos con seña abierta al terminar | 3 | 3 |
+| Suma de errores fijada en el protocolo | 35 | 32 |
+| Secuencias de glosas completamente correctas (de 20) | 0 | 0 |
+| Total de salidas (25 señas esperadas) | 63 | 57 |
+
+Pasa el criterio de conteos de esta comprobación: baja la suma y no empeoran
+omisiones, parejas ni coincidencia exacta. No implica buen reconocimiento: no
+hay ningún intento con toda su secuencia correcta y persisten salidas extra.
+Los intentos 7, 13 y 19 terminan con una seña abierta en ambas reglas. Esto
+puede incluir actividad espuria o reposo insuficiente; no se descartan ni se
+asume su causa a partir del conteo. Tampoco se llama «fusión» a una diferencia
+de cantidad sin revisar límites independientes.
+
+B6 sigue abierta: falta anotar límites temporales de referencia y revisar los
+fallos sobre estos puntos, además de evaluar otras personas. Esta tanda ya es
+evidencia exploratoria usada; no reutilizarla como confirmación independiente
+si se ajusta la regla a partir de sus fallos.
