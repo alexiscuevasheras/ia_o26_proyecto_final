@@ -25,7 +25,9 @@ personas. Se extraen las 119 glosas; cuáles entran al vocabulario lo dice cices
 
 Con «canal» la raíz es resultados/canal_lsm_anotaciones.json: videos de un canal de enseñanza de LSM
 (autorizado por su dueña) con varias señas cada uno; por seña, la glosa y el tramo (sin la
-repetición). Los videos están en datos/crudos/canal_lsm/.
+repetición). Los videos están en datos/crudos/canal_lsm/. El canal C (otro canal, también autorizado; shorts
+verticales) usa el mismo dataset «canal» con su manifiesto, resultados/canal_c_anotaciones.json, que dice su carpeta
+de videos (datos/crudos/canal_c/) y qué videos se voltean («espejo») o usan el acercamiento.
 
 Uso:
     python -m lsm.palabras.extraer uaemex datos/crudos/uaemex datos/secuencias_uaemex.npz
@@ -33,7 +35,9 @@ Uso:
     python -m lsm.palabras.extraer conadis resultados/conadis_anotaciones.json datos/secuencias_conadis.npz
     python -m lsm.palabras.extraer cicese datos/crudos/cicese/videos datos/secuencias_cicese.npz
     python -m lsm.palabras.extraer canal resultados/canal_lsm_anotaciones.json datos/secuencias_canal.npz
+    python -m lsm.palabras.extraer canal resultados/canal_c_anotaciones.json datos/secuencias_canal_c.npz
     python -m lsm.palabras.extraer limpiar datos/secuencias_canal_sin_limpiar.npz datos/secuencias_canal_limpia.npz
+    python -m lsm.palabras.extraer limpiar entrada.npz salida.npz --manifiesto resultados/canal_c_anotaciones.json
 
 En el canal la limpieza de confusiones va encendida y el acercamiento apagado; --sin-limpieza y
 --acercamiento los cambian (también en los procesos hijos). datos/secuencias_canal.npz (sin opciones) ya sale
@@ -75,6 +79,8 @@ class Muestra:
     tramo: tuple = None  # (t_inicio, t_fin) en segundos: solo la seña
     tapar: tuple = ()  # cajas (x0, y0, x1, y1) en fracciones del cuadro que se pintan antes de MediaPipe
     manos_juntas: bool = False  # canal: la seña lleva una mano encima de la otra (acomodar_manos)
+    espejo: bool = False  # canal: el video viene volteado; cada cuadro se voltea antes de MediaPipe (ver procesar)
+    acercamiento: bool = False  # canal: el acercamiento (ACERCAR_EN) solo para este video, marcado en el manifiesto
 
 
 def muestras_uaemex(raiz):
@@ -149,19 +155,27 @@ def muestras_cicese(raiz=CARPETA_CICESE):
 CARPETA_CANAL = Path("datos/crudos/canal_lsm")
 
 
-def muestras_canal(manifiesto, carpeta=CARPETA_CANAL):
+def muestras_canal(manifiesto, carpeta=None):
     """Una muestra por seña anotada: el mismo video con su tramo (sin la repetición). La clase es la
-    glosa y la persona, el alias de la intérprete (nunca su nombre)."""
+    glosa y la persona, el alias de la intérprete (nunca su nombre). Los videos están en `carpeta`; sin ella, en la
+    que dice el manifiesto («carpeta_videos», p. ej. el canal C en datos/crudos/canal_c) o en CARPETA_CANAL (B).
+    Un video con «espejo» se voltea al extraer (canal C: la intérprete es diestra, pero en 34 de sus shorts la mano
+    que hace la seña sale del lado derecho de la imagen, como en un video en espejo; así todas las señas quedan con
+    la mano dominante en la ranura derecha, como supone DOMINANTE_CANAL). Un video con «acercamiento» usa el
+    acercamiento aunque el dataset no esté en ACERCAR_EN (canal C: solo donde se comprobó que ayuda)."""
     import json
+    datos = json.loads(Path(manifiesto).read_text())
+    carpeta = Path(carpeta or datos.get("carpeta_videos") or CARPETA_CANAL)
     muestras = []
-    for v in json.loads(Path(manifiesto).read_text())["videos"]:
+    for v in datos["videos"]:
         recorte = v.get("recorte")
         caja = None if recorte is None else (recorte["x0"], recorte["y0"], recorte["x1"], recorte["y1"])
         for n, s in enumerate(v["senas"]):
             video = carpeta / f"{v['id']}.mp4"
             muestras.append(Muestra("canal", s["glosa"], v["interprete"], f"{v['id']}/{n:02d}", (video,), caja,
                                     (s["t_inicio"], s["t_fin"]), tuple(tuple(c) for c in s.get("tapar", ())),
-                                    bool(s.get("manos_juntas", False))))
+                                    bool(s.get("manos_juntas", False)), bool(v.get("espejo", False)),
+                                    bool(v.get("acercamiento", False))))
     return muestras
 
 
@@ -245,6 +259,14 @@ MISMA_MANO = 0.3
 _acercar = False
 _caja_cerca = None
 LEJOS_DE_LAS_MUNECAS = 1.0  # anchos de hombro
+# Sin la otra muñeca y con dos manos, la que se queda es la que sigue de donde iba la muñeca dominante. Pero a veces
+# la otra es un pedazo de la misma mano (BIEN del canal C: al bajar la mano al pecho MediaPipe sigue viendo una
+# manita en la punta de los dedos, de silueta 25 a 60 veces más chica): su «muñeca» cae en los dedos, más cerca de
+# donde iba, y se quitaba la mano entera. Si una tiene al menos PEDAZO veces el área de la otra, la otra cae dentro
+# de su silueta (DENTRO) y el área de la grande se parece más a la de la mano dominante del cuadro anterior, se quita
+# la chica. Lo del área anterior evita quedarse con la cara cuando la mano real es un puño frente a ella. (Por
+# posición no sirve: la mano baja y gira, y el pedazo de la punta queda más cerca de la mano de antes.)
+PEDAZO = 4.0
 ENCIMADAS = 0.5  # distancia entre los centros de dos manos, en largos de palma: menos es la misma mano
 MUNECA_VISIBLE = 0.5
 
@@ -479,6 +501,7 @@ def acomodar_manos(cuerpo, manos, manos_3d, aspecto, dominante=DOMINANTE_CANAL, 
     ancho = float(np.nanmedian(hombros)) if np.isfinite(hombros).any() else 0.25
     nd = 1 - dominante
     ultima = None  # dónde iba la mano dominante
+    ultima_mano = None  # y la mano entera, para reconocer un pedazo (ver PEDAZO)
     quitar = lambda f, s: (manos[f, s].fill(np.nan), manos_3d[f, s].fill(np.nan))
     for f in range(len(manos)):
         visibles = [b for b in (0, 1) if _muneca_visible(cuerpo[f], b)]
@@ -498,13 +521,19 @@ def acomodar_manos(cuerpo, manos, manos_3d, aspecto, dominante=DOMINANTE_CANAL, 
                 referencia = ultima if ultima is not None else cuerpo[f, (MUNECA_IZQ, MUNECA_DER)[dominante], :2] * a
                 lejana = max((0, 1), key=lambda s: np.linalg.norm(manos[f, s, 0, :2] * a - referencia)
                              if np.isfinite(referencia).all() else s == nd)
+                chica = min((0, 1), key=lambda s: _area(manos[f, s], a))
+                if (ultima_mano is not None and _area(manos[f, 1 - chica], a) >= PEDAZO * _area(manos[f, chica], a)
+                        and _dentro_de_la_otra(manos[f, 0], manos[f, 1], a, ancho) >= DENTRO
+                        and abs(np.log(_area(manos[f, 1 - chica], a) / max(_area(ultima_mano, a), 1e-9)))
+                        < abs(np.log(max(_area(manos[f, chica], a), 1e-9) / max(_area(ultima_mano, a), 1e-9)))):
+                    lejana = chica  # un pedazo de la mano: se queda la entera, del tamaño de la mano de antes
                 quitar(f, lejana)
             s = vistas()[0]
             if s != dominante:
                 manos[f, dominante], manos_3d[f, dominante] = manos[f, s].copy(), manos_3d[f, s].copy()
                 quitar(f, s)
         if np.isfinite(manos[f, dominante, 0, 0]):
-            ultima = manos[f, dominante, 0, :2] * a
+            ultima, ultima_mano = manos[f, dominante, 0, :2] * a, manos[f, dominante].copy()
     return manos, manos_3d
 
 
@@ -914,7 +943,7 @@ def procesar(muestra):
             cuadros.append(puntos_de_cuadro(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), tiempo))
     else:
         global _cara, _caja_cerca
-        acercar = muestra.dataset in ACERCAR_EN and bool(muestra.tramo)
+        acercar = (muestra.dataset in ACERCAR_EN or muestra.acercamiento) and bool(muestra.tramo)
         _iniciar("video", _confianza_manos, solo_piel=muestra.dataset in SOLO_PIEL_EN,  # detectores nuevos por video
                  acercar=acercar)
         _cara = color_de_la_cara(muestra.archivos[0], *muestra.tramo) if muestra.dataset in SOLO_PIEL_EN and muestra.tramo else None
@@ -925,6 +954,9 @@ def procesar(muestra):
             cx = lambda x: min(1.0, max(0.0, (x - rx0) / (rx1 - rx0)))
             cy = lambda y: min(1.0, max(0.0, (y - ry0) / (ry1 - ry0)))
             _caja_cerca = (cx(x0), cy(y0), cx(x1), cy(y1))
+        if _caja_cerca is not None and muestra.espejo:  # la caja se midió en el cuadro sin voltear
+            x0, y0, x1, y1 = _caja_cerca
+            _caja_cerca = (1 - x1, y0, 1 - x0, y1)
         cap = cv2.VideoCapture(str(muestra.archivos[0]))
         fps = cap.get(cv2.CAP_PROP_FPS) or 30
         paso = max(1, round(fps / FPS_ITESO))
@@ -938,7 +970,9 @@ def procesar(muestra):
                 break  # el resto del video ya no es de esta seña (en el canal, cada video trae muchas)
             fuera = muestra.tramo and not (muestra.tramo[0] - 1e-6 <= t <= muestra.tramo[1] + 1e-6)
             if i % paso == 0 and not fuera:
-                bgr = reducir(recortar(tapar(bgr, muestra.tapar), muestra.recorte))
+                bgr = reducir(recortar(tapar(bgr, muestra.tapar), muestra.recorte))  # tapar: cajas del video original
+                if muestra.espejo:  # los puntos salen del cuadro volteado: x = 1 - x para dibujarlos sobre el video
+                    bgr = cv2.flip(bgr, 1)
                 aspecto = bgr.shape[1] / bgr.shape[0]
                 cuadros.append(puntos_de_cuadro(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), int(1000 * i / fps)))
             i += 1
@@ -998,9 +1032,11 @@ def main(argv=None):
                     help="canal: buscar también las manos en la zona de la persona ampliada (apagado por omisión)")
     ap.add_argument("--sin-limpieza", action="store_true",
                     help="canal: no aplicar limpiar_confusiones (encendida por omisión)")
+    ap.add_argument("--manifiesto", type=Path, default=MANIFIESTO_CANAL,
+                    help="limpiar: el manifiesto del que salen las señas con manos juntas (p. ej. el del canal C)")
     args = ap.parse_args(argv)
     if args.dataset == "limpiar":
-        cambios = limpiar_archivo(args.raiz, args.salida)
+        cambios = limpiar_archivo(args.raiz, args.salida, args.manifiesto)
         print(f"escrito {args.salida}: {len(cambios)} señas con cambios, "
               f"{sum(len(e) for e in cambios.values())} manos quitadas o cambiadas de lado", flush=True)
         return
