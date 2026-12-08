@@ -89,13 +89,22 @@ PRIORIDAD = {"propio": 4, "canal": 3, "iteso": 2, "conadis": 2, "uaemex": 1}
 # resultados/conadis_avatar.json). En BUENAS-TARDES (los antebrazos se cruzan y la profundidad de
 # una sola cámara los encima) y NOS-VEMOS se ve peor, así que ahí se queda UAEMex.
 CONADIS_EN_AVATAR = {"POR-FAVOR", "BUENAS-NOCHES", "BUENOS-DIAS", "GRACIAS", "POLICIA", "BOMBERO"}
-# Repeticiones de UAEMex fijadas a mano porque la regla automática elige mal y hay una referencia
-# independiente (el video de CONADIS). BUENAS-TARDES: la elegida (uaemex-10/10002) casi no se mueve
-# (MediaPipe no vio la mano en la barbilla ni la izquierda en TARDE, y su marco del cuerpo quedó en la
-# coronilla), así que el avatar «se ve fluido» pero no se parece a la seña; 06002 es la más parecida
-# al video de CONADIS (distancia DTW de las muñecas 0.47 contra 1.52). Solo decide entre las de UAEMex:
-# una grabación propia de la glosa sigue ganando por prioridad.
-REPETICION_FIJA = {"BUENAS-TARDES": "uaemex-06/06002"}
+# Repeticiones fijadas a mano porque la regla automática elige mal. Cada una solo decide entre las de su
+# propio dataset (el del origen), así que la prioridad entre datasets no cambia.
+# - BUENAS-TARDES: la elegida de UAEMex (uaemex-10/10002) casi no se mueve (MediaPipe no vio la mano en la
+#   barbilla ni la izquierda en TARDE, y su marco del cuerpo quedó en la coronilla), así que el avatar «se ve
+#   fluido» pero no se parece a la seña; 06002 es la más parecida al video de CONADIS (distancia DTW de las
+#   muñecas 0.47 contra 1.52). Una grabación propia de la glosa sigue ganando por prioridad.
+# - PAPA (2026-12-08): de las 10 repeticiones propias (una sola sesión de p1), la elegida (0034) era la más corta
+#   (63 cuadros contra 85–114) y la integrante la vio mal; 0016 es la más típica de las otras nueve (la de menor
+#   distancia a las demás) y la que menos brinca.
+# - CARPINTERO (2026-12-08): el clip del canal B se veía mal; la integrante eligió el del canal D
+#   (resultados/canal_d_anotaciones.json).
+REPETICION_FIJA = {
+    "BUENAS-TARDES": "uaemex-06/06002",
+    "PAPA": "propio-p1/sesion_p1_2026-12-02-00-35/0016",
+    "CARPINTERO": "canal-D/bDt77K_llS8/00",
+}
 # En UAEMex el detector pierde la mano justo cuando sube frente a la cara (caras
 # pixeladas y fotos movidas): una repetición sirve para el avatar solo si la mano
 # dominante se vio levantada (sobre ARRIBA anchos de hombro) en varios cuadros.
@@ -667,6 +676,12 @@ def sin_mano_ajena(cuerpo, manos, factor=AJENA_FACTOR, minimo=AJENA_MINIMO):
     return manos
 
 
+def no_es_la_fijada(glosa, dataset, origen):
+    """True si la glosa tiene una repetición fijada a mano (REPETICION_FIJA) del mismo dataset y esta no es."""
+    fija = REPETICION_FIJA.get(glosa)
+    return bool(fija) and fija.split("-", 1)[0] == dataset and origen != fija
+
+
 def animaciones_de_glosas(rutas):
     vocabulario = leer_vocabulario()
     candidatos = {}  # glosa → [(prioridad, X, datos para el clip, origen)]
@@ -694,7 +709,7 @@ def animaciones_de_glosas(rutas):
             glosa = glosa_de(vocabulario, z["dataset"][i], z["clase"][i])
             if z["dataset"][i] == "conadis" and glosa not in CONADIS_EN_AVATAR:
                 continue
-            if z["dataset"][i] == "uaemex" and glosa in REPETICION_FIJA and f"{p}/{z['ident'][i]}" != REPETICION_FIJA[glosa]:
+            if no_es_la_fijada(glosa, str(z["dataset"][i]), f"{p}/{z['ident'][i]}"):
                 continue
             afuera = fuera_del_espacio(manos, centro, escala, d == 0)
             reposo_ok = extremos_en_reposo(manos, centro, escala, d)
