@@ -2,6 +2,7 @@
 
     PYTHONPATH=src python -m lsm.palabras.revisar_modelo_pagina armar <carpeta de miembros> <palabras.json>
     PYTHONPATH=src python -m lsm.palabras.revisar_modelo_pagina revisar <palabras.json> --anterior <palabras.json viejo>
+    (las dos órdenes aceptan --con-p5-anterior <palabras.json>: la misma red con el «no sé» de antes)
 
 `armar` junta los 10 miembros ya entrenados (miembro_gru0…5, tcn0…2 y lineal0 en pickle, como los guarda
 curvas_error.entrenar con --con-cicese) en el mismo objeto que entrena exportar.entrenar_final con
@@ -9,6 +10,8 @@ curvas_error.entrenar con --con-cicese) en el mismo objeto que entrena exportar.
 con exactamente las mismas señas, en el mismo orden (datos de p14_cicese.datos_webcam contra los de
 entrenar_final), y que reproducen las probabilidades guardadas por P14 «cicese». Es un atajo para no
 volver a entrenar 1–2 horas: el camino normal es `exportar modelo ... --cicese datos/secuencias_cicese.npz`.
+La temperatura y el umbral del «no sé» vienen de P5 corrido también con el CICESE
+(resultados/p5_no_se_pagina_cicese.json), igual que en `exportar modelo --cicese`.
 
 `revisar` mide el modelo en la validación de T5 (p1 y p2, 220 señas) y nada más: top-1, el «no sé» con la
 temperatura y el umbral que trae el modelo, y la paridad de la página (web/gru.js en node) contra Python
@@ -26,7 +29,7 @@ from pathlib import Path
 import numpy as np
 
 VALIDACION = Path("datos/secuencias_t5_validacion.npz")
-P5 = Path("resultados/p5_no_se_pagina.json")
+P5 = Path("resultados/p5_no_se_pagina_cicese.json")  # P5 de la misma receta (con el CICESE)
 SALIDA = Path("resultados/n16_modelo_pagina.json")
 NOMBRES = [f"gru{i}" for i in range(6)] + [f"tcn{i}" for i in range(3)] + ["lineal0"]
 
@@ -103,7 +106,7 @@ def senas_para_js(z, E):
     return senas
 
 
-def revisar(ruta, anterior=None, armado=None, salida=SALIDA):
+def revisar(ruta, anterior=None, armado=None, salida=SALIDA, con_p5_anterior=None):
     from .conjunto import _secuencias_de, glosa_de, leer_secuencias, leer_vocabulario, personas_de
     from .pagina import probabilidades
     from .reservados import rechazar_reservadas
@@ -138,6 +141,8 @@ def revisar(ruta, anterior=None, armado=None, salida=SALIDA):
     resultado = {"que_es": __doc__.split("\n\n")[0],
                  "validacion": "T5 de p1 y p2 (datos/secuencias_t5_validacion.npz); nada de la prueba final",
                  "senas": len(glosas_y), "nuevo": medir(ruta, True)}
+    if con_p5_anterior:  # la misma red con la temperatura y el umbral del P5 sin CICESE
+        resultado["nuevo_con_p5_anterior"] = medir(con_p5_anterior, False)
     if anterior:
         resultado["anterior"] = medir(anterior, False)
     if armado:
@@ -154,15 +159,17 @@ def main():
     a.add_argument("carpeta", type=Path)
     a.add_argument("salida", type=Path)
     a.add_argument("--anterior", type=Path, help="el palabras.json publicado antes, para comparar")
+    a.add_argument("--con-p5-anterior", type=Path, help="la misma red con el «no sé» del P5 sin CICESE")
     r = sub.add_parser("revisar")
     r.add_argument("modelo", type=Path)
     r.add_argument("--anterior", type=Path)
+    r.add_argument("--con-p5-anterior", type=Path)
     args = ap.parse_args()
     if args.que == "armar":
         armado = armar(args.carpeta, args.salida)
-        revisar(args.salida, args.anterior, armado)
+        revisar(args.salida, args.anterior, armado, con_p5_anterior=args.con_p5_anterior)
     else:
-        revisar(args.modelo, args.anterior)
+        revisar(args.modelo, args.anterior, con_p5_anterior=args.con_p5_anterior)
 
 
 if __name__ == "__main__":
