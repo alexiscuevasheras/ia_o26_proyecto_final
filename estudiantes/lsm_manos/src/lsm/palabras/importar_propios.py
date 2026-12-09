@@ -13,6 +13,10 @@ se mezclan con las demás. Sin --prueba-final se rechazan, porque secuencias_pro
 entrenamiento. Con --prueba-final se convierten SOLO ellas, a un archivo con «prueba_final» en
 el nombre (por omisión datos/secuencias_prueba_final.npz; sin la opción, ese nombre se rechaza):
 para correr la prueba final una vez, o para los clips del avatar, que no entrena la red.
+
+Las repeticiones de DESCARTADAS (por su ident, «sesión/número») no se convierten aunque su sesión sí:
+son grabaciones con un error que se vio al revisarlas, y cada una dice por qué. El número de las demás
+no cambia.
 """
 
 import argparse
@@ -26,6 +30,15 @@ from .reservados import PERSONAS_RESERVADAS, PREFIJO_SESIONES_RESERVADAS
 
 ENTRENAMIENTO = Path("datos/secuencias_propias.npz")
 PRUEBA_FINAL = Path("datos/secuencias_prueba_final.npz")
+
+# Repeticiones con un error visto al revisarlas (con monitos), por ident «sesión/número» y su motivo.
+# p6 hizo una pausa entre BUENAS y TARDES y la página la cortó en dos: la BUENAS-TARDES se quedó solo con
+# BUENAS y la BUENAS-NOCHES que siguió es la mitad TARDES. Su primera BUENAS-NOCHES de verdad no se grabó.
+DESCARTADAS = {
+    "sesion_p6_2026-12-08-23-08/0002": "BUENAS-TARDES cortada: solo trae BUENAS (26 cuadros; las completas, 72–83)",
+    "sesion_p6_2026-12-08-23-08/0003": "no es BUENAS-NOCHES: es la mitad TARDES de la BUENAS-TARDES anterior (0002)",
+    "sesion_p6_2026-12-08-23-08/0013": "BUENAS-TARDES cortada: solo trae BUENAS (19 cuadros)",
+}
 
 
 def a_arreglo(valor, forma):
@@ -42,6 +55,9 @@ def resultados_de_dict(sesion, nombre, dataset="propio"):
     alias = sesion["alias"]
     resultados = []
     for n, muestra in enumerate(sesion["muestras"]):
+        ident = f"{nombre}/{n:04d}"
+        if ident in DESCARTADAS:
+            continue
         cuadros = muestra["cuadros"]
         por_cuadro = [
             np.stack([a_arreglo(c["cuerpo"], (33, 4)) for c in cuadros]),
@@ -49,7 +65,6 @@ def resultados_de_dict(sesion, nombre, dataset="propio"):
             np.stack([a_arreglo(c.get("cuerpo3d"), (33, 3)) for c in cuadros]),
             np.stack([[a_arreglo(m, (21, 3)) for m in c.get("manos3d", (None, None))] for c in cuadros]),
         ]
-        ident = f"{nombre}/{n:04d}"
         resultados.append((Muestra(dataset, muestra["glosa"], alias, ident, ()), (por_cuadro, sesion["aspecto"])))
     return resultados
 
