@@ -2,6 +2,8 @@
 // (tests/web/senalar.test.mjs, tests/web/mano_avatar.test.mjs, medir_mano.mjs). Copia por nombre las funciones reales de avatar.js de la carpeta que
 // se le pase (así se comparan dos versiones) y las corre con stubs de three.js. También arma la línea
 // de tiempo de la página (construirLinea, con letras y transiciones), que vive dentro de crearAvatar.
+// N18, Parte 8: desde que lo que no dibuja pasó a web/preparar.js (también lo usa el worker), las funciones se buscan
+// en avatar.js y en preparar.js juntos, y crear() es crearPreparacion de preparar.js si existe.
 //
 // Uso: const A = await cargarAvatar(".", { REG }); const avatar = A.crear(datos);
 import { existsSync, readFileSync } from "node:fs";
@@ -15,11 +17,11 @@ const SENALAR_DE_AQUI = new URL("../web/senalar.js", import.meta.url).href;
 const NUEVAS_N18 = ["resolverClip", "calcularBrazo", "girarConAntebrazo", "actualizarBrazosAntes", "fijarCodos", "contextoCruces", "resolverTransicion", "conPlanDeTransicion",
   "transicionGuardada", "alfaEn", "rampasDe", "mezclarEscalonado", "brazosSencillos", "choqueEnCamino", "brazoQueCruza", "escalonDeTransicion", "reglaAlDibujar", "resolverTransicionCon",
   "orientarSinRuido"]; // (ronda 5)
-const OPCIONALES = new Set(["promedioMovilManos", "RADIO_ANTEBRAZO", "mezclarManos", "prepararClips", "RADIOS_MUESTRAS", "FINO", "planearSiFalta", "planearClip",
+const OPCIONALES = new Set(["crearPreparacion", "promedioMovilManos", "RADIO_ANTEBRAZO", "mezclarManos", "prepararClips", "RADIOS_MUESTRAS", "FINO", "planearSiFalta", "planearClip",
   "MUESTRAS_TRANSICION", "MOVIMIENTO_PARA_MEDIO", "VARIACION_DE_LARGO", "TRANSICIONES", "MUESTRAS_LETRA", "RETRASOS", "CHOQUE_EN_CAMINO", "MUESTRAS_ESCALON", "AREA_PARA_ESCALONAR", "CONTEXTOS", "REGLA_AL_DIBUJAR", ...NUEVAS_N18]);
 const FUNCS = ["mediana", "mezclarManos", "mezclarPoses", "copiarPose", "orientarMano", "codoIK", "puntoDeTrazo", "crearEsqueleto",
   "crearReposo", "rellenarManos", "promedioMovil", "promedioMovilManos", "suavizar", "prepararClip", "planearSiFalta", "planearClip", "prepararClips",
-  "actualizarCabeza", "actualizarCuerpo", ...NUEVAS_N18];
+  "actualizarCabeza", "actualizarCuerpo", ...NUEVAS_N18, "crearPreparacion"];
 const CONSTS = ["PALMA_AVATAR", "RADIOS_MUESTRAS", "RADIO_ANTEBRAZO", "TRANSICION", "CAMBIO_LETRA", "LETRA", "LETRA_CON_TRAZO", "A_REPOSO",
   "BASE_DE_MOVIMIENTO", "TRAZOS", "DIGRAFOS", "ESPACIO_DELETREO", "POLO_CODO", "TORSO_CODO", "PESOS", "suave", "FINO", "mezclarManos", "MUESTRAS_TRANSICION", "MOVIMIENTO_PARA_MEDIO", "VARIACION_DE_LARGO", "TRANSICIONES", "MUESTRAS_LETRA",
   "RETRASOS", "CHOQUE_EN_CAMINO", "MUESTRAS_ESCALON", "AREA_PARA_ESCALONAR", "CONTEXTOS", "REGLA_AL_DIBUJAR"];
@@ -51,7 +53,9 @@ export async function cargarAvatar(raiz, { REG = {} } = {}) {
   const L = existsSync(rutaL) ? await import(pathToFileURL(rutaL).href) : {}; // límites de la mano (desde N18)
   const rutaX = `${raiz}/web/colision.js`;
   const X = existsSync(rutaX) ? await import(pathToFileURL(rutaX).href) : {}; // choques (desde N18, parte de cruces)
-  const SRC = readFileSync(`${raiz}/web/avatar.js`, "utf8");
+  // (Parte 8: lo que no dibuja está en preparar.js; las versiones de antes lo tienen todo en avatar.js)
+  const rutaP = `${raiz}/web/preparar.js`;
+  const SRC = readFileSync(`${raiz}/web/avatar.js`, "utf8") + (existsSync(rutaP) ? `\n${readFileSync(rutaP, "utf8")}` : "");
   const funcion = (nombre, sangria = "") => {
     const i = SRC.indexOf(`\n${sangria}function ${nombre}(`);
     if (i < 0) {
@@ -75,14 +79,13 @@ export async function cargarAvatar(raiz, { REG = {} } = {}) {
   };
   // Solo los nombres que avatar.js importa de senalar.js: senalar.js también exporta un puntoDeTrazo,
   // distinto del de las letras de avatar.js.
-  const importS = SRC.match(/import\s*\{([^}]*)\}\s*from\s*"\.\/senalar\.js"/);
-  const nombresS = importS ? importS[1].split(",").map((x) => x.trim()).filter(Boolean) : [];
-  const importK = SRC.match(/import\s*\{([^}]*)\}\s*from\s*"\.\/cuerpo\.js"/);
-  const nombresK = importK ? importK[1].split(",").map((x) => x.trim()).filter(Boolean) : [];
-  const importL = SRC.match(/import\s*\{([^}]*)\}\s*from\s*"\.\/limites\.js"/);
-  const nombresL = (importL ? importL[1].split(",").map((x) => x.trim()).filter(Boolean) : []).filter((x) => x !== "limitarMano");
-  const importX = SRC.match(/import\s*\{([^}]*)\}\s*from\s*"\.\/colision\.js"/);
-  const nombresX = importX ? importX[1].split(",").map((x) => x.trim()).filter(Boolean) : [];
+  // (de todos los import del módulo, en avatar.js y en preparar.js, sin repetir)
+  const importados = (modulo) => [...new Set([...SRC.matchAll(new RegExp(`import\\s*\\{([^}]*)\\}\\s*from\\s*"\\./${modulo}\\.js"`, "g"))]
+    .flatMap((m) => m[1].split(",").map((x) => x.trim()).filter(Boolean)))];
+  const nombresS = importados("senalar");
+  const nombresK = importados("cuerpo");
+  const nombresL = importados("limites").filter((x) => x !== "limitarMano");
+  const nombresX = importados("colision");
   const envueltas = ["limitarMuneca", "codoNatural"];
   const nombresC = Object.keys(C).filter((k) => !envueltas.includes(k));
   const cuerpo = `
@@ -121,7 +124,7 @@ const M = { mediana, mezclarPoses, copiarPose, crearEsqueleto, crearReposo, prep
   prepararClips: typeof prepararClips === "function" ? prepararClips
     : (datos, esqueleto, relajada) => new Map(Object.entries(datos.glosas).map(([g, glosa]) => [g, prepararClip(glosa, esqueleto, relajada)])) };
 /** Lo que crearAvatar arma antes de la escena, más su línea de tiempo (construirLinea). */
-M.crear = function crear(datos) {
+M.crear = typeof crearPreparacion === "function" ? crearPreparacion : function crear(datos) {
   const esqueleto = crearEsqueleto(datos);
   const letras = datos.letras ?? {};
   const conMovimiento = new Set(datos.letras_con_movimiento ?? []);
