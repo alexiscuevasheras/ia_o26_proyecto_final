@@ -21,11 +21,17 @@ completo en el navegador:
   letras falsas en 57.5 % de ellas; `resultados/letras_falsas_webcam.json`). La frase sale como subtítulo y se puede leer en voz alta.
 - **Voz → señas:** la persona habla (o escribe) en español, el texto se convierte en glosas y
   un **avatar 3D** las seña con movimientos tomados de grabaciones reales. Las palabras que no
-  conoce las deletrea.
+  conoce las deletrea. En 20 frases cotidianas que no se usaron para ajustar nada, el 51.9 % de las
+  palabras sale con su seña correcta; casi todas las demás se deletrean y 4 salen con otra seña (antes de N9, 44.4 %;
+  `resultados/cobertura_voz.json`, con la transcripción perfecta: no mide el reconocimiento de voz).
 
 **Qué no es:** la LSM tiene su propia gramática (orden, uso del espacio, expresión facial).
 Este sistema trabaja palabra por palabra (glosas) con un vocabulario limitado; no es una
 traducción gramatical completa, y la página lo dice.
+
+**Tarjeta del modelo:** [`docs/TARJETA_MODELO.md`](docs/TARJETA_MODELO.md) junta en un solo lugar para qué sirve y
+para qué no, con qué datos y licencias se entrenó, cuántas personas, cada métrica con su json, sus límites y la
+privacidad.
 
 Además de reconocer, el sistema ataca el problema de fondo que medimos: **la exactitud cae con
 personas que el modelo no vio.**
@@ -228,7 +234,7 @@ con fotos de UAEMex 07–09 da 21.2 % en modo «cuadros» y 15.8 % simulando la 
 | En el navegador | `web/secuencias.js`, `web/gru.js`, `web/red.js` | lo mismo que Python; pruebas de paridad a 1e-5 |
 | Cámara | `web/camara.js`, `web/manos.js` | MediaPipe en cada cuadro; si falta una mano cuya muñeca se ve, la busca en 6 recortes (como `extraer.py --recortes`), salvo en reposo con el cuerpo bien detectado (`decisionRecortes`; B7 abajo) |
 | En vivo | `web/segmentador.js`, `web/en_vivo.js`, `web/reproducir.js` | corta de reposo a reposo, «no sé», deletreo solo si se pide; sin cámara, reproduce una sesión de `grabar.html` por el mismo camino |
-| Voz → señas | `web/texto_a_glosas.js`, `web/avatar.js` | texto → glosas → avatar three.js con cinemática inversa para deletrear |
+| Voz → señas | `web/texto_a_glosas.js`, `web/avatar.js` | texto → glosas (con lematización ligera desde N9: plurales, verbos conjugados y pronombre pegado) → avatar three.js con cinemática inversa para deletrear |
 | Práctica guiada | `web/practicar.js`, `web/practica.js`, `web/descripcion_sena.js` | elige una palabra, el avatar la muestra con su descripción (forma, lugar, movimiento), la haces y ves qué entendió la red; cada intento se califica antes de adaptar la capa de salida |
 
 **Extensiones fuera de las páginas de la unidad 10**, cada una derivada y probada:
