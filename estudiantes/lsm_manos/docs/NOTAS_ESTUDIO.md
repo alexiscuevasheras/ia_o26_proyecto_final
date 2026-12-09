@@ -1721,6 +1721,159 @@ Se comprobó que las pruebas nuevas atrapan los errores que los revisores pusier
 
 CARPINTERO va a tener un clip de otro canal de enseñanza de señas. Ya hay autorización de ese canal, pero sus señas son venezolanas y pueden ser distintas de las de LSM, así que **solo se va a usar ese video, no el canal entero**. En esta rama no entra nada de ese canal (ni datos ni su nombre). Cuando entre el clip, hay que anotar en `docs/DATOS.md` la autorización, que solo se usa ese video y por qué, y que se revisó que la seña coincide con la de LSM.
 
+### Parte 6 · Ronda 4: lecturas de dedos que van y regresan, manos que se tocan (revisión de la integrante, 2026-12-08)
+
+La integrante revisó la ronda 3 con la vista previa (`animaciones_ronda3.json`: AYUDAR y CONSTRUIR con los clips de ITESO, PAPÁ con la repetición 16 y CARPINTERO con el clip del canal nuevo). Dijo:
+
+- **LIMPIAR**: «ya se ve mejor, pero pierde la configuración de la L a la mitad de la seña». Y la idea: «en todas las señas, como se empieza la configuración de los dedos, se termina; si la lee bien al inicio, que se quede con esa mientras hace los movimientos (excepto algo femenino, porque ahí cambia)».
+- **TÍA**: «se confunde en los dedos y los cambia a la mitad de la seña».
+- **METRO**: «se confunde en sus manos y las voltea sin razón, nada grave».
+- **CARPINTERO**: «no sigue el movimiento como de cortar»; **ESPOSO**: «se tendría que agarrar la mano; lo intenta pero no se tocan ni se agarran».
+- **CONSTRUIR** (ITESO): «empeoró; antes (ronda 1) medio la tenía bien». **AYUDAR** (ITESO): «ya mejoró».
+- Aprobadas: BRAZO («ya déjalo así»), CABEZA («perfecto»), AÑO, GUANTE. ARETE y ADULTO salen de fotos de UAEMex: falla el clip (ADULTO no se hizo con clips del canal; el canal C trae ADULTO). PAPÁ queda para cuando entre el canal nuevo.
+
+Esta parte tuvo dos vueltas: la primera versión y, después de que dos revisores la midieron por su cuenta, la versión corregida. Cada cifra dice **ronda 3 → ahora** (ahora = la versión corregida); R = la vista previa (279 glosas), P = la publicada (`modelos/animaciones.json`, 263). A 60 cuadros por segundo, en la línea reposo → glosa → reposo.
+
+#### Diagnóstico
+
+- **LIMPIAR** (canal). La mano derecha hace la L en los datos (índice estirado, los otros doblados) y, de 1.3 a 1.9 s, MediaPipe la lee abierta: los cuatro dedos estirados. Luego vuelve la L. Varios de esos cuadros salen con confianza alta (0.9 a 1), así que la confianza de la ronda 3 no bastaba; pero 3 de los 10 son poco confiables.
+- **TÍA** (canal). El índice izquierdo empieza doblado, se estira a medias de 0.2 a 0.5 s, se dobla otra vez de 0.5 a 0.9 s, se vuelve a estirar a medias de 0.9 a 1.2 s y termina doblado. Como se repite, puede ser parte de la seña o una confusión; no se sabe sin preguntarle. Además, la mano izquierda gira 148° de ida y vuelta en 0.4 s (de 0.9 a 1.1 s, hasta 1,240 °/s), y eso también puede verse como «cambia los dedos». La derecha pasa de puño a índice estirado a los 1.5 s y así se queda: eso parece la parte femenina.
+- **METRO** (canal). Dos cosas. (a) Mientras la mano derecha pasa frente a la izquierda (1.4 a 1.9 s), la palma de los datos salta 50–120° por cuadro, hacia un lado y de regreso; el plan del giro la seguía a 720 °/s. (b) En la ronda 3 la mano derecha pasaba **por detrás** de la izquierda (CEDE): para meterse entre el cuerpo y el otro brazo, el antebrazo se torcía y la mano giraba hasta 347 °/s más que en el clip.
+- **CARPINTERO** (canal nuevo). **El clip no trae el movimiento de cortar.** La muñeca derecha entra una sola vez, unos 8 cm (de 0.47 a 0.73 s); de 0.73 a 1.07 s su posición respecto a la izquierda casi no cambia (1.5 cm) y luego se separan. No hay vaivén de serrucho. Además el clip dura 1.73 s y el corte que se pidió del video era de 0 a 3 s: hay que volver a cortarlo (es trabajo de datos, no de esta rama).
+- **ESPOSO** (UAEMex, fotos). En los datos las manos se meten una en otra 1–4 cm (es el agarre). Lo dibujado ya queda tocándose (a 2 mm) en esos cuadros, pero de lado: para «agarrar», los dedos de una mano tendrían que rodear a la otra, y eso es meterse en ella.
+- **AYUDAR** (ITESO). El puño se separaba de la palma y quedaba flotando: se tocaban en 1 de 20 cuadros del clip (R).
+- **CONSTRUIR** (ITESO). El clip mete el brazo izquierdo en la panza (el brazo 8 cm, el antebrazo 6 cm) y la mano derecha queda 3–4 cm metida en el antebrazo izquierdo. En la ronda 1 la regla no pasaba de 10 cm y dejaba esos cruces. Desde la ronda 2 nada se atraviesa: el brazo izquierdo sale 20–24 cm hacia adelante y la mano derecha sube hasta 27 cm. Las rondas 2, 3 y 4 dibujan CONSTRUIR igual.
+
+#### La primera versión y lo que encontraron los revisores
+
+La primera versión dejaba en toda la seña la forma de los dedos de los primeros 0.2 s, y solo aceptaba otra si duraba 0.3 s, o 1 s si después volvía la de antes. Los revisores encontraron que así **se borraban formas reales**: con su criterio (un tramo de 0.3 s o más en que la ronda 3 seguía a los datos y la nueva se aparta más de 50°), 43 tramos en 37 glosas de R y 57 en 50 de P. Por ejemplo, la mano plana de CONSTRUIR (1.6 s se dibujaba como garra), el puño de TLAXCALA, la mano abierta de BOCA, el índice de PRIMO, el puño de FAMILIA. Las causas:
+
+1. La duración se contaba solo con los cuadros confiables: el tramo plano de CONSTRUIR abarca 26 cuadros, pero solo 8 son confiables, así que «duraba» 0.53 s.
+2. Los primeros 0.2 s son la mano todavía formándose, casi siempre relajada; al final la mano se relaja otra vez. Cualquier forma real entre la entrada y la salida «iba y regresaba».
+3. Se reescribían todos los cuadros del tramo, también los que la ronda 3 ya rellenaba bien.
+
+Además: AYUDAR, que estaba aprobada, cambiaba 14 cm en R y 19 cm en P, y una prueba con datos de verdad fallaba en P; las métricas del reporte no veían el borrado (contaban como mejora quitar una forma real a media seña); los documentos decían que CONSTRUIR y TÍA quedaban «idénticas» porque solo se comparaban la muñeca y el codo (la mano de CONSTRUIR cambiaba 106 mm); glosas que nadie revisó cambiaban de 5 a 20 cm; la regla que acerca pegaba todo un episodio aunque las manos se tocaran un solo cuadro; las pruebas nuevas dejaban pasar 12 de 17 errores puestos a propósito; y los dedos se planeaban dos veces por clip.
+
+#### Qué quedó (en general, sin excepciones por glosa)
+
+1. **Solo se cambia una lectura corta de los dedos que va y regresa** (`web/limites.js`, `FORMA_ESTABLE`, `lecturasQueRegresan` y `estabilizarForma`, en `planearDedos`). En los cuadros confiables en que la mano se vio, la seña se parte en corridas de una misma configuración: lo doblado de cada dedo (la suma de sus tres ángulos), el pulgar y lo abierto entre dedos vecinos (otra configuración: un dedo que cambia más de 60°, el pulgar más de 60° o dos dedos que se abren más de 30°). Un hueco entre dos corridas se cambia solo si se cumple todo esto:
+   - el hueco dura 0.8 s o menos, **contado por tiempo** (con los cuadros poco confiables de en medio);
+   - antes y después está la misma forma (a 0.6 de los umbrales o menos), al menos 0.2 s de cada lado y, entre los dos lados, más tiempo que el hueco;
+   - esa forma no es la mano relajada (la de entrar y salir);
+   - la forma del hueco no aparece en ningún otro momento de la seña (en dos cuadros confiables o más): **una forma que se repite es parte de la seña** (el índice de TÍA; la mano izquierda de AYUDAR, que se cierra a media subida y otra vez al final);
+   - y al menos una cuarta parte de los cuadros del hueco en que se vio la mano son poco confiables: **la confianza ya vio que ahí algo anda mal**. Un hueco todo bien visto es una forma de la seña (el puño de CLASE o de MECANICO).
+
+   En el hueco, cada cuadro que muestra otra forma toma la que va del último cuadro de antes al primero de después (mezclados en el tiempo: no hay escalón ni la mano queda congelada); uno que se le parece queda tal cual. **Fuera de esos huecos, los dedos son exactamente los de la ronda 3.** Así se respeta un cambio que se queda hasta el final (algo femenino), una forma real entre la entrada y la salida, una que se repite o una que dura más de 0.8 s.
+
+   Hoy cambia 7 brazos de 6 glosas en R (LIMPIAR, la derecha; CAMIONETA, las dos; COCHE, HIDALGO y LENGUA-DE-SEÑAS, la derecha) y 2 en P (AZUL, la izquierda, 27°; HIDALGO, la derecha). Las revisé a mano: los cuadros cambiados son lecturas dudosas (dedos que saltan de un cuadro al siguiente, varios con confianza baja) entre dos tramos limpios de la misma forma; la menos clara es LENGUA-DE-SEÑAS, donde el índice se dobla a media seña y podría ser parte de ella. No se usa en la mano que corrige la tabla para señalar ni en las letras.
+
+   **La regla del cuerpo resuelve con los dedos de antes** (`dedosRegla`: `planearDedos` con `regla: true` los deja, en la misma pasada, en las manos en que algo cambió; `paraRegla` en `calcularBrazo`), y se dibujan los nuevos. Lo que se repara al final, los codos, lo que se acerca y lo que se afina entre dos muestras ya va con los dedos que se dibujan (`realDe(f, i, dibujo)`). Así la forma estable no cambia lo que decide la regla: con los dedos nuevos también en la regla, dos cuadros de dedos distintos la hacían elegir otra cosa (TAXI de la publicada brincaba 16 cm en un cuadro).
+2. **Manos que se tocan de verdad** (`colision.js`, `ACERCAR`, `acercarManos`). La regla solo separaba. Ahora, en el clip (con la mano fina, como se dibuja):
+   - un episodio son las poses seguidas en que las manos (o una mano y el otro antebrazo) quedan a 2 cm o menos, y **se tocan en cuadros del clip que suman al menos 0.1 s** (a 15 cuadros/s, dos cuadros; los instantes de en medio que se agregan para resolver no cuentan). Antes bastaba un cuadro, y una mano que pasa despacio junto a la otra quedaba pegada todo el episodio;
+   - solo donde una mano casi no se mueve respecto a la otra (menos de 0.3 m/s: se apoyan, cortan o cepillan despacio; dos manos que pasan una junto a la otra, como en ACTOR, no);
+   - si lo resuelto las deja separadas más de 3 mm, se acercan por la normal del contacto hasta 1.5 mm: las dos la mitad o, si una se mueve y la otra casi no, la que se mueve el 85 %; a lo más 4 cm entre las dos;
+   - solo si así nada entra en nada: con las piezas con que se resuelve, con la mano fina y con lo que de verdad se dibuja. Si no, la mitad, o nada;
+   - lo que se acercan aparece y se quita a lo más a 0.6 m/s, achicando (nunca se extiende a poses que no lo pidieron);
+   - nunca en las transiciones.
+3. **Hechos pero apagados**:
+   - **Sin voltear la mano por una lectura mala** (`coherenciaDeOrientacion`, `COHERENCIA`, `OPCIONES_MANO.orientacionCoherente`). Si la orientación va y regresa más de 60° con sus vecinos (ahora a 1/15 s de cada lado, no «un cuadro», para que no dependa de los cuadros por segundo), baja la confianza de la orientación y el plan toma el giro de los cuadros confiables cercanos. Con los datos de verdad lo medido como volteo en METRO no bajaba (121 → 124°) y metía brincos (CONSTRUIR, TAMAULIPAS). En un clip hecho a mano sí quita el volteo (la prueba lo prende).
+   - **El que se mueve pasa por delante si por detrás no puede** (`OPCIONES_CRUCES.delante`, en `probarCede`). No ayuda en METRO (ahí sí se puede pasar por detrás) y, con todo lo demás como quedó, su único efecto medido era AYUDAR de la publicada, que estaba aprobada: cambiaba 18 cm (con él apagado, 2 cm). Se aceptaba en APRENDER, AYUDAR, CONSTRUIR y TAMAULIPAS de P, pero solo cambiaba lo dibujado en AYUDAR.
+4. Con `formaEstable`, `orientacionCoherente`, `acercar` y `delante` en `false`, el avatar dibuja **exactamente como el de la ronda 3**: se compara con la huella de lo que dibujaba el código de `5bd537d` en seis clips hechos a mano con dos manos y una frase (`tests/web/fixtures/huella_ronda3.json`, `herramientas/huella_ronda3.mjs`), no consigo mismo.
+
+Lo que se probó y no se quedó (las dos vueltas):
+- La forma de los primeros 0.2 s para toda la seña (la primera versión): borraba formas reales (arriba).
+- Que la regla del cuerpo resolviera con los dedos estables: brincos nuevos en TAXI (16 cm), COCHE, FUERTE, ARREGLAR y JUGAR de la publicada.
+- Para la forma estable, sin exigir cuadros poco confiables en el hueco: también cambiaba el puño de CLASE y de MECANICO, el índice de TÍA a la mitad (empeoraba) y la mano izquierda de AYUDAR (que movía el puño 14 cm). Sin exigir que la forma de antes y la de después se parezcan a 0.6: cambiaba BOTA, TAMAULIPAS, BARCO y SUPERMERCADO, donde la forma de después ya es otra.
+- Para CONSTRUIR, que la otra mano acompañe a la que el cuerpo aparta, y ampliar la zona en que «no se sabe quién va adelante»: no cambió nada.
+- Para el volteo, bajar la confianza con cualquier salto de más de 480–720 °/s: tocaba el 5 % de los cuadros y cambiaba mucho glosas aprobadas (ABRAZAR 16 cm, AÑO 12 cm).
+
+#### Números
+
+Medido sin navegador con `herramientas/medir_forma.mjs` (la forma de los dedos, los volteos, los brincos, la desviación y el contacto, en lo dibujado y en los datos; con dos medidas nuevas de la revisión: «pegadas cerca» y «forma que no sigue a los datos») y `herramientas/comparar_dibujo.mjs` (cuánto cambia lo dibujado: muñeca, codo y los 21 puntos de cada mano). Lo comprobé además con los guiones de los revisores (otra geometría y otro conteo), que dan casi lo mismo (por ejemplo, 301 → 374 cuadros tocándose en R). La ronda 3 es `5bd537d`.
+
+| | R | P |
+|---|---|---|
+| Tramos de 0.3 s o más con una forma que la ronda 3 seguía y ahora se borra (criterio de los revisores) | 0 (primera versión: 43 en 37 glosas) | 0 (primera versión: 57 en 50) |
+| Brazos en que la forma estable cambia algo | 7 (6 glosas) | 2 |
+| Brazos con la forma de los dedos que va y regresa a media seña (más de 60° en 1.2 s o menos) | 177 → 175 (veces 229 → 226) | 208 → 207 (249 → 248) |
+| Brazos con un tramo de 0.3 s o más en que la forma no sigue a los datos confiables | 7 → 10 (CAMIONETA, LENGUA-DE-SEÑAS y LIMPIAR: los arreglos a propósito) | 6 → 6 |
+| Brazos que cambian de forma del principio al final (en los datos) y se siguen viendo | 96 → 96 de 134 | 77 → 77 de 115 |
+| Brazos con volteo (ida y vuelta de más de 60° en 0.4 s) / de más de 90° | 199 → 199 / 114 → 114 | 257 → 258 / 156 → 156 |
+| Glosas con algo atravesado más de 3 mm | 0 → **0** (lo más, 2.1 mm, NOSOTROS) | 0 → **0** (lo más, 1.4 mm) |
+| Cuadros del clip tocándose donde en el clip se tocan | 298 → **371** de 651 | 277 → **331** de 624 |
+| … donde en el clip casi se tocan (1.5 cm o menos) | 44 → **79** de 213 | 33 → **47** de 189 |
+| Cuadros pegados donde en el clip están a 0.5–2 cm sin tocarse («pegadas cerca», nueva) | 15 → 51 de 189 | 15 → 26 de 185 |
+| Cuadros pegados donde en el clip están a más de 3 cm | 4 → 5 (BAJO, un cuadro) | 10 → 10 |
+| Glosas con algún brinco | 8 → 8 (uno nuevo y chico: el codo izquierdo de DEPORTE, 12.5 mm) | 10 → 10 (ninguno nuevo) |
+| Glosas con la muñeca a más de 10 cm del clip | 40 → 40 | 46 → 46 |
+| Glosas en que lo dibujado cambia algo | 47 de 279 | 43 de 263 |
+| Largos de hueso | fijos | fijos |
+| Preparar una glosa con su línea (47 glosas de R, intercaladas en el mismo proceso, node) | 15.1 → 16.5 s en total (9 % más); mediana 230 → 229 ms | (no medido) |
+
+- **Lo que más cambia en lo dibujado** (muñeca/codo/puntos de la mano, mm; los puntos incluyen lo que se mueve el brazo): en R, LIMPIAR 55/64/131 (la L que se queda; la muñeca se aparta menos del clip que antes) y DEPORTE 54/55/161 (por acercar; es un clip de ITESO que mete el brazo en el cuerpo y la regla ya movía la muñeca 41 cm; se tocan en un cuadro más); el resto, 20 mm o menos (lo más que acercar mueve cada mano cuando las dos se mueven: ARREGLAR, CIEGO, HACER, REGLA, TAXI, TRACTOR, VENTANA). En P, FEO 34 mm y el resto 20 mm o menos. En la primera versión cambiaban hasta 20 cm (ORDENAR, ARREGLAR, MESA, CENTRO, BOTA).
+- **Cambian de dedos (más de 40 mm en los puntos de la mano)**: 6 glosas en R (las cinco de la forma estable y DEPORTE) y 2 en P (HIDALGO y TAXI). En la primera versión, 143 y 162.
+
+**Por glosa de la revisión** (R | P). En cada celda: cuadros tocándose / donde en el clip se tocan (y donde casi); veces que la forma va y regresa (izq./der.); lo más que la mano va y viene en 0.4 s (izq./der., grados); lo más que la muñeca se aparta del clip (izq./der., mm); brincos; y cuánto cambia lo dibujado respecto a la ronda 3 (muñeca/codo/puntos de la mano, mm). En ninguna se atraviesa nada (lo más hondo: −0.3 mm, o sea, separadas).
+
+| Glosa | R | P |
+|---|---|---|
+| CARPINTERO | toca 1/1 (casi 1/3) igual; dedos 1/0; volteo 27/82; desv 4/4; brincos 0; cambia 0/0/0 | toca 2/2 (casi 1/1) igual; dedos 2/1; volteo 84/78; desv 14/83; brincos 0; cambia 0/0/0 |
+| PAPÁ | toca 10 → 11 de 23; dedos 0/0; volteo 62/43; desv 40/104 → 38/104; brincos 0; cambia 17/14/17 | toca 13 → 17 de 22; dedos 1/0; volteo 95/70; desv 124/44; brincos 0; cambia 5/4/6 |
+| BRAZO | toca 18 → 19 de 22 (casi 3/7); dedos 0/2; volteo 54/111; desv 45/90; brincos 0; cambia 4/2/4 | toca 1/1; dedos 0/0; volteo 37/53; desv 11/1; brincos 0; cambia 0/0/0 |
+| AYUDAR | toca 1 → **8** de 20 (casi 0/1); dedos 2/1; volteo 103/71 → 105/71; desv 7/277 → 17/277; brincos 0; cambia 17/11/17 | toca 5 → **14** de 20; dedos 2/1; volteo 108/94 → 107/94; desv 34/171 igual; brincos 0; cambia 20/18/20 |
+| CONSTRUIR | toca 0/3 (casi 1/4); dedos 0/1; volteo 146/93; desv 236/274; brincos 0; cambia 0/0/0 | igual que R |
+| TÍA | sin contacto; dedos 1/0; volteo 148/32; desv 9/0; brincos 0; cambia 0/0/0 | toca 0/3 (casi 3 → 7 de 11); dedos 1/1; volteo 102/70; desv 76/96; brincos 0; cambia 10/6/10 |
+| CABEZA | todo igual; cambia 0/0/0 | todo igual; cambia 0/0/0 |
+| METRO | toca 1/5; dedos 0/1; volteo 30/121; desv 9/200; brincos 0; cambia 0/0/0 | sin contacto; volteo 17/134; desv 0/119; cambia 0/0/0 |
+| ARETE | toca 2/4 (casi 2/2); dedos 1/0; volteo 101/44; desv 0/100; cambia 0/0/0 | igual; cambia 0/0/0 |
+| AÑO | toca 5/6 (casi 0/2); dedos 0/1; volteo 103/87; desv 65/65; brincos 0; cambia 8/8/8 | sin contacto; cambia 0/0/0 |
+| ESPOSO | toca 6/7 (casi 0/1); dedos 2/1; volteo 111/156; desv 57/57; brincos 0; cambia 0/0/0 | igual que R |
+| LIMPIAR | toca 6 → **9** de 10 (casi 4/7); dedos 0/2 → 0/1; volteo 86/63 → 87/62; desv 40/43 → 39/39; brincos 0; cambia 55/64/131 | toca 5/8 (otro clip, de UAEMex); dedos 0/1; volteo 78/120; desv 44/80; cambia 0/0/0 |
+| GUANTE | toca 11/14 (casi 0/3); dedos 0/1; volteo 25/135; desv 48/48; brincos 0; cambia 0/0/0 | igual que R |
+| ADULTO | toca 1/4; dedos 0/1; volteo 66/90; desv 197/6; cambia 0/0/0 | igual que R |
+| POR-FAVOR | toca 13/13; volteo 13/9; desv 37/38; cambia 0/0/0 | igual |
+| ABRAZAR | toca 0/1; volteo 70/34; desv 71/183; cambia 0/0/0 | casi 0/2; volteo 123/58; cambia 0/0/0 |
+| ACTOR | toca 0/16 (pasan una junto a la otra: no se acercan); volteo 31/107; desv 28/28; cambia 9/6/12 | igual que R |
+| Deletreo (HOLA) | 0 mm | 0 mm |
+
+En resumen, de las seis quejas **solo LIMPIAR cambia de forma visible**:
+- **LIMPIAR**: la L ya no se abre de 1.3 a 1.9 s, y las manos se tocan en 9 de 10 cuadros (antes 6). Al final del clip (2.3 a 2.6 s) el índice se sigue doblando hacia un puño, igual que en la ronda 3: en los datos también, puede ser la mano que se va; preguntarle si le molesta.
+- **AYUDAR** queda casi como la aprobó (la muñeca cambia 17 mm en R y 20 en P) y el puño se apoya en más cuadros (R 1 → 8 de 20; P 5 → 14). La palma izquierda se sigue cerrando a media subida, como en la ronda 3: esa forma vuelve al final, así que se trata como parte de la seña.
+- **CARPINTERO** queda igual que en la ronda 3: el clip no trae el corte (arriba) y sus manos solo se tocan en un cuadro, menos de lo que pide `ACERCAR.tocaMinimo`. Hace falta volver a cortar el clip (de 0 a 3 s del video).
+- **TÍA, METRO, ESPOSO y CONSTRUIR** se dibujan igual que en la ronda 3 (en R, 0 mm en muñeca, codo y mano).
+- **Aprobadas**: CABEZA, POR-FAVOR, ABRAZAR, GUANTE, ARETE, ADULTO y el deletreo, 0 mm; BRAZO 4 mm (R) y 0 (P); AÑO 8 mm; ACTOR 9 mm (en la primera versión, BRAZO de P cambiaba 16 mm y GUANTE 7). La forma de los dedos de todas, idéntica a la ronda 3.
+
+#### Pruebas
+
+`tests/web/forma_contacto.test.mjs` (16 pruebas; los clips hechos a mano en `tests/web/clips_ronda4.mjs`). Las de lo nuevo revisan también que con lo de la ronda 3 fallan:
+- **forma estable**: una lectura mala de 0.4 s abierta, con dos cuadros raros, no le quita la L (la ronda 3 la abría), y fuera de ella todo queda idéntico a la ronda 3; con `regla`, los dedos para la regla son los de la ronda 3. **Formas reales que no se tocan** (idénticas a la ronda 3): la L entre la mano relajada, el puño o la mano abierta (formarse, seña, relajarse); una forma real con temblor y un cuadro raro; una forma que se repite; una de 1.2 s aunque tenga cuadros raros; la L con cuadros raros entre la mano relajada que llega y la que se va; una lectura entre la L y otra L 45° distinta; una lectura de 0.6 s con solo 0.2 s de L a cada lado; un cambio que se queda hasta el final; una forma bien vista, la mano de la tabla y las letras. En el avatar entero (con su suavizado), la L sobre la palma no se abre, la regla (`contextoCruces` → `calcularBrazo`) ve los dedos de antes y lo dibujado los nuevos, y `mezclarPlan` mezcla también los de la regla.
+- **manos que se tocan**: el puño apoyado queda apoyado (90 % o más de los cuadros; ronda 3, 43 %) y la mano que corta se desliza tocando la otra (90 % o más; ronda 3, 57 %), sin meterse; las que nunca se tocan no se pegan; si se tocan menos de `tocaMinimo`, todo queda como en la ronda 3 (con el mínimo de 0.1 s sí se acercan); a 2–2.2 cm (un poco más que `casi`) solo se acercan los cuadros donde bajan a tocarse, y con `casi` de 1.2 cm no se acercan los que quedan a 1.5–1.9 cm; con `maximo` de 3 mm ninguna muñeca se mueve más; en las transiciones no se acerca nada.
+- **sin voltear** (con la opción prendida): una lectura que va y regresa 60–80° no voltea la mano dibujada.
+- **la huella de la ronda 3**: con todo lo nuevo apagado, lo dibujado es idéntico al del código de `5bd537d` en seis clips de dos manos y una frase; con lo nuevo prendido, AYUDAR, el corte y LIMPIAR sí cambian.
+- con los datos de verdad: **lo aprobado casi no cambia**, ahora también los dedos (los 21 puntos de cada mano respecto a su muñeca) y con AÑO, GUANTE y AYUDAR; y **la forma estable no toca** CONSTRUIR, TLAXCALA, BOCA, PRIMO, SAN-LUIS-POTOSI, FAMILIA, CLASE, MAESTRO, ORDENAR, TÍA ni AYUDAR.
+
+Para ver que atrapan errores, puse 15 a propósito, uno por uno, en copias de `web/` (`AVATAR_RAIZ`), sin datos de verdad. **Con 14 falla al menos una prueba**: quitar el mínimo de tiempo tocándose; ignorar `casi`; quitar `maximo`; acercar en las transiciones; que la regla use los dedos estables; quitar la mezcla de `dedosRegla` en `mezclarPlan`; que `avatar.js` ignore `formaEstable`; quitar cualquiera de las seis condiciones de la forma estable (la forma que se repite, los cuadros poco confiables, la mano relajada, que antes y después se parezcan, más de los dos lados que del hueco, `corto`); y mover la holgura de los cruces 0.1 mm (lo atrapa la huella de la ronda 3). **No lo atrapa ninguna**: cambiar `casi` de 2 a 6 cm (en los clips hechos a mano no hay un tramo seguido a 2–6 cm de la otra mano).
+
+Corridas:
+- `node --test tests/web/*.test.mjs`: 225 pruebas; pasan 210, fallan 0, se omiten 13 (las de datos de verdad) y 2 pendientes (`todo`, como en la ronda 3).
+- `pytest`: pasan 317. `herramientas/revisar.py`: todo en orden.
+- Con los datos de verdad (`LSM_ANIMACIONES`; `cruces`, `forma_contacto` y `senalar`): 79 pruebas en cada animación.
+  - **vista previa**: pasan 74; fallan 2, y las dos ya fallaban con la ronda 3 y la primera versión: «las aprobadas y AYUDAR no cambian» (su referencia es la de la publicada: AYUDAR se aparta 277 mm, igual que en la ronda 3) y la de la tabla para señalar (el codo de TU a 3.28 m/s en la transición, de las Partes 2 y 3); 3 pendientes.
+  - **publicada**: pasan 75, fallan 0 (en la primera versión fallaba AYUDAR: 241 mm), una se omite y 3 pendientes. La de AYUDAR apoyado sigue pendiente: se toca en 34 de 78 cuadros (rondas 2 y 3: 13; pide 80 %).
+
+#### Lo que no salió y queda por revisar
+
+- **CONSTRUIR (ITESO) no se arregló: queda idéntica a la ronda 3.** El clip pide el brazo izquierdo dentro de la panza y la mano derecha dentro del antebrazo izquierdo. Sin cruces, el brazo izquierdo tiene que salir unos 20 cm. Para que se vea como en la ronda 1 habría que dejar cruces (la ronda 1 dejaba hasta 4 cm: el brazo 106 mm dentro del torso) o usar otro clip: es la que más pide cambiar de datos.
+- **CARPINTERO**: volver a cortar el clip del canal D (de 0 a 3 s; el de ahora dura 1.73 s y no trae el vaivén). Con el clip de ahora no hay corte que mostrar.
+- **METRO no cambió.** El arreglo del volteo está hecho pero apagado (no bajaba lo medido y metía brincos). Pasar por delante no aplica (por detrás sí se puede) y está apagado.
+- **TÍA**: preguntarle qué ve. Si es el índice izquierdo que se estira a medias y se dobla, eso se repite y la regla lo trata como parte de la seña; si es el giro de 148° de la mano izquierda de 0.9 a 1.1 s, es otra cosa (el plan del giro). El cambio de la derecha a los 1.5 s es la parte femenina y se respeta.
+- **ESPOSO**: no se agarran; los dedos tendrían que rodear la otra mano. Su clip es de fotos de UAEMex; el canal C trae ESPOSO.
+- **Revisar a ojo** las otras glosas que cambia la forma estable (CAMIONETA, COCHE, HIDALGO, LENGUA-DE-SEÑAS; en P, AZUL e HIDALGO: ¿eran lecturas malas?) y las que más cambia acercar: DEPORTE (5 cm y un paso del codo de 12.5 mm), BAJO (un cuadro pegado donde en el clip están a 3 cm), TAXI, CIEGO, ARREGLAR, REGLA, VENTANA, TRACTOR, HACER (2 cm); en P, FEO (3.4 cm).
+- **«Pegadas cerca» sube** (R 15 → 51 cuadros de 189; P 15 → 26 de 185): es lo que acercar pega donde en el clip las manos están a 0.5–2 cm y se tocan en otros cuadros del episodio. Si a ojo se ven pegadas de más, se puede acercar solo alrededor de los cuadros que se tocan.
+- **El contacto se mide con la mano fina, pero la regla resuelve con la gruesa** (que en las orillas de la palma sobra hasta 15 mm). Por eso el contacto sube menos de lo que podría.
+- **La prueba de datos de verdad «las aprobadas y AYUDAR no cambian»** falla en la vista previa, pero ya fallaba con la ronda 3 (277 mm): su referencia es la de la publicada, y la vista previa usa el mismo clip de ITESO con otro esqueleto.
+- **PAPÁ** casi no cambia (se toca en 11 de 23 cuadros en R, antes 10; 17 de 22 en P, antes 13). Queda para el clip del canal nuevo, como pidió la integrante.
+
 ## P15 · ¿Entrenar también con el canal de enseñanza de LSM? (2026-12-07)
 
 **Pregunta.** El canal (alias B, docs/DATOS.md, P5) da 268 señas de 173 glosas cortadas a mano y
