@@ -699,17 +699,28 @@ export const TABLA_SENALAR = {
 export const ACTIVAS = new Set(["OREJAS", "NARIZ", "BOCA", "OJOS", "YO", "TU", "EL", "ELLA", "ELLOS", "ELLAS", "USTEDES", "NOSOTROS"]);
 
 // La tabla solo corrige un clip si su `origen` (animaciones.json) empieza con un origen con que se
-// probó: los cortes del canal, más los clips de `origenes` de cada entrada, medidos uno por uno (con
+// probó: los cortes del canal B, más los clips de `origenes` de cada entrada, medidos uno por uno (con
 // herramientas/medir_avatar.mjs y CUALQUIER_ORIGEN=1). Con otro clip la misma corrección puede salir
 // mal: con la grabación propia de ELLA (p4) la punta se quedaba a 2.6 cm de la barbilla y la mano se
 // metía en el pecho, y la foto de UAEMex de BOCA se quedaba a 5 mm de la boca.
-export const ORIGENES_PROBADOS = ["canal-"];
+// Antes decía "canal-" (se escribió cuando solo existía el B) y corregía también los canales C y D sin
+// haberlos medido. Los pronombres del canal C (5z9sla0NaA4, que ganan desde la prioridad del 2026-12-08)
+// se midieron uno por uno con el criterio de la prueba «con los datos de verdad» (tests/web/senalar.test.mjs).
+// Entran TU, EL y ELLOS: hacen la seña de la entrada y la pasan. Los demás salen como en el clip:
+// - YO, USTEDES y ELLAS, porque el C los hace con otra forma (resultados/canal_c_anotaciones.json) y la tabla
+//   la cambiaría: YO con la mano en Y (la tabla le ponía la forma de la D y el índice en el pecho), USTEDES
+//   con la mano plana y la palma arriba (la tabla giraba la mano para apuntar con el índice: hasta 41°) y
+//   ELLAS con la marca de mujer al final (el barrido de la tabla se metía en los cuadros de la marca).
+// - ELLA y NOSOTROS, porque la corrección no llega, como con la ELLA de p4: en ELLA el señalar al lado dura
+//   tres cuadros y no tiene ventana (solo se corregiría la barbilla, a 0.9 mm); en NOSOTROS la punta queda a
+//   8.6 mm del pecho en la mediana y hasta a 32 mm (con el clip del B, a 0.8 mm).
+export const ORIGENES_PROBADOS = ["canal-B"];
 const PROBADOS = {
   OREJAS: ["uaemex-10/10139"], // la punta a 1 mm de la oreja
   YO: ["propio-p2/sesion_p2_2026-11-29-08-15/0016"], // toca el pecho a 1.6 mm
-  TU: ["propio-p4/sesion_p4_2026-12-03-19-02/0052"], // el índice a 0.3° (mediana)
-  EL: ["propio-p4/sesion_p4_2026-12-03-19-02/0020"], // a 4.7°
-  ELLOS: ["uaemex-01/01174"], // a 5.6°
+  TU: ["propio-p4/sesion_p4_2026-12-03-19-02/0052", "canal-C/5z9sla0NaA4/01"], // el índice a 0.3° (mediana; C también)
+  EL: ["propio-p4/sesion_p4_2026-12-03-19-02/0020", "canal-C/5z9sla0NaA4/02"], // a 4.7° (C: 3.7°)
+  ELLOS: ["uaemex-01/01174", "canal-C/5z9sla0NaA4/04"], // a 5.6° (C: 7°, con la forma de la D: su índice sale doblado)
   USTEDES: ["uaemex-03/03178"], // a 3.1°
   NOSOTROS: ["uaemex-09/09176"], // la tabla da todo el arco; la foto, solo el tiempo
 };

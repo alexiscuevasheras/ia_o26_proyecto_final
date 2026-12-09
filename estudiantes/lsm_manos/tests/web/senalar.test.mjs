@@ -146,6 +146,20 @@ test("la tabla solo corrige clips de un origen con que se probó", () => {
   assert.equal(S.entradaDeTabla("OREJAS", undefined), null);
 });
 
+test("del canal C solo se corrigen los clips medidos que hacen la seña de la entrada y pasan; el D no se probó", () => {
+  assert.deepEqual(S.ORIGENES_PROBADOS, ["canal-B"]);
+  for (const [glosa, corte] of [["TU", "01"], ["EL", "02"], ["ELLOS", "04"]]) {
+    assert.equal(S.entradaDeTabla(glosa, `canal-C/5z9sla0NaA4/${corte}`), TABLA_SENALAR[glosa], glosa);
+  }
+  // Otra forma de la seña (YO con la mano en Y, USTEDES con la palma arriba y ELLAS con la marca de mujer) o una
+  // corrección que no llega (ELLA: el señalar al lado no tiene ventana; NOSOTROS: la punta a 8.6 mm del pecho).
+  for (const [glosa, corte] of [["YO", "00"], ["ELLA", "03"], ["ELLAS", "05"], ["NOSOTROS", "06"], ["USTEDES", "07"]]) {
+    assert.equal(S.entradaDeTabla(glosa, `canal-C/5z9sla0NaA4/${corte}`), null, glosa);
+  }
+  assert.equal(S.entradaDeTabla("YO", "canal-C/tz4EH6uNSxY/05"), null); // otro clip del C: sin medir
+  assert.equal(S.entradaDeTabla("OREJAS", "canal-D/abc/00"), null);
+});
+
 // ---------- El avatar con clips sintéticos ----------
 
 const DATOS = datosSinteticos();
@@ -420,7 +434,7 @@ test("las rampas duran lo que pide el giro: la mano no gira mucho más rápido q
   // TU con el índice hacia atrás: hay que girar la mano ~180°. Sin alargar la rampa a lo que pide
   // VELOCIDAD_MAXIMA_GIRO, el giro se hacía en los 4 cuadros de la rampa mínima.
   const atras = ejes([0.2, 0, -1], [0, -1, 0]);
-  const datos = { ...DATOS, glosas: { TU: clipQueSostiene([-0.2, -0.08, 0.3], UNO, atras, { subir: 14, quieto: 16, origen: "canal-prueba/tu" }) } };
+  const datos = { ...DATOS, glosas: { TU: clipQueSostiene([-0.2, -0.08, 0.3], UNO, atras, { subir: 14, quieto: 16, origen: "canal-B/prueba/tu" }) } };
   const { avatar, cuadros } = dibujar(ACTIVAS_ORIGINALES, deClip("TU"), {}, { datos });
   const plan = planDe("TU", avatar);
   assert.ok(plan.fases[0].ventana[0] >= 10, `ventana ${plan.fases[0].ventana}`); // la rampa cabe en el clip
@@ -436,7 +450,7 @@ test("dentro de la ventana la palma mira siempre igual aunque MediaPipe la volte
   // Cada dos cuadros los datos voltean la palma (giro de 180° alrededor del índice): la tabla toma la palma promedio.
   const derecho = ejes([0, 1, 0], [0, 0, 1]);
   const volteado = ejes([0, 1, 0], [0, 0, -1]);
-  const datos = { ...DATOS, glosas: { EL: clipQueSostiene([-0.23, 0.11, 0.23], UNO, (i) => (i > 6 && i % 2 ? volteado : derecho), { origen: "canal-prueba/el" }) } };
+  const datos = { ...DATOS, glosas: { EL: clipQueSostiene([-0.23, 0.11, 0.23], UNO, (i) => (i > 6 && i % 2 ? volteado : derecho), { origen: "canal-B/prueba/el" }) } };
   const { avatar, cuadros } = dibujar(ACTIVAS_ORIGINALES, deClip("EL"), {}, { datos });
   const plan = planDe("EL", avatar);
   const palmas = cuadros.filter((c) => enTiempo(plan.fases[0].pesos, c.t) >= 0.99).map((c) => marcoMano(c.brazos[1].mano.puntos)[2]);
@@ -451,7 +465,7 @@ test("si al separar las manos una entra en la cabeza, la revisión del final la 
   const [wd, wi] = [sumar(nariz, [0, -0.15, 0.04]), sumar(nariz, [0, -0.15, 0.05])];
   const arriba = ejes([0, 1, 0], [0, 0, 1]);
   const cuadros = Array.from({ length: 12 }, () => cuadro(wd, colocar(UNO, arriba, wd), colocar(UNO, arriba, wi).map(espejo).map((q, j, m) => (j ? sumar(wi, restar(q, m[0])) : wi))));
-  const datos = { ...DATOS, glosas: { JUNTAS: { cuadros, origen: "canal-prueba/juntas" } } };
+  const datos = { ...DATOS, glosas: { JUNTAS: { cuadros, origen: "canal-B/prueba/juntas" } } };
   const radios = radiosDeMuestras(PALMA);
   // Sin los límites de la mano de N18: con ellos las manos (palma al frente, más allá del tope de
   // pronación) se giran y ya no se meten en la cabeza al separarlas, y aquí se prueba la revisión final.

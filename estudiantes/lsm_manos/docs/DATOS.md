@@ -213,15 +213,15 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
     del lado contrario se queda si la otra mano está cerca del centro del cuerpo (no se sabe cuál es cuál).
   - En el avatar, el clip del canal gana a los de ITESO, CONADIS y UAEMex, pero no a las grabaciones propias
     (`animaciones.PRIORIDAD`, decisión del equipo del 2026-12-07): 20 glosas que usaban ITESO pasan al canal.
-    Desde el 2026-12-08 (revisión de la integrante), si B y el canal C (P7) traen la misma glosa gana B
-    (`animaciones.PRIORIDAD_EN_CANAL`) y seis glosas tienen el clip fijado en `animaciones.CLIP_FIJO`, que gana a
-    cualquier prioridad. AYUDAR y CONSTRUIR vuelven a ITESO porque los clips de B no sirven: en AYUDAR MediaPipe ve la
-    mano izquierda en 31 % de los cuadros del clip (en ITESO, en todos), y en CONSTRUIR las muñecas recorren la mitad
-    que en ITESO (0.8 y 0.6 m contra 1.4 y 1.5 m). CARPINTERO usa el canal D (P8). PAPA, MAYO y PANTALÓN usan el
-    canal C, y BLUSA también sale del C porque se quitó de B. Un clip fijado de B o de C se usa entero, sin el recorte
-    del reposo (`sin_reposo_largo`, pensado para los videos de ITESO de 5 s), porque su corte ya es la seña
-    (`animaciones.CANALES_CORTADOS_A_LA_SENA`). El D no, porque su corte trae 1.2 s de reposo al inicio. Los clips del
-    canal que no están fijados se siguen recortando.
+    Desde el 2026-12-08 (revisión de la integrante) el canal C (P7) va antes que B y que las grabaciones propias (ver
+    «Prioridad de los clips del avatar», al final) y siete glosas tienen el clip fijado en `animaciones.CLIP_FIJO`,
+    que gana a cualquier prioridad. AYUDAR y CONSTRUIR vuelven a ITESO porque los clips de B no sirven: en AYUDAR
+    MediaPipe ve la mano izquierda en 31 % de los cuadros del clip (en ITESO, en todos), y en CONSTRUIR las muñecas
+    recorren la mitad que en ITESO (0.8 y 0.6 m contra 1.4 y 1.5 m). CARPINTERO usa el canal D (P8). PAPA, MAYO y
+    PANTALÓN usan el canal C, y BLUSA también sale del C porque se quitó de B. Un clip fijado de B o de C se usa
+    entero, sin el recorte del reposo (`sin_reposo_largo`, pensado para los videos de ITESO de 5 s), porque su corte
+    ya es la seña (`animaciones.CANALES_CORTADOS_A_LA_SENA`). El D no, porque su corte trae 1.2 s de reposo al inicio.
+    Los clips del canal que no están fijados se siguen recortando.
   - Resultado: en los pronombres queda solo la mano derecha (69–91 % de los cuadros; antes había dos manos en
     hasta 87 %), y las señas del cuerpo pierden sus segundas manos falsas. NOSOTROS se queda con mano en 12 % de
     los cuadros (la mano va casi fuera del cuadro): no sirve para el avatar ni aporta para entrenar.
@@ -250,10 +250,10 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
   ANARANJADO y OREJAS). El archivo anterior era en realidad la extracción sin la limpieza de confusiones (igual,
   byte por byte, a `secuencias_canal_sin_limpiar.npz`): contra él cambian 64 señas, 298 cuadros (283 de la
   limpieza y 15 de `PEDAZO`).
-- Uso: para el avatar (prioridad 3: después de las grabaciones propias y antes que ITESO, CONADIS y UAEMex; dentro
-  del canal, antes que el C; ver arriba las glosas de `CLIP_FIJO`). Para que la página los use hay que regenerar
-  `modelos/animaciones.json` agregando `datos/secuencias_canal.npz` a `--secuencias`: es la extracción sin opciones,
-  ya limpia; no las `*_sin_limpiar.npz`. Una persona y una repetición
+- Uso: para el avatar (desde el 2026-12-08, después del canal C y de las grabaciones propias y antes que ITESO,
+  CONADIS, el corpus22 y UAEMex; ver «Prioridad de los clips del avatar» y arriba las glosas de `CLIP_FIJO`). Para
+  que la página los use hay que regenerar `modelos/animaciones.json` agregando `datos/secuencias_canal.npz` a
+  `--secuencias`: es la extracción sin opciones, ya limpia; no las `*_sin_limpiar.npz`. Una persona y una repetición
   por seña: no sirve para entrenar ni para evaluar el reconocimiento.
 - Reproducir: `yt-dlp --js-runtimes node -f 134 -o "datos/crudos/canal_lsm/%(id)s.%(ext)s" <url>` y luego
   `python -m lsm.palabras.extraer canal resultados/canal_lsm_anotaciones.json datos/secuencias_canal.npz` (con la limpieza
@@ -309,6 +309,17 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
 - Uso: **solo validación**, junto con T5 (`src/lsm/palabras/experimentos/validacion.py`, desde N20; decidido el
   2026-12-07). El LEEME del zip pide usarlo para una sola cosa (entrenar, validar o examinar), así que nunca
   entrena ni sirve de examen. Antes de esto solo se había usado para medir el modelo publicado.
+- Avatar (2026-12-08): la integrante lo puso con los datasets en la prioridad de los clips (`animaciones.PRIORIDAD`,
+  igual que ITESO y CONADIS). Sacar un clip para el avatar no toca la validación: no cambia el `.npz` ni lo que lee
+  `validacion.py`. El generador ya lo lee bien (su dataset `corpus22`, sus personas `corpus22-c22_01`…, su 16:9 y
+  c22_01 zurda, que se espeja), pero **hoy no da ningún clip**: solo trae los puntos de la imagen, no los 3D
+  («world») de las manos, y la forma de la mano del avatar sale de esos. Sin el filtro, sus clips salían con mano en
+  0 % de los cuadros (la página pone la mano relajada todo el clip), así que `candidatos_por_glosa` deja fuera los
+  clips sin puntos 3D (`tiene_forma_3d`; en los demás orígenes no quita ninguno). Tampoco ganaría hoy en ninguna de
+  sus 9 glosas: AYUDAR está fijada en ITESO, CASA la trae el canal B y las otras siete (COMO-PREGUNTA incluida, que
+  nadie del equipo grabó) el canal C. Para usarlo habría que armar la forma de la mano con los puntos de la imagen,
+  como ya se hace con las letras, y averiguar a cuántos cuadros por segundo se grabó (el corpus no lo dice; el
+  avatar lo reproduciría a 15).
 - Los zips y los puntos se quedan en `datos/crudos/corpus22/` y `datos/secuencias_corpus22.npz`, fuera de Git.
   Reproducir: bajar los dos zips de Zenodo, descomprimir las carpetas `Interprete_*/{ayudar,bien,casa,comer,el,`
   `gracias,tu,yo,como}` de `DataSet_5_SIGNERS.zip` en `datos/crudos/corpus22/zenodo/extraido/` y correr
@@ -415,33 +426,40 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
   - Resultado: ninguna seña tiene la mano dominante (la de la ranura derecha, en el `.npz` final) en menos de la
     mitad de los cuadros; las que menos, BAILAR (0.62: las manos van muy abajo, borrosas y en la orilla, y falta
     alguna en 20 de sus 39 cuadros), LEER (0.64), ESPOSO (0.72) y COMER (0.73: la mano entra tarde).
-- Uso: para el avatar, con la prioridad del canal (dataset `canal`, persona `canal-C`). Si B trae la misma glosa, gana
-  B (`animaciones.PRIORIDAD_EN_CANAL`; decisión de la integrante, 2026-12-08: los cortes de B los revisó antes). Así,
-  C llena las glosas que B no tiene: con los `.npz` del 2026-12-08, ADULTO, ESPOSO, BEBE y LLORAR (antes salían de
-  fotos de UAEMex) y BLUSA (quitada de B); TIO sigue saliendo de B. Además, `animaciones.CLIP_FIJO` fija tres glosas
-  en clips de C, por encima de cualquier prioridad:
+- Uso: para el avatar, antes que cualquier otro origen (persona `canal-C` en `animaciones.PRIORIDAD`; decisión de la
+  integrante, 2026-12-08, ver «Prioridad de los clips del avatar»): si C trae la glosa, gana a las grabaciones propias
+  y al canal B. Con los `.npz` del 2026-12-08, C da 84 glosas: de sus 86, AYUDAR sigue fijada en ITESO y BUSCAR sigue
+  en B, porque su único clip de C no pasa el filtro de mano levantada (`MINIMO_ARRIBA`). Antes, con B antes que C y las
+  propias antes que los dos, C solo llenaba lo que no traían ni B ni las propias (ADULTO, ESPOSO, BEBE, LLORAR, BLUSA,
+  ORDENAR, CLARO, CALLAR y BORRAR). Además, `animaciones.CLIP_FIJO` fija cuatro glosas en clips de C: elige ese clip
+  entre los de C de la glosa, sin el filtro de mano levantada, y lo usa entero:
   - PAPA: la integrante pidió una sola mano, y las grabaciones propias levantaban las dos. Se eligió el short suelto
     (`Zav7eyTr6po/00`): la mano en P sube de abajo directo a la barbilla y la otra se queda abajo. MediaPipe la ve en un
     solo cuadro y la limpieza lo quita, así que en el avatar sale sin mano izquierda. El otro PAPÁ de C viene de la
     frase «Tengo papá»: empieza con la mano ya en el pecho y pone el índice en los labios. El de B
-    (`TzfEPqQtYFc/04`, el que ganaría sin fijar) también es de una mano, pero empieza donde acaba de deletrear la P, a
-    un lado de la cara, y la mano cruza de lado hasta la barbilla: ese movimiento viene del deletreo. Falta que la
-    integrante confirme entre los dos.
+    (`TzfEPqQtYFc/04`, el que ganaba sin fijar cuando B iba antes que C) también es de una mano, pero empieza donde
+    acaba de deletrear la P, a un lado de la cara, y la mano cruza de lado hasta la barbilla: ese movimiento viene del
+    deletreo. La integrante confirmó el short suelto de C (2026-12-08).
   - MAYO: la integrante pidió que gane la de C.
   - PANTALÓN: va fijado porque se hace a la altura de la cadera, y el filtro de mano levantada (`MINIMO_ARRIBA`,
     pensado para las fotos de UAEMex) lo quitaría. Se usa entero (19 cuadros): el recorte del reposo lo dejaba en 9,
     y en el avatar la mano izquierda no hacía la bajada.
-  Por eso, de los 25 cortes corregidos en la revisión, al avatar solo llega MAYO: las demás glosas corregidas salen
-  de B o de las grabaciones propias. De las 20 señas nuevas, B no tiene ORDENAR, CLARO, CALLAR ni BORRAR: al
-  regenerar el avatar con este `.npz` esas cuatro pueden salir de C (si no hay grabación propia); las demás las trae
-  B o una grabación propia. Antes de regenerarlo hay que ver CLARO y BORRAR en la página: CLARO tiene las dos manos
-  solo en 8 de sus 14 cuadros (MediaPipe ve una sola cuando se cruzan, cuadros 5–7, y el acomodo quita la de la
-  orilla en los 3 últimos) y BORRAR pierde la palma en 6 de 27 (filtro de piel); si se ven mal, dejarlas fuera o
-  fijar otro clip. AYUDAR sigue fijado en ITESO (`iteso-0/Ayudar/32`): comparados en los cuadros, el de ITESO
-  tiene la seña más completa (la A sobre la palma sube hasta la barbilla y regresa; las muñecas suben media anchura de
-  hombros) aunque MediaPipe pierde una mano en 6 de los 20 cuadros de la seña; el de C es más nítido (la A se ve en
-  todos los cuadros) pero el corte dura 0.6 s, el movimiento es corto y casi todo hacia la cámara, y la palma no se
-  ve en los 3 primeros cuadros. Para que la página lo use hay que agregar `datos/secuencias_canal_c.npz` a
+  - CORRER: la integrante la eligió sobre la de B, que se hace distinto.
+  Con la prioridad nueva, las glosas de los 25 cortes corregidos en la revisión ya salen de C (con B antes, solo
+  llegaba MAYO). Si C trae la glosa dos veces y los dos clips empatan en reposo y encuadre, el medoide no decide (los
+  dos suman la misma distancia y ganaba el primero del `.npz`): gana el short de una sola seña sobre el corte de una
+  frase o de un video con varias (`animaciones.CANALES_DE_SHORTS`, en `elegir_candidato`), como eligió la integrante
+  en PAPÁ. Así salen de su short los siete días (LUNES también, no del video de la semana), APRENDER, BEBE, ESPOSO,
+  FAMILIA, HERMANO, MUJER, NIÑO y NOS-VEMOS (el de la frase «mujer bonita» acaba borroso). El único empate que queda
+  es YO, con sus dos clips de videos con varias señas: decide el orden del `.npz` y sale la Y de los pronombres
+  (`5z9sla0NaA4/00`). MAMÁ sale de la frase porque su corte acaba en reposo. CLARO y BORRAR ya los vio la integrante
+  en la página (2026-12-08: se ven bien), aunque CLARO tiene las dos manos solo en 8 de sus 14 cuadros (MediaPipe ve
+  una sola cuando se cruzan, cuadros 5–7, y el acomodo quita la de la orilla en los 3 últimos) y BORRAR pierde la
+  palma en 6 de 27 (filtro de piel). AYUDAR sigue fijado en ITESO (`iteso-0/Ayudar/32`): comparados en los cuadros, el
+  de ITESO tiene la seña más completa (la A sobre la palma sube hasta la barbilla y regresa; las muñecas suben media
+  anchura de hombros) aunque MediaPipe pierde una mano en 6 de los 20 cuadros de la seña; el de C es más nítido (la A
+  se ve en todos los cuadros) pero el corte dura 0.6 s, el movimiento es corto y casi todo hacia la cámara, y la palma
+  no se ve en los 3 primeros cuadros. Para que la página lo use hay que agregar `datos/secuencias_canal_c.npz` a
   `--secuencias` al regenerar `modelos/animaciones.json`. Una persona y una muestra por aparición: no sirve para
   entrenar ni para evaluar el reconocimiento.
 - Reproducir: bajar cada short (`yt-dlp --js-runtimes node -f "bv*[ext=mp4]" -o "datos/crudos/canal_c/%(id)s.%(ext)s"
@@ -492,5 +510,39 @@ misma glosa puede tener variantes regionales distintas.
   sale igual), así que no se tapa; sin acercamiento (solo agregaba una mano en un cuadro); la limpieza de
   confusiones no cambia ningún cuadro. Revisado dibujando las manos sobre los cuadros.
 - **En el avatar:** `animaciones.CLIP_FIJO` fija CARPINTERO en este clip (antes estaba en `REPETICION_FIJA`; ahora
-  gana a cualquier otra fuente). Para usarlo hay que agregar `datos/secuencias_canal_d.npz` a `--secuencias`; sin él,
-  el generador avisa y decide la regla normal (el clip del canal B).
+  gana a cualquier otra fuente). En `animaciones.PRIORIDAD` el canal D va al final, debajo de UAEMex: solo entra por
+  `CLIP_FIJO` y por su cuenta no le gana a ningún otro origen. Para usarlo hay que agregar
+  `datos/secuencias_canal_d.npz` a `--secuencias`; sin él, el generador avisa y decide la regla normal (el clip del
+  canal B).
+
+## Prioridad de los clips del avatar
+
+`modelos/animaciones.json` toma cada glosa de un solo clip. Si varios orígenes traen la glosa, decide una sola tabla,
+`animaciones.PRIORIDAD` (orden de la integrante, 2026-12-08, al revisar la ronda 4 del avatar):
+
+1. Canal C (P7).
+2. Nuestras grabaciones (`propio`, con las sesiones p4 de la prueba final por el acuerdo B1: el avatar no entrena la
+   red).
+3. Canal B (P5).
+4. Datasets de video continuo, empatados: ITESO (P2), CONADIS (P3, solo en `CONADIS_EN_AVATAR`) y el corpus22 (P6,
+   que hoy no da clips porque no trae puntos 3D de las manos).
+5. UAEMex (P1, fotos sueltas).
+6. Canal D (P8): solo por `CLIP_FIJO`.
+
+Por encima de la tabla, `animaciones.CLIP_FIJO` fija el clip de siete glosas que la integrante eligió mirando el
+avatar (PAPA, MAYO, PANTALÓN y CORRER del C; AYUDAR y CONSTRUIR de ITESO; CARPINTERO del D). Con la misma prioridad
+deciden el reposo, el encuadre, el short de una sola seña (si quedan dos clips del C; ver P7) y el medoide. Antes
+(decisión del equipo, 2026-12-07) iban las propias, luego el canal (B antes que C), los datasets y UAEMex. Con el
+cambio, en la vista previa de la ronda 5 pasan al canal C 71 glosas: 42 que salían de B y 29 de grabaciones propias (4
+de ellas de p4). Las grabaciones propias quedan solo en BUENAS-TARDES y POR-FAVOR, pero siguen contando para
+`--min-glosas-propias`, que cuenta las glosas con grabación propia aunque gane otro clip.
+
+En la página, la tabla de señalar (`web/senalar.js`, N17) solo corrige los clips con que se midió
+(`ORIGENES_PROBADOS` y el campo `origenes` de cada entrada). Antes daba por medidos todos los canales y corregía
+también los del C sin haberlos medido; ahora del C solo corrige TU, EL y ELLOS, que pasan la prueba «con los datos de
+verdad» de `tests/web/senalar.test.mjs`. YO, ELLA, ELLAS, USTEDES y NOSOTROS del C salen como en el clip: YO (mano
+en Y), USTEDES (mano plana, palma arriba) y ELLAS (con la marca de mujer) se hacen con otra forma que la de la tabla,
+y en ELLA y NOSOTROS la corrección no llega (ELLA: el señalar al lado dura tres cuadros y no tiene ventana; NOSOTROS:
+la punta queda a 8.6 mm del pecho en la mediana). Sin la tabla, la punta de esos clips queda lejos del cuerpo
+(YO a ~3 cm del pecho, ELLA a ~16 cm de la barbilla): hay que enseñárselos a la integrante, y si los quiere como
+antes, fijar en `CLIP_FIJO` los clips del B (o la grabación propia de YO), que la tabla sí corrige.

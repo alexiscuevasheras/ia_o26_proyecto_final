@@ -268,37 +268,59 @@ def test_la_piel_tambien_se_reconoce_por_el_color_de_la_cara():
     assert fraccion_de_piel(blanca, mano, cara=(185, 135, 150)) == 0.0
 
 
-def test_el_canal_gana_a_los_datasets_pero_no_a_nuestras_grabaciones():
-    """Las señas del canal se cortaron y revisaron a mano: van antes que ITESO, CONADIS y UAEMex, pero
-    después de las grabaciones propias."""
+def test_el_canal_b_gana_a_los_datasets_pero_no_a_nuestras_grabaciones():
+    """Las señas del canal B se cortaron y revisaron a mano: van antes que ITESO, CONADIS y UAEMex, pero después de
+    las grabaciones propias."""
     import numpy as np
     from lsm.palabras import animaciones as an
-    assert an.PRIORIDAD["propio"] > an.PRIORIDAD["canal"] > max(an.PRIORIDAD[d] for d in ("iteso", "conadis", "uaemex"))
+    assert an.PRIORIDAD["propio"] > an.PRIORIDAD["canal-B"] > max(an.PRIORIDAD[d] for d in ("iteso", "conadis", "uaemex"))
     X = np.zeros(4)
-    canal = (an.PRIORIDAD["canal"], X, None, "canal-B/abc/00", 2, 0)
-    iteso = (an.PRIORIDAD["iteso"], X, None, "iteso-0/clip", 0, 3)
-    propio = (an.PRIORIDAD["propio"], X, None, "propio-p1/sesion", 2, 0)
+    canal = (an.prioridad_de("canal", "canal-B"), X, None, "canal-B/abc/00", 2, 0, 1)
+    iteso = (an.prioridad_de("iteso", "iteso-0"), X, None, "iteso-0/clip", 0, 3, 1)
+    propio = (an.prioridad_de("propio", "propio-p1"), X, None, "propio-p1/sesion", 2, 0, 1)
     assert an.elegir_candidato([iteso, canal])[3] == "canal-B/abc/00"
     assert an.elegir_candidato([iteso, canal, propio])[3] == "propio-p1/sesion"
 
 
-def test_dentro_del_canal_gana_b_y_c_llena_lo_que_b_no_tiene():
-    """Revisión de la integrante (2026-12-08): con la misma glosa en los canales B y C gana B (sus cortes los revisó
-    antes), aunque la de C acabe en reposo y la de B no. C llena las glosas que B no tiene (ADULTO, ESPOSO) y le gana a
-    ITESO y a UAEMex; lo propio sigue primero, y lo fijado (MAYO del C) gana a todo."""
+def test_el_canal_c_gana_a_todos_salvo_a_lo_fijado():
+    """Decisión de la integrante (2026-12-08, ronda 4): con la misma glosa, el canal C gana a nuestras grabaciones y al
+    canal B, aunque la de C no acabe en reposo y las otras sí. Lo fijado a mano (AYUDAR de ITESO) gana a todo."""
     import numpy as np
     from lsm.palabras import animaciones as an
     X = np.zeros(4)
-    b = (an.prioridad_de("canal", "canal-B"), X, None, "canal-B/abc/00", 0, 0)
-    c = (an.prioridad_de("canal", "canal-C"), X, None, "canal-C/xyz/00", 0, 2)
-    iteso = (an.prioridad_de("iteso", "iteso-0"), X, None, "iteso-0/clip", 0, 2)
-    uaemex = (an.prioridad_de("uaemex", "uaemex-01"), X, None, "uaemex-01/clip", 0, 2)
-    propio = (an.prioridad_de("propio", "propio-p1"), X, None, "propio-p1/sesion", 0, 0)
-    assert an.elegir_de_glosa("TIO", [c, iteso, b])[3] == "canal-B/abc/00"
+    b = (an.prioridad_de("canal", "canal-B"), X, None, "canal-B/abc/00", 0, 2, 1)
+    c = (an.prioridad_de("canal", "canal-C"), X, None, "canal-C/xyz/00", 0, 0, 1)
+    iteso = (an.prioridad_de("iteso", "iteso-0"), X, None, "iteso-0/clip", 0, 2, 1)
+    uaemex = (an.prioridad_de("uaemex", "uaemex-01"), X, None, "uaemex-01/clip", 0, 2, 1)
+    propio = (an.prioridad_de("propio", "propio-p1"), X, None, "propio-p1/sesion", 0, 2, 1)
+    assert an.elegir_de_glosa("TIO", [b, iteso, c])[3] == "canal-C/xyz/00"
+    assert an.elegir_de_glosa("TIO", [propio, c, b])[3] == "canal-C/xyz/00"
     assert an.elegir_de_glosa("ADULTO", [uaemex, c, iteso])[3] == "canal-C/xyz/00"
-    assert an.elegir_de_glosa("TIO", [c, b, propio])[3] == "propio-p1/sesion"
-    mayo_c = (an.prioridad_de("canal", "canal-C"), X, None, an.CLIP_FIJO["MAYO"], 0, 0)
+    assert an.elegir_de_glosa("TIO", [b, propio])[3] == "propio-p1/sesion", "sin C, lo propio sigue antes que B"
+    ayudar = (an.prioridad_de("iteso", "iteso-0"), X, None, an.CLIP_FIJO["AYUDAR"], 1, 0, 1)
+    assert an.elegir_de_glosa("AYUDAR", [c, propio, ayudar])[3] == "iteso-0/Ayudar/32"
+    mayo_c = (an.prioridad_de("canal", "canal-C"), X, None, an.CLIP_FIJO["MAYO"], 0, 0, 1)
     assert an.elegir_de_glosa("MAYO", [b, propio, mayo_c])[3] == an.CLIP_FIJO["MAYO"]
+
+
+def test_con_dos_clips_empatados_gana_el_short_de_una_sola_sena():
+    """Con dos clips, el medoide no decide (los dos suman la misma distancia) y ganaba el primero del .npz. Gana el
+    short de una sola seña sobre el corte de una frase o de un video con varias (NOS-VEMOS); si los dos son iguales en
+    eso, el primero. El reposo y el encuadre deciden antes, y con tres o más decide el medoide."""
+    import numpy as np
+    from lsm.palabras import animaciones as an
+    X = np.zeros(4)
+    c = an.prioridad_de("canal", "canal-C")
+    frase = (c, X, None, "canal-C/xIKfIFwDONM/02", 0, 0, 3)
+    suelto = (c, X + 1, None, "canal-C/VZggrzI0n4I/00", 0, 0, 1)
+    assert an.elegir_candidato([frase, suelto])[3] == "canal-C/VZggrzI0n4I/00"
+    assert an.elegir_candidato([suelto, frase])[3] == "canal-C/VZggrzI0n4I/00"
+    otra_frase = (c, X + 1, None, "canal-C/tz4EH6uNSxY/05", 0, 0, 9)
+    assert an.elegir_candidato([frase, otra_frase])[3] == "canal-C/xIKfIFwDONM/02", "los dos de varias: el primero"
+    frase_en_reposo = (c, X, None, "canal-C/tz4EH6uNSxY/02", 0, 1, 9)  # MAMÁ: el corte de la frase acaba en reposo
+    assert an.elegir_candidato([suelto, frase_en_reposo])[3] == "canal-C/tz4EH6uNSxY/02"
+    tres = [(c, np.full(4, v), None, f"canal-C/v{k}/00", 0, 0, n) for k, (v, n) in enumerate([(0, 1), (1, 5), (3, 1)])]
+    assert an.elegir_candidato(tres)[3] == "canal-C/v1/00", "con tres, el medoide aunque venga de un video con varias"
 
 
 def test_el_acercamiento_solo_agrega_manos_nuevas_hasta_dos():
