@@ -302,3 +302,10 @@ para el intento 20 y los reposos entre las parejas. Una captura con manos y
 torso visibles, reposo al principio y al final y tiempos anotados permitiría
 separar pérdidas de detección, falsos inicios y fusiones. Repetir después con
 otras personas y el modelo oficial congelado. B6 sigue abierta.
+
+Revisión posterior del intento 20: el segundo segmento sí cerró; una detección
+de mano de un solo cuadro abrió un tercero a 272 ms del final del archivo.
+El candidato acabó con dos de los cinco cuadros de reposo contados. El detalle
+de las cinco parejas y los límites de esta conclusión están en
+`B6_INTENTO20.md`, con evidencia en `resultados/b6_p1_parejas_inspeccion_20261209.json`.
+No se cambia el criterio ni se adopta el candidato por esta explicación.
