@@ -33,11 +33,11 @@ personas que el modelo no vio.**
    (1.22) y, como en u = 0.3 responde al 39.9 % (la regla pide 40 %), la regla da umbral 0 y la
    página usa su 0.3 de respaldo (`web/en_vivo.js`). En la página no cambia nada.
 
-> Estado: en desarrollo. P9 alcanza 30.9 % en la confirmación UAEMex 07–09; la prueba final sigue
-> pendiente. Los números de este README salen de `resultados/*.json`. P1–P3 y
-> P5–P10 están corridos; N3 amplió P4 con sesiones propias de p1 y p2, aunque solo son dos
-> personas y las repeticiones de cada glosa se grabaron seguidas. La prueba
-> final con las personas reservadas y las evaluaciones humanas siguen pendientes.
+> Estado: entrega (2026-12-09). Los números de este README salen de `resultados/*.json`. La demo pública
+> ya trae el código y el avatar de esta entrega, pero su modelo de palabras todavía es el publicado el
+> 2 de diciembre (P9 + ITESO, sin CICESE): el de N16 no llegó a publicarse y el de N25 (receta A de P18,
+> reentrenado también con p5–p9) se está entrenando. La prueba final (B1) se abre una sola vez con el
+> modelo que quede publicado; mientras no exista `resultados/b1_prueba_final.json`, no hay número de prueba final.
 
 ## Cómo correrlo
 
