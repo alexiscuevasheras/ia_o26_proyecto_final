@@ -62,6 +62,28 @@ def test_el_manifiesto_del_canal_c_dice_carpeta_volteo_y_limpieza():
     assert len({m.ident for m in muestras}) == len(muestras)
 
 
+@pytest.mark.parametrize("manifiesto", [MANIFIESTO, MANIFIESTO_C, MANIFIESTO_D], ids=["B", "C", "D"])
+def test_las_descartadas_dicen_por_que_y_no_se_extraen(manifiesto):
+    """Una seña descartada queda anotada (glosa, texto del letrero y motivo) y ya no sale como muestra."""
+    datos = json.loads(manifiesto.read_text())
+    for v in datos["videos"]:
+        senas = {(s["glosa"], s["texto"]) for s in v["senas"]}
+        for x in v.get("descartadas", ()):
+            assert set(x) == {"glosa", "texto", "motivo"} and x["motivo"].strip(), (v["id"], x)
+            assert (x["glosa"], x["texto"]) not in senas, (v["id"], x)
+
+
+def test_blusa_y_pantalon_salen_del_canal_c():
+    """Revisión de la integrante (2026-12-08): BLUSA se hace distinto en B y PANTALÓN se queda la de C; en B quedan
+    como descartadas y no hay otra en B que les gane a las de C en el avatar."""
+    b = json.loads(MANIFIESTO.read_text())
+    c = json.loads(MANIFIESTO_C.read_text())
+    for glosa in ("BLUSA", "PANTALON"):
+        assert not any(s["glosa"] == glosa for v in b["videos"] for s in v["senas"]), glosa
+        assert any(x["glosa"] == glosa for v in b["videos"] for x in v.get("descartadas", ())), glosa
+        assert any(s["glosa"] == glosa for v in c["videos"] for s in v["senas"]), glosa
+
+
 def test_una_muestra_por_sena_con_su_tramo(tmp_path):
     manifiesto = tmp_path / "m.json"
     manifiesto.write_text(json.dumps({"videos": [{"id": "abc", "url": "https://x/abc", "interprete": "B", "senas": [
@@ -258,6 +280,25 @@ def test_el_canal_gana_a_los_datasets_pero_no_a_nuestras_grabaciones():
     propio = (an.PRIORIDAD["propio"], X, None, "propio-p1/sesion", 2, 0)
     assert an.elegir_candidato([iteso, canal])[3] == "canal-B/abc/00"
     assert an.elegir_candidato([iteso, canal, propio])[3] == "propio-p1/sesion"
+
+
+def test_dentro_del_canal_gana_b_y_c_llena_lo_que_b_no_tiene():
+    """Revisión de la integrante (2026-12-08): con la misma glosa en los canales B y C gana B (sus cortes los revisó
+    antes), aunque la de C acabe en reposo y la de B no. C llena las glosas que B no tiene (ADULTO, ESPOSO) y le gana a
+    ITESO y a UAEMex; lo propio sigue primero, y lo fijado (MAYO del C) gana a todo."""
+    import numpy as np
+    from lsm.palabras import animaciones as an
+    X = np.zeros(4)
+    b = (an.prioridad_de("canal", "canal-B"), X, None, "canal-B/abc/00", 0, 0)
+    c = (an.prioridad_de("canal", "canal-C"), X, None, "canal-C/xyz/00", 0, 2)
+    iteso = (an.prioridad_de("iteso", "iteso-0"), X, None, "iteso-0/clip", 0, 2)
+    uaemex = (an.prioridad_de("uaemex", "uaemex-01"), X, None, "uaemex-01/clip", 0, 2)
+    propio = (an.prioridad_de("propio", "propio-p1"), X, None, "propio-p1/sesion", 0, 0)
+    assert an.elegir_de_glosa("TIO", [c, iteso, b])[3] == "canal-B/abc/00"
+    assert an.elegir_de_glosa("ADULTO", [uaemex, c, iteso])[3] == "canal-C/xyz/00"
+    assert an.elegir_de_glosa("TIO", [c, b, propio])[3] == "propio-p1/sesion"
+    mayo_c = (an.prioridad_de("canal", "canal-C"), X, None, an.CLIP_FIJO["MAYO"], 0, 0)
+    assert an.elegir_de_glosa("MAYO", [b, propio, mayo_c])[3] == an.CLIP_FIJO["MAYO"]
 
 
 def test_el_acercamiento_solo_agrega_manos_nuevas_hasta_dos():

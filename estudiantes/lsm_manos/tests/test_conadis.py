@@ -80,14 +80,11 @@ def test_buenas_tardes_usa_la_repeticion_de_uaemex_mas_parecida_a_la_sena():
 
 
 def test_la_repeticion_fijada_solo_decide_dentro_de_su_dataset():
-    """PAPA fija una repetición propia y CARPINTERO el clip del canal D: las otras del mismo dataset se descartan,
-    las de otros datasets no (la prioridad entre datasets no cambia)."""
+    """BUENAS-TARDES fija una repetición de UAEMex: las otras de UAEMex se descartan, las de otros datasets no (una
+    grabación propia sigue ganando). PAPA y CARPINTERO pasaron a CLIP_FIJO (test_animaciones.py)."""
     from lsm.palabras.animaciones import no_es_la_fijada
-    assert REPETICION_FIJA["PAPA"] == "propio-p1/sesion_p1_2026-12-02-00-35/0016"
-    assert REPETICION_FIJA["CARPINTERO"] == "canal-D/bDt77K_llS8/00"
-    assert no_es_la_fijada("PAPA", "propio", "propio-p1/sesion_p1_2026-12-02-00-35/0034")
-    assert not no_es_la_fijada("PAPA", "propio", "propio-p1/sesion_p1_2026-12-02-00-35/0016")
-    assert not no_es_la_fijada("PAPA", "uaemex", "uaemex-03/03100")
-    assert no_es_la_fijada("CARPINTERO", "canal", "canal-B/-xWV7RdmP9I/01")
-    assert not no_es_la_fijada("CARPINTERO", "canal", "canal-D/bDt77K_llS8/00")
+    assert set(REPETICION_FIJA) == {"BUENAS-TARDES"}
+    assert no_es_la_fijada("BUENAS-TARDES", "uaemex", "uaemex-10/10002")
+    assert not no_es_la_fijada("BUENAS-TARDES", "uaemex", "uaemex-06/06002")
+    assert not no_es_la_fijada("BUENAS-TARDES", "propio", "propio-p4/sesion_p4_2026-12-03-19-02/0012")
     assert not no_es_la_fijada("MAMA", "propio", "propio-p1/x/0001")

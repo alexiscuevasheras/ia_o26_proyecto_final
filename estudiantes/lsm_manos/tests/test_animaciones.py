@@ -132,6 +132,99 @@ def test_no_exporta_si_faltan_grabaciones_propias():
         an.exigir_cobertura_propia(glosas, 2)
 
 
+def test_una_glosa_propia_fijada_a_otro_clip_sigue_contando_como_cubierta():
+    """PAPA y MAYO usan el canal C por CLIP_FIJO, pero su sesión propia sí se pasó: --min-glosas-propias no debe fallar."""
+    glosas = {"YO": {"origen": "propio-p1/sesion/1"}, "PAPA": {"origen": an.CLIP_FIJO["PAPA"]}}
+    candidatos = {"YO": [(None, None, None, "propio-p1/sesion/1", 0, 0)],
+                  "PAPA": [(None, None, None, "propio-p1/sesion/16", 0, 0), (None, None, None, an.CLIP_FIJO["PAPA"], 0, 0)]}
+    an.exigir_cobertura_propia(glosas, 2, candidatos)
+    import pytest
+    with pytest.raises(ValueError, match="propias: 1; se requieren 2"):
+        an.exigir_cobertura_propia(glosas, 2)
+
+
+def test_los_clips_fijados_son_los_que_eligio_la_integrante():
+    """Revisiones del 2026-12-08: PAPÁ con una sola mano (canal C), MAYO y PANTALÓN del canal C, AYUDAR y CONSTRUIR de
+    ITESO (los del canal B no sirven), CARPINTERO del canal D y CORRER del canal C."""
+    assert an.CLIP_FIJO == {
+        "PAPA": "canal-C/Zav7eyTr6po/00", "MAYO": "canal-C/dkLoFfU4uio/00", "PANTALON": "canal-C/_cxw20l5pz0/02",
+        "AYUDAR": "iteso-0/Ayudar/32", "CONSTRUIR": "iteso-1/Construir/2_1", "CARPINTERO": "canal-D/bDt77K_llS8/00",
+        "CORRER": "canal-C/SDySXhAhJTA/00"}
+    assert not set(an.CLIP_FIJO) & set(an.REPETICION_FIJA), "cada glosa se fija de una sola forma"
+
+
+def test_el_clip_fijo_gana_aunque_otra_fuente_tenga_mas_prioridad():
+    """CLIP_FIJO le gana incluso a una grabación propia. Si el clip fijado no está entre las candidatas (no se pasó
+    su .npz), decide la regla normal y clips_fijos_faltantes lo reporta para el aviso."""
+    X = np.zeros((16, 3))
+    propia = (an.prioridad_de("propio", "propio-p1"), X, None, "propio-p1/sesion/0016", 0, 2)
+    papa_c = (an.prioridad_de("canal", "canal-C"), X, None, an.CLIP_FIJO["PAPA"], 1, 0)
+    otra_c = (an.prioridad_de("canal", "canal-C"), X, None, "canal-C/tz4EH6uNSxY/01", 0, 2)
+    assert an.elegir_de_glosa("PAPA", [propia, otra_c, papa_c])[3] == an.CLIP_FIJO["PAPA"]
+    assert an.elegir_de_glosa("PAPA", [propia, otra_c])[3] == "propio-p1/sesion/0016"
+    assert an.elegir_de_glosa("MAMA", [papa_c, propia])[3] == "propio-p1/sesion/0016", "sin fijar decide la prioridad"
+    assert an.clips_fijos_faltantes({"PAPA": [propia, otra_c], "MAMA": [propia]}) == [("PAPA", an.CLIP_FIJO["PAPA"])]
+    assert an.clips_fijos_faltantes({"PAPA": [otra_c, papa_c]}) == []
+
+
+def _candidatos_falsos(monkeypatch, filas, F=10):
+    """candidatos_por_glosa sobre un .npz falso. `filas` = [(dataset, persona, clase, ident, altura)]: F cuadros por
+    seña con las dos manos siempre `altura` bajo el centro (centro 0 y escala 1: 1.5 queda más abajo que ARRIBA)."""
+    n = len(filas)
+    manos = np.full((n * F, 2, 21, 3), 0.5)
+    manos[..., 1] = np.repeat([f[4] for f in filas], F)[:, None, None]
+    z = {"cuerpo": np.zeros((n * F, 33, 4)), "manos": manos, "cuerpo_3d": np.zeros((n * F, 33, 3)),
+         "manos_3d": np.full((n * F, 2, 21, 3), np.nan), "inicio": np.arange(n + 1) * F, "aspecto": np.ones(n),
+         "dataset": np.array([f[0] for f in filas]), "persona": np.array([f[1] for f in filas]),
+         "clase": np.array([f[2] for f in filas]), "ident": np.array([f[3] for f in filas])}
+    sin_cambio = lambda cuerpo, m, aspecto, respaldo=None: (
+        m, np.zeros(2), 1.0, np.where(np.isfinite(m[:, :, 0, 0]), np.array([0, 1]), -1))
+    monkeypatch.setattr(an, "leer_secuencias", lambda ruta: z)
+    monkeypatch.setattr(an, "leer_vocabulario", dict)
+    monkeypatch.setattr(an, "dominancia_por_persona", lambda z, personas, respaldo: {p: 1 for p in personas})
+    monkeypatch.setattr(an, "con_lado_de_la_pose", sin_cambio)
+    monkeypatch.setattr(an, "preparar_sena", sin_cambio)
+    monkeypatch.setattr(an, "sin_mano_ajena", lambda cuerpo, m: m)
+    monkeypatch.setattr(an, "secuencia", lambda *args, **kwargs: np.zeros((16, 4)))
+    return an.candidatos_por_glosa(["falso.npz"])
+
+
+def test_un_clip_fijado_entra_aunque_la_mano_no_se_levante(monkeypatch):
+    """PANTALÓN se hace a la altura de la cadera: el filtro de mano levantada (MINIMO_ARRIBA) lo quitaba. Fijado entra;
+    otro igual de abajo y sin fijar se sigue quitando."""
+    assert an.CLIP_FIJO["PANTALON"] == "canal-C/_cxw20l5pz0/02"
+    candidatos = _candidatos_falsos(monkeypatch, [("canal", "C", "PANTALON", "_cxw20l5pz0/02", 1.5),
+                                                  ("canal", "C", "FALDA", "otro/00", 1.5)])
+    assert [c[3] for c in candidatos["PANTALON"]] == ["canal-C/_cxw20l5pz0/02"]
+    assert "FALDA" not in candidatos
+
+
+def test_un_clip_fijado_de_conadis_entra_aunque_no_este_en_conadis_en_avatar(monkeypatch):
+    """El filtro de CONADIS (solo las glosas de CONADIS_EN_AVATAR) tampoco quita un clip fijado; uno sin fijar, sí."""
+    monkeypatch.setitem(an.CLIP_FIJO, "HOLA", "conadis-1/hola/00")
+    assert "HOLA" not in an.CONADIS_EN_AVATAR and "ADIOS" not in an.CONADIS_EN_AVATAR
+    candidatos = _candidatos_falsos(monkeypatch, [("conadis", "1", "HOLA", "hola/00", 0.5),
+                                                  ("conadis", "1", "ADIOS", "adios/00", 0.5)])
+    assert [c[3] for c in candidatos["HOLA"]] == ["conadis-1/hola/00"]
+    assert "ADIOS" not in candidatos
+
+
+def test_un_clip_fijado_de_los_canales_b_o_c_se_usa_entero(monkeypatch):
+    """PANTALÓN acaba con las manos en la cadera: sin_reposo_largo le quitaba la bajada. Un clip fijado del B o del C ya
+    viene cortado a la seña y se usa entero; el D (CARPINTERO trae 1.2 s de reposo), ITESO y los no fijados se recortan."""
+    candidatos = _candidatos_falsos(monkeypatch, [("canal", "C", "PANTALON", "_cxw20l5pz0/02", 1.5),
+                                                  ("canal", "D", "CARPINTERO", "bDt77K_llS8/00", 0.5),
+                                                  ("canal", "C", "FALDA", "otro/00", 0.5)])
+    entero = {glosa: lista[0][2][-1] for glosa, lista in candidatos.items()}
+    assert entero == {"PANTALON": True, "CARPINTERO": False, "FALDA": False}
+    # Las manos arriba los primeros 4 cuadros y abajo los otros 10: recortado quedan 4 + 3 de margen; entero, los 14.
+    manos = np.full((14, 2, 21, 3), 0.5)
+    manos[4:, :, :, 1] = 1.5
+    manos_3d = np.full((14, 2, 21, 3), np.nan)
+    assert len(an.clip_de_muestra(manos, manos_3d, np.zeros(2), 1.0, False, "canal")) == 7
+    assert len(an.clip_de_muestra(manos, manos_3d, np.zeros(2), 1.0, False, "canal", True)) == 14
+
+
 def test_remuestrear_manos_gira_la_mano_sin_encogerla():
     rng = np.random.default_rng(0)
     mano = rng.normal(size=(21, 3)) * 0.03
