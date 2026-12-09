@@ -242,7 +242,7 @@ para las palabras. Cada fila apunta a dónde está la evidencia.
 | 4 · Modelo simple | Antes de la GRU, P1 midió logística (0.114), SVM (0.105), red densa (0.105) y kNN (0.069); la GRU sola, 0.146 | P1 | ✅ |
 | 5 · Analizar el error | Qué parte de la entrada importa (P2), personas conocidas contra nuevas (P6), manos perdidas por MediaPipe (P7), curvas de error y de aprendizaje | P2, P6, P7 | ✅ |
 | 6 · Cambiar una cosa | Un cambio a la vez contra su referencia, con la misma validación. P9 eligió con las personas 01–06 y confirmó una sola vez con las 07–09 (0.211 → 0.309). P14 (CICESE) pasó: 0.173 → 0.427 en T5, p = 0.010. P15 (canal) no pasó: 0.427 → 0.468, p = 0.44 | P8–P15, `resultados/p14_cicese.json`, `resultados/p15_canal.json` | ✅ |
-| 7 · Cerrar | Fijar todo, volver a entrenar con entrenamiento + validación (sin reservas) y abrir la prueba una sola vez | `src/lsm/palabras/experimentos/p9_prueba_final.py` (exige `--ejecutar-final`) | pendiente (B1) |
+| 7 · Cerrar | Fijar todo, volver a entrenar con entrenamiento + validación (sin reservas) y abrir la prueba una sola vez | `src/lsm/palabras/experimentos/b1_prueba_final.py`: mide el `palabras.json` publicado, sin entrenar, en UAEMex 10 y 11, la sesión de webcam de p4 del 3 de diciembre y D1 18 y 20; exige `--ejecutar-final`, que el modelo sea el publicado y no sobrescribe | pendiente (B1) |
 
 **Reservas.** El umbral del «no sé» (0.30) se eligió con las personas 01–09, las mismas con que
 se reporta P5; la receta pide elegirlo en una parte de la validación y reportarlo en otra. B3 lo
