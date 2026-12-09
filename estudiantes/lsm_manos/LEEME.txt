@@ -5,6 +5,19 @@ Escrito el 2026-11-25. Si eres un agente (Claude Code u otro): lee este archivo 
 tocar nada; aquí está todo el contexto que no se deduce del código. Si algo de aquí contradice el
 README del repo del curso (../../README.md) o herramientas/revisar.py, manda el repo del curso.
 
+Avance Bernardo 2026-12-09 — B6 y B3 (no cerradas):
+  - B6: candidato experimental de máximo de cinco segundos en lugar de 150 cuadros.
+    En la captura existente conserva 20 extras individuales y 0/20 secuencias exactas;
+    no se activa en la página. El veto con Pose tampoco mejora los conteos.
+    Esperar 200 ms de ausencia reduce extras 20→9 y parejas incorrectas 4→2,
+    pero deja 4 intentos abiertos frente a 3: falla la regla y no se adopta.
+    Evidencia y limitaciones en docs/B6_CAMARA.md.
+  - B3: el formulario admite versión declarada del modelo y adaptación previa;
+    el analizador conserva intentos fallidos, registra huellas y avisa por datos
+    desconocidos o fases incompletas. El piloto p1 da 0/15 top-1, cobertura 10/15
+    y exactitud respondida 0/10, sin fase después ni modelo identificado.
+    Falta N4 completo; ver docs/B3_TRAZABILIDAD.md. No se modifica el umbral.
+
 --------------------------------------------------------------------------
 0. QUÉ ES ESTO, EN UNA FRASE
 --------------------------------------------------------------------------
@@ -80,7 +93,7 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
     datos/secuencias_cicese.npz      73 MB   puntos del CICESE (N16; el modelo de la página lo usa)
     modelos/palabras.json          6.4 MB   ensamble de palabras de P9 en float16 (UAEMex con 3 extracciones,
                                              ITESO y el CICESE desde N16; 280 glosas)
-    modelos/animaciones.json        8.8 MB   clips del avatar (263 glosas + 21 letras)
+    modelos/animaciones.json        8.5 MB   clips del avatar (280 glosas + 21 letras)
     modelos/pesos.json              1.0 MB   red de letras
     modelos/hand_landmarker.task    7.5 MB   detector de MediaPipe (también se baja, ver abajo)
     modelos/pose_landmarker_full.task 9.0 MB detector de MediaPipe (también se baja, ver abajo)
@@ -98,6 +111,8 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
     33e66becc4242915  modelos/palabras.json            6,371,766 bytes (el mismo con umbral 0.0, antes del 2026-12-02)
     14c39d20441e0ba9  modelos/palabras.json           24,611,714 bytes (P9 original, si se reentrena)
     08413a9dc836f1be  modelos/palabras_solo_uaemex.json 23,318,145 bytes (P9 sin ITESO, 2026-11-29)
+    c4a974f601c9e81d  modelos/animaciones.json         8,483,806 bytes (canales B–F, propias y p5–p9, prioridad nueva,
+                                                                         2026-12-09; ver resultados/animaciones_2026-12-09_origenes.json)
     d081e13767e4d78e  modelos/animaciones.json         8,655,669 bytes (grabaciones propias y slerp, 2026-12-03)
     57f7a5d79c761933  modelos/animaciones.json         8,765,359 bytes (la anterior, 2026-11-28)
     b04b3006304726b0  modelos/pesos.json               1,045,360 bytes
@@ -440,6 +455,15 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
      glosas y añadió ese JSON al conjunto de datos propios compartido en Drive. Los archivos de
      datos/ están ignorados por Git y la sesión se compartió por Drive, así que el archivo grabado
      y esa aportación al material de entrenamiento no aparecen como archivos en sus commits.
+     Avance del 2026-12-07: Bernardo tiene siete sesiones p1 (380 repeticiones de 38 glosas).
+     Sus dos tandas del 5 de diciembre suman 110 repeticiones de 11 glosas, pasaron
+     `revisar_sesion` sin cortes por tiempo y ya están en el Drive con SHA-256 idéntico al local.
+     Con las cinco sesiones p2 que están locales (270), `datos/secuencias_propias.npz` se
+     regeneró con 650 repeticiones de dos personas, sin p4. El NPZ anterior, que contenía
+     una sesión p4 reservada y alias viejos `p3t*`, se apartó en `datos/no_usar/`.
+     La revisión reproducible y las huellas están en `resultados/revision_propios_p1_dic05.json`.
+     El modelo publicado todavía no usa este NPZ. A Bernardo solo le falta COMO-PREGUNTA
+     de la lista T5 de 39 glosas.
      Los resultados versionados de P1 y P4 muestran el piloto hecho después con p1 y p2; Nadia
      registró que corrió esos experimentos con el modelo de P8. No atribuir a este piloto una
      evaluación del modelo final de P9 ni una mejora sobre las 280 glosas.

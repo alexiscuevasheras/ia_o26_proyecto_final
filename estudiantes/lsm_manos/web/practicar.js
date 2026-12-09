@@ -21,12 +21,14 @@ async function leerJSON(ruta) {
   return r.json();
 }
 
+/** Las animaciones y su dirección completa (el worker del avatar las lee él mismo de ahí; N18, Parte 8). */
 async function cargarAnimaciones() {
+  const con = async (ruta) => ({ datos: await leerJSON(ruta), fuente: new URL(ruta, location.href).href });
   try {
-    return await leerJSON(ANIMACIONES);
+    return await con(ANIMACIONES);
   } catch {
     $("aviso-sintetico").hidden = false;
-    return leerJSON(ANIMACIONES_PRUEBA);
+    return con(ANIMACIONES_PRUEBA);
   }
 }
 
@@ -246,10 +248,13 @@ export function crearPractica({ traductor, adaptacion, vocabulario, camaraEncend
   }
 
   async function preparar() {
-    animaciones = await cargarAnimaciones();
+    const { datos, fuente } = await cargarAnimaciones();
+    animaciones = datos;
     const { crearAvatar } = await import("./avatar.js");
-    avatar = crearAvatar($("avatar"), animaciones, {});
-    sesion = new SesionDePractica(glosasPracticables(traductor.modelo.glosas, avatar.glosasDisponibles, vocabulario));
+    avatar = await crearAvatar($("avatar"), animaciones, {}, { fuente, orden: [] });
+    const practicables = glosasPracticables(traductor.modelo.glosas, avatar.glosasDisponibles, vocabulario);
+    sesion = new SesionDePractica(practicables);
+    avatar.prepararGlosas(practicables.map((p) => p.glosa)); // (N18, Parte 8: las de la práctica, en segundo plano)
     llenarSelect();
     $("palabra").addEventListener("change", (e) => {
       sesion.elegir(e.target.value);

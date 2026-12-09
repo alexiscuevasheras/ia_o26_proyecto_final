@@ -216,6 +216,15 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
     del lado contrario se queda si la otra mano está cerca del centro del cuerpo (no se sabe cuál es cuál).
   - En el avatar, el clip del canal gana a los de ITESO, CONADIS y UAEMex, pero no a las grabaciones propias
     (`animaciones.PRIORIDAD`, decisión del equipo del 2026-12-07): 20 glosas que usaban ITESO pasan al canal.
+    Desde el 2026-12-08 (revisión de la integrante) el canal C (P7) va antes que B y que las grabaciones propias (ver
+    «Prioridad de los clips del avatar», al final) y siete glosas tienen el clip fijado en `animaciones.CLIP_FIJO`,
+    que gana a cualquier prioridad. AYUDAR y CONSTRUIR vuelven a ITESO porque los clips de B no sirven: en AYUDAR
+    MediaPipe ve la mano izquierda en 31 % de los cuadros del clip (en ITESO, en todos), y en CONSTRUIR las muñecas
+    recorren la mitad que en ITESO (0.8 y 0.6 m contra 1.4 y 1.5 m). CARPINTERO usa el canal D (P8). PAPA, MAYO y
+    PANTALÓN usan el canal C, y BLUSA también sale del C porque se quitó de B. Un clip fijado de B o de C se usa
+    entero, sin el recorte del reposo (`sin_reposo_largo`, pensado para los videos de ITESO de 5 s), porque su corte
+    ya es la seña (`animaciones.CANALES_CORTADOS_A_LA_SENA`). El D no, porque su corte trae 1.2 s de reposo al inicio.
+    Los clips del canal que no están fijados se siguen recortando.
   - Resultado: en los pronombres queda solo la mano derecha (69–91 % de los cuadros; antes había dos manos en
     hasta 87 %), y las señas del cuerpo pierden sus segundas manos falsas. NOSOTROS se queda con mano en 12 % de
     los cuadros (la mano va casi fuera del cuadro): no sirve para el avatar ni aporta para entrenar.
@@ -234,11 +243,22 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
   tapan las manos, señas que no se separan de la de al lado). MESA tiene dos señas en el canal y se guardan las dos.
   En total el canal da 268 señas de 173 glosas; tras la limpieza, la mediana de cuadros con mano es 0.97 y solo 3
   señas tienen mano en menos de la mitad de sus cuadros (NOSOTROS del video de pronombres, YO de Bebidas y ESCUCHAR).
-- - Uso: para el avatar (prioridad 2, como ITESO y CONADIS; las grabaciones propias siguen primero; para que la
-  página los use hay que regenerar `modelos/animaciones.json` agregando `datos/secuencias_canal.npz` a
-  `--secuencias`: es la extracción sin opciones, ya limpia; no las `*_sin_limpiar.npz`). Una persona y una repetición
-  por seña: no sirve para evaluar el reconocimiento. Para entrenar: solo, en P15, no se demostró que ayudara; junto con
-  las sesiones de p1 y p2, CONADIS y el canal C, P18 pasó (2026-12-09), así que entra a la receta de la página.
+- Revisión del 2026-12-08: BLUSA y PANTALÓN (video de ropa) pasan a «descartadas», porque la integrante prefiere
+  las del canal C (P7): BLUSA se hace distinto en B y de PANTALÓN se queda la de C. Quedan **266 señas de 171
+  glosas**. Las señas que siguen en ese video cambian de número (FALDA, VESTIDO, ROPA-INTERIOR y PIJAMA pasan de
+  `/03`–`/06` a `/01`–`/04`); `web/revision_manos/` y los `*_sin_limpiar.npz` y `*_limpia.npz` siguen con los
+  números de antes. `datos/secuencias_canal.npz` se volvió a extraer con el código actual (la copia anterior quedó
+  en `datos/secuencias_canal_antes_correcciones.npz`). Contra `datos/secuencias_canal_limpia.npz`, 262 de las 266
+  señas salen idénticas y las otras 4 son los 15 cuadros que cambia la regla `PEDAZO` del canal C (BIEN, PAPA,
+  ANARANJADO y OREJAS). El archivo anterior era en realidad la extracción sin la limpieza de confusiones (igual,
+  byte por byte, a `secuencias_canal_sin_limpiar.npz`): contra él cambian 64 señas, 298 cuadros (283 de la
+  limpieza y 15 de `PEDAZO`).
+- Uso: para el avatar (desde el 2026-12-08, después del canal C y de las grabaciones propias y antes que ITESO,
+  CONADIS, el corpus22 y UAEMex; ver «Prioridad de los clips del avatar» y arriba las glosas de `CLIP_FIJO`). Para
+  que la página los use hay que regenerar `modelos/animaciones.json` agregando `datos/secuencias_canal.npz` a
+  `--secuencias`: es la extracción sin opciones, ya limpia; no las `*_sin_limpiar.npz`. Una persona y una repetición
+  por seña: no sirve para evaluar el reconocimiento. Para entrenar: solo, en P15, no se demostró que ayudara;
+  junto con las sesiones de p1 y p2, CONADIS y el canal C, P18 pasó (2026-12-09), así que entra a la receta de la página.
 - Reproducir: `yt-dlp --js-runtimes node -f 134 -o "datos/crudos/canal_lsm/%(id)s.%(ext)s" <url>` y luego
   `python -m lsm.palabras.extraer canal resultados/canal_lsm_anotaciones.json datos/secuencias_canal.npz` (con la limpieza
   y sin acercamiento). Las cuatro versiones de `web/revision_manos.html` salen de extraer con `--sin-limpieza` (con y sin
@@ -293,6 +313,17 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
 - Uso: **solo validación**, junto con T5 (`src/lsm/palabras/experimentos/validacion.py`, desde N20; decidido el
   2026-12-07). El LEEME del zip pide usarlo para una sola cosa (entrenar, validar o examinar), así que nunca
   entrena ni sirve de examen. Antes de esto solo se había usado para medir el modelo publicado.
+- Avatar (2026-12-08): la integrante lo puso con los datasets en la prioridad de los clips (`animaciones.PRIORIDAD`,
+  igual que ITESO y CONADIS). Sacar un clip para el avatar no toca la validación: no cambia el `.npz` ni lo que lee
+  `validacion.py`. El generador ya lo lee bien (su dataset `corpus22`, sus personas `corpus22-c22_01`…, su 16:9 y
+  c22_01 zurda, que se espeja), pero **hoy no da ningún clip**: solo trae los puntos de la imagen, no los 3D
+  («world») de las manos, y la forma de la mano del avatar sale de esos. Sin el filtro, sus clips salían con mano en
+  0 % de los cuadros (la página pone la mano relajada todo el clip), así que `candidatos_por_glosa` deja fuera los
+  clips sin puntos 3D (`tiene_forma_3d`; en los demás orígenes no quita ninguno). Tampoco ganaría hoy en ninguna de
+  sus 9 glosas: AYUDAR está fijada en ITESO, CASA la trae el canal B y las otras siete (COMO-PREGUNTA incluida, que
+  nadie del equipo grabó) el canal C. Para usarlo habría que armar la forma de la mano con los puntos de la imagen,
+  como ya se hace con las letras, y averiguar a cuántos cuadros por segundo se grabó (el corpus no lo dice; el
+  avatar lo reproduciría a 15).
 - Los zips y los puntos se quedan en `datos/crudos/corpus22/` y `datos/secuencias_corpus22.npz`, fuera de Git.
   Reproducir: bajar los dos zips de Zenodo, descomprimir las carpetas `Interprete_*/{ayudar,bien,casa,comer,el,`
   `gracias,tu,yo,como}` de `DataSet_5_SIGNERS.zip` en `datos/crudos/corpus22/zenodo/extraido/` y correr
@@ -305,34 +336,67 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
   autorización por escrito de su dueña (2026-12-08), con la misma condición que el canal B y CONADIS: en el repo
   solo está `resultados/canal_c_anotaciones.json`, sin caras, video, títulos ni nombres (ni el del canal). Los
   videos se quedan en `datos/crudos/canal_c/` y los puntos en `datos/secuencias_canal_c.npz`, fuera de Git. La
-  intérprete es la alias C; en dos shorts la intérprete tiene el pelo claro y otro fondo y falta confirmar si es la
-  misma persona (las dos firman con la derecha).
-- Qué hay: **90 señas de 71 glosas en 62 shorts** (casi todos de 720×1280, 30 fps): familia, verbos, colores,
-  tiempo, meses, días de la semana, saludos, pronombres y ropa. **22 shorts con glosas del vocabulario no se pudieron
-  bajar** porque YouTube pidió iniciar sesión (entre ellos AYUDAR, GRACIAS completa, NOS-VEMOS, LUNES, BUENAS-NOCHES,
-  DORMIR y ABRIR); están en `sin_bajar` del manifiesto. Para bajarlos hacen falta las cookies de una sesión, con
-  permiso de la integrante, o que ella los baje.
+  intérprete es la alias C; en dos shorts tiene el pelo claro y otro fondo, y la integrante confirmó (2026-12-08)
+  que es la misma persona.
+- Qué hay: **108 señas de 86 glosas en 80 shorts** (casi todos de 720×1280, 30 fps): familia, verbos, colores,
+  tiempo, meses, días de la semana, saludos, pronombres y ropa. Son las 88 señas de 69 glosas en 60 shorts que
+  quedaron después de la revisión del 2026-12-08, más 20 de los 22 shorts que al principio no se pudieron bajar
+  (YouTube pidió iniciar sesión) y que se bajaron el mismo día (ver abajo). `sin_bajar` del manifiesto quedó vacío.
 - Cortes: la regla del canal B (la primera vez que se hace la seña, de que sube la mano a justo antes de repetirla
   o bajarla; en las quietas, la subida más ~1 s; fuera las letras y números que se muestran antes). Cuando la seña
   repite su movimiento sin pausa, el corte lleva los mismos ciclos que la misma seña en B: dos toques en TIO, PRIMO
   y SOBRINO, un giro en los meses (como los 12 de B), un trayecto en MUJER y HIJO, dos cierres en APRENDER y
   ANARANJADO, dos veces en ADIOS; si B no la tiene, los dos primeros ciclos (BEBE). La nota de cada seña dice hasta
-  dónde iría con todas las vueltas. 18 glosas salen dos o más veces (los días, AZUL, la familia) y se guardan todas.
-  Descartadas (en el manifiesto, con el motivo): «Hasta pronto» (es HASTA, no NOS-VEMOS, como en B), ELLA y GRACIAS
-  del short de familia, GRACIAS de ropa (incompleta) y ARREGLAR y ESCRIBIR (MediaPipe no sigue la mano que se mueve:
-  no sirven para el avatar). Esta vez la integrante revisa directamente los cortes con la detección final.
+  dónde iría con todas las vueltas. 20 glosas salen dos o más veces (los días, AZUL, la familia, NOS-VEMOS) y se
+  guardan todas.
+  Descartadas (en el manifiesto, con el motivo): «Hasta pronto» y «Hasta luego» (son HASTA, no NOS-VEMOS, como en
+  B), ELLA y GRACIAS del short de familia, GRACIAS de ropa (incompleta), ARREGLAR y ESCRIBIR (MediaPipe no sigue la
+  mano que se mueve: no sirven para el avatar), una canción de comida (no enseña señas: ninguna se ve clara como
+  COMER) y, por la revisión de la integrante, BUENAS-TARDES y «Señor» (no es HOMBRE). «Naranja» sí va como
+  ANARANJADO.
+- Revisión de los cortes (2026-12-08): la integrante revisó los 90 cortes con la detección final, en una página
+  local con el video, y se corrigieron 25 con la regla del proyecto: la seña va desde que empieza su movimiento (no
+  mientras solo enseña la configuración de la mano, la letra o la seña anterior) hasta que acaba el movimiento
+  completo, y si el movimiento se hace dos o tres veces seguidas es la misma seña, no una repetición. En esas señas
+  esto reemplaza la regla de igualar los ciclos con B. Donde ella dio el cuadro de la página en que empieza la seña
+  (NOVIO, LUNES, MIÉRCOLES, VIERNES, SÁBADO y DOMINGO del short de la semana, ELLA y ELLAS) se tomó ese tiempo; en
+  las demás se miraron hojas de contacto y la trayectoria de la mano: los doce meses empiezan justo antes del primer
+  giro y llevan todos sus giros (tres en la mayoría y dos en MAYO; en ABRIL, tres vueltas, y en MARZO, tres
+  golpecitos); BLANCO lleva sus dos pasadas, ABUELO sus tres vueltas de la mejilla a la barbilla, MARTES la media
+  vuelta final, CAFÉ empieza con la mano de abajo ya puesta y ELLOS, después del barrido a la altura del pecho, lleva
+  los dos barridos iguales señalando hacia abajo (acaba en 11.33 s, cuando termina el segundo). Cada nota dice qué
+  cambió. Al volver a extraer, solo cambian esas 25 señas; las otras 63 salen idénticas.
+- Los 22 shorts que faltaban (2026-12-08): se bajaron después y dos agentes los cortaron directamente con esa regla
+  corregida (hojas de contacto y trayectoria de la mano). Salen **20 señas de 20 glosas, una por short**: LIMPIAR,
+  ESCUCHAR, ORDENAR, CLARO, AZUL, COLORES, DORMIR, DAR, CORRER, CERRAR, CALLAR, BORRAR, BAILAR, AYUDAR, ABRIR, AYER,
+  LUNES, NOS-VEMOS, GRACIAS y BUENAS-NOCHES (17 glosas que C no tenía). Llevan `espejo` 16 de ellos: si la mano que
+  hace la seña sale del lado derecho de la imagen y, en los cuatro de seña simétrica (CLARO, DAR, CORRER y CERRAR),
+  porque son de la misma serie (mismo fondo y logo) que los demás volteados. No se cortaron «Hasta luego» (es HASTA,
+  como decidió la integrante) ni la canción de comida; dentro de los cortados tampoco CIELO (no está en el
+  vocabulario), la segunda forma de ESCUCHAR ni las otras dos formas de ABRIR (la nota dice dónde están). Dudas
+  anotadas: el final de ORDENAR (3.0 s, o 2.5 s si apartar la O no es parte de la seña), CORRER (las dos O van al
+  centro y regresan a la vez; el de B son puños que suben y bajan alternados), cuál forma de ESCUCHAR usar y
+  BUENAS-NOCHES (de sus 3.27 s, unos 1.4 s no son movimiento de la seña: la mano abajo esperando y la G quieta con
+  su letrero, como en la BUENAS-TARDES que se descartó; falta que la integrante decida si se descarta). Al
+  volver a extraer el canal completo, las 88 señas de antes salen idénticas (puntos de cuerpo y manos, cuadro por
+  cuadro; la copia anterior es `datos/secuencias_canal_c_antes_22.npz`).
 - Limpieza, la de B con lo que cambia en estos videos (revisado dibujando las manos sobre los cuadros):
-  - **Espejo**: en 34 shorts la mano que hace la seña sale del lado derecho de la imagen; en los demás, del
+  - **Espejo**: en 50 shorts (34 de la primera tanda y 16 de los 22) la mano que hace la seña sale del lado derecho
+    de la imagen; en los demás, del
     izquierdo, como una diestra sin espejo (de enero a marzo firma con la mano de la izquierda de la imagen y de
     abril a diciembre con la de la derecha: esos parecen guardados en espejo). Esos videos llevan `espejo` y
     `extraer.py` voltea cada cuadro antes de MediaPipe, después de `tapar` (las cajas van en coordenadas del video).
     Así la mano dominante queda en la ranura derecha, como suponen la limpieza (`DOMINANTE_CANAL`) y el avatar
     (que elige la mano dominante por persona). Medido con los 93 cortes de antes de la revisión: sin voltearlos la
-    limpieza movía 143 manos contra 53 y en las señas de una mano la dominante quedaba en la ranura izquierda.
-  - **Piel**: el filtro de B (rango fijo y color de las mejillas) sirve sin cambios: quita 58 detecciones, casi
-    todas falsas (como el emoji junto a la palabra en NOVIO, en 27 cuadros). Pierde unos pocos cuadros de manos
+    limpieza movía 143 manos contra 53 y en las señas de una mano la dominante quedaba en la ranura izquierda. La
+    integrante confirmó el volteo (2026-12-08).
+  - **Piel**: el filtro de B (rango fijo y color de las mejillas) sirve sin cambios: con los cortes corregidos quita
+    50 detecciones, casi todas falsas (como el emoji junto a la palabra en NOVIO, en 22 cuadros). Pierde unos pocos cuadros de manos
     reales con luz de color (2 de BIEN con pared turquesa, 3 de la palma sobre la blusa azul en AZUL); bajar el
-    umbral a 0.3 dejaría entrar textos de la parte de abajo (0.31–0.41).
+    umbral a 0.3 dejaría entrar textos de la parte de abajo (0.31–0.41). En los 20 cortes nuevos quita 15 más y solo
+    2 son falsas (en la blusa); las otras 13 son manos reales: la palma de abajo de canto o tapada por la otra mano
+    (BORRAR 6 cuadros, LIMPIAR 3, con 0.39–0.50) y manos borrosas al moverse (BAILAR 2, AZUL de azul cielo 1,
+    GRACIAS 1). Tampoco ahí se bajó el umbral.
   - **Tapar**: el dibujo del pantalón en PANTALON (daba una mano falsa en la ranura del otro brazo); en los siete
     días del short de días de la semana, la esquina de abajo a la derecha, donde asoma el antebrazo que descansa y
     MediaPipe lo tomaba por mano izquierda (hasta en 82 % de los cuadros; el filtro de piel solo lo quitaba a veces);
@@ -340,27 +404,72 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
     al ombligo y la ponía como la otra mano (con una caja solo sobre el ombligo aparecía en la orilla de la caja).
     No se tapa en BEBE, que mece los brazos a esa altura. Tapar los emojis de ADULTO y ABUELO, como proponían los
     cortes, no hace falta con la detección final, y en ADULTO la caja gris agregaba una mano falsa junto a ella.
+    En los 20 cortes nuevos no hizo falta tapar nada: ningún letrero, logo, palabra ni emoji dio manos falsas. En
+    BAILAR la palabra roza la mano, pero taparla taparía también la mano.
   - **Acercamiento** (por video, `acercamiento` en el manifiesto): solo en los dos donde la intérprete sale lejos.
     En ESPOSO, sin él MediaPipe veía una sola mano al juntarse las dos; con él se ve también la que agarra la
     muñeca. En PANTALON se ven las dos manos en la cadera. Mirado en los cuadros, cada color sigue a la misma mano
     y no aparecen copias. En los de cámara cerca agrega copias de la misma mano y en el de familia casi no cambia.
-  - `manos_juntas` en AMAR (las manos cruzadas sobre el pecho).
+    En los nuevos se probó en siete (BAILAR, AYUDAR, ABRIR, CLARO, BORRAR, LIMPIAR y GRACIAS): solo cambia BAILAR
+    (las dos manos de 49 % a 59 % de los cuadros) y ahí agrega cambios de lado y copias, así que no se usa.
+  - `manos_juntas` en AMAR (las manos cruzadas sobre el pecho) y en AZUL del short de azul cielo (la A se desliza
+    apoyada sobre la palma; sin la marca, la limpieza quitaba la palma, que es real, en los dos últimos cuadros).
   - `acomodar_manos` tiene una regla nueva (`PEDAZO`): sin la otra muñeca y con dos manos, si una es un pedazo de la
     otra (4 o más veces más chica y dentro de ella) se queda la entera cuando su tamaño sigue al de la mano anterior.
-    Arregla 4 cuadros (el final de BIEN, donde quedaba una manita en la punta de los dedos, y uno de BUENAS-TARDES).
-    En B cambiaría 15 de sus 7601 cuadros (BIEN, PAPA, ANARANJADO y OREJAS), todos hacia la mano entera;
-    `datos/secuencias_canal.npz` no se regeneró.
-  - La limpieza de confusiones (encendida, como en B) cambia 50 manos en 18 señas (sobre todo tramos cortos en la
-    ranura del otro brazo y copias de la misma mano). Al final solo queda un cuadro con señal de confusión (BEBE en
-    cuna).
-  - Resultado: ninguna seña tiene la mano dominante en menos de la mitad de los cuadros; la que menos, COMER
-    (0.73: la mano entra tarde).
-- Uso: para el avatar, como el canal B (dataset `canal`, persona `canal-C`). Para que la página lo use hay que agregar
-  `datos/secuencias_canal_c.npz` a `--secuencias` al regenerar `modelos/animaciones.json`. Una persona y una muestra
-  por aparición: no sirve para evaluar el reconocimiento. Desde P18 (2026-12-09, pasó) entrena junto con las sesiones
-  de p1 y p2, CONADIS y el canal B (las 108 señas del manifiesto del PR #80).
+    Arregla 3 cuadros (el final de BIEN, donde quedaba una manita en la punta de los dedos).
+    En B cambia 15 de sus 7601 cuadros (BIEN, PAPA, ANARANJADO y OREJAS), todos hacia la mano entera;
+    `datos/secuencias_canal.npz` se regeneró el 2026-12-08 (ver P5).
+    En los 20 cortes nuevos, el acomodo quita 13 manos: 7 son la misma mano dos veces (LUNES, BUENAS-NOCHES) y 6 son
+    manos reales en la orilla del cuadro al final de CLARO y de ABRIR (3 y 3), porque la pose pone esa muñeca apenas
+    fuera del cuadro y la regla de la muñeca que no se ve deja solo la dominante. Con las marcas del manifiesto no se
+    arregla.
+  - La limpieza de confusiones (encendida, como en B) cambia 53 manos en 19 señas (sobre todo tramos cortos en la
+    ranura del otro brazo y copias de la misma mano; de ellas, 5 en 3 de las señas nuevas: copias en BAILAR y DORMIR
+    y el cruce de las manos en CLARO). Al final quedan dos cuadros con señal de confusión: BEBE en cuna y uno de AZUL
+    de azul cielo, donde la pose duda de qué brazo es la palma (mirado en el cuadro, está bien).
+  - Resultado: ninguna seña tiene la mano dominante (la de la ranura derecha, en el `.npz` final) en menos de la
+    mitad de los cuadros; las que menos, BAILAR (0.62: las manos van muy abajo, borrosas y en la orilla, y falta
+    alguna en 20 de sus 39 cuadros), LEER (0.64), ESPOSO (0.72) y COMER (0.73: la mano entra tarde).
+- Uso: para el avatar, antes que cualquier otro origen (persona `canal-C` en `animaciones.PRIORIDAD`; decisión de la
+  integrante, 2026-12-08, ver «Prioridad de los clips del avatar»): si C trae la glosa, gana a las grabaciones propias
+  y al canal B. Con los `.npz` del 2026-12-08, C da 84 glosas: de sus 86, AYUDAR sigue fijada en ITESO y BUSCAR sigue
+  en B, porque su único clip de C no pasa el filtro de mano levantada (`MINIMO_ARRIBA`). Antes, con B antes que C y las
+  propias antes que los dos, C solo llenaba lo que no traían ni B ni las propias (ADULTO, ESPOSO, BEBE, LLORAR, BLUSA,
+  ORDENAR, CLARO, CALLAR y BORRAR). Además, `animaciones.CLIP_FIJO` fija cuatro glosas en clips de C: elige ese clip
+  entre los de C de la glosa, sin el filtro de mano levantada, y lo usa entero:
+  - PAPA: la integrante pidió una sola mano, y las grabaciones propias levantaban las dos. Se eligió el short suelto
+    (`Zav7eyTr6po/00`): la mano en P sube de abajo directo a la barbilla y la otra se queda abajo. MediaPipe la ve en un
+    solo cuadro y la limpieza lo quita, así que en el avatar sale sin mano izquierda. El otro PAPÁ de C viene de la
+    frase «Tengo papá»: empieza con la mano ya en el pecho y pone el índice en los labios. El de B
+    (`TzfEPqQtYFc/04`, el que ganaba sin fijar cuando B iba antes que C) también es de una mano, pero empieza donde
+    acaba de deletrear la P, a un lado de la cara, y la mano cruza de lado hasta la barbilla: ese movimiento viene del
+    deletreo. La integrante confirmó el short suelto de C (2026-12-08).
+  - MAYO: la integrante pidió que gane la de C.
+  - PANTALÓN: va fijado porque se hace a la altura de la cadera, y el filtro de mano levantada (`MINIMO_ARRIBA`,
+    pensado para las fotos de UAEMex) lo quitaría. Se usa entero (19 cuadros): el recorte del reposo lo dejaba en 9,
+    y en el avatar la mano izquierda no hacía la bajada.
+  - CORRER: la integrante la eligió sobre la de B, que se hace distinto.
+  Con la prioridad nueva, las glosas de los 25 cortes corregidos en la revisión ya salen de C (con B antes, solo
+  llegaba MAYO). Si C trae la glosa dos veces y los dos clips empatan en reposo y encuadre, el medoide no decide (los
+  dos suman la misma distancia y ganaba el primero del `.npz`): gana el short de una sola seña sobre el corte de una
+  frase o de un video con varias (`animaciones.CANALES_DE_SHORTS`, en `elegir_candidato`), como eligió la integrante
+  en PAPÁ. Así salen de su short los siete días (LUNES también, no del video de la semana), APRENDER, BEBE, ESPOSO,
+  FAMILIA, HERMANO, MUJER, NIÑO y NOS-VEMOS (el de la frase «mujer bonita» acaba borroso). El único empate que queda
+  es YO, con sus dos clips de videos con varias señas: decide el orden del `.npz` y sale la Y de los pronombres
+  (`5z9sla0NaA4/00`). MAMÁ sale de la frase porque su corte acaba en reposo. CLARO y BORRAR ya los vio la integrante
+  en la página (2026-12-08: se ven bien), aunque CLARO tiene las dos manos solo en 8 de sus 14 cuadros (MediaPipe ve
+  una sola cuando se cruzan, cuadros 5–7, y el acomodo quita la de la orilla en los 3 últimos) y BORRAR pierde la
+  palma en 6 de 27 (filtro de piel). AYUDAR sigue fijado en ITESO (`iteso-0/Ayudar/32`): comparados en los cuadros, el
+  de ITESO tiene la seña más completa (la A sobre la palma sube hasta la barbilla y regresa; las muñecas suben media
+  anchura de hombros) aunque MediaPipe pierde una mano en 6 de los 20 cuadros de la seña; el de C es más nítido (la A
+  se ve en todos los cuadros) pero el corte dura 0.6 s, el movimiento es corto y casi todo hacia la cámara, y la palma
+  no se ve en los 3 primeros cuadros. Para que la página lo use hay que agregar `datos/secuencias_canal_c.npz` a
+  `--secuencias` al regenerar `modelos/animaciones.json`. Una persona y una muestra por aparición: no sirve para
+  evaluar el reconocimiento. Desde P18 (2026-12-09, pasó) entrena junto con las sesiones de p1 y p2, CONADIS y el
+  canal B (las 108 señas del manifiesto del PR #80).
 - Reproducir: bajar cada short (`yt-dlp --js-runtimes node -f "bv*[ext=mp4]" -o "datos/crudos/canal_c/%(id)s.%(ext)s"
-  https://www.youtube.com/shorts/<id>`) y `python -m lsm.palabras.extraer canal resultados/canal_c_anotaciones.json
+  https://www.youtube.com/shorts/<id>`; si YouTube pide iniciar sesión, como pasó con 22, hacen falta las cookies de
+  una sesión, con permiso de la integrante) y `python -m lsm.palabras.extraer canal resultados/canal_c_anotaciones.json
   datos/secuencias_canal_c.npz` (el manifiesto dice su carpeta de videos). Para limpiar aparte un .npz extraído con
   `--sin-limpieza`: `python -m lsm.palabras.extraer limpiar entrada.npz salida.npz --manifiesto
   resultados/canal_c_anotaciones.json`.
@@ -405,10 +514,68 @@ misma glosa puede tener variantes regionales distintas.
 - **Limpieza:** la misma del canal. El dibujo del carpintero junto al intérprete no se detecta como mano (tapándolo
   sale igual), así que no se tapa; sin acercamiento (solo agregaba una mano en un cuadro); la limpieza de
   confusiones no cambia ningún cuadro. Revisado dibujando las manos sobre los cuadros.
-- **En el avatar:** `animaciones.REPETICION_FIJA` fija CARPINTERO en este clip (dentro del canal; la prioridad entre
-  datasets no cambia). Para usarlo hay que agregar `datos/secuencias_canal_d.npz` a `--secuencias`.
+- **En el avatar:** `animaciones.CLIP_FIJO` fija CARPINTERO en este clip (antes estaba en `REPETICION_FIJA`; ahora
+  gana a cualquier otra fuente). En `animaciones.PRIORIDAD` el canal D va al final, debajo de UAEMex: solo entra por
+  `CLIP_FIJO` y por su cuenta no le gana a ningún otro origen. Para usarlo hay que agregar
+  `datos/secuencias_canal_d.npz` a `--secuencias`; sin él, el generador avisa y decide la regla normal (el clip del
+  canal B).
 
-## P9. Palabras: grabaciones de 5 personas nuevas (p5 a p9, solo validación desde P18)
+## Prioridad de los clips del avatar
+
+`modelos/animaciones.json` toma cada glosa de un solo clip. Si varios orígenes traen la glosa, decide una sola tabla,
+`animaciones.PRIORIDAD` (orden de la integrante, 2026-12-08, al revisar la ronda 4 del avatar):
+
+1. Canal C (P7).
+2. Nuestras grabaciones (`propio`, con las sesiones p4 de la prueba final por el acuerdo B1: el avatar no entrena la
+   red).
+3. Canal B (P5).
+4. Datasets de video continuo, empatados: ITESO (P2), CONADIS (P3, solo en `CONADIS_EN_AVATAR`) y el corpus22 (P6,
+   que hoy no da clips porque no trae puntos 3D de las manos).
+5. UAEMex (P1, fotos sueltas).
+6. Canal D (P8): solo por `CLIP_FIJO`.
+
+Por encima de la tabla, `animaciones.CLIP_FIJO` fija el clip de siete glosas que la integrante eligió mirando el
+avatar (PAPA, MAYO, PANTALÓN y CORRER del C; AYUDAR y CONSTRUIR de ITESO; CARPINTERO del D). Con la misma prioridad
+deciden el reposo, el encuadre, el short de una sola seña (si quedan dos clips del C; ver P7) y el medoide. Antes
+(decisión del equipo, 2026-12-07) iban las propias, luego el canal (B antes que C), los datasets y UAEMex. Con el
+cambio, en la vista previa de la ronda 5 pasan al canal C 71 glosas: 42 que salían de B y 29 de grabaciones propias (4
+de ellas de p4). Las grabaciones propias quedan solo en BUENAS-TARDES y POR-FAVOR, pero siguen contando para
+`--min-glosas-propias`, que cuenta las glosas con grabación propia aunque gane otro clip.
+
+En la página, la tabla de señalar (`web/senalar.js`, N17) solo corrige los clips con que se midió
+(`ORIGENES_PROBADOS` y el campo `origenes` de cada entrada). Antes daba por medidos todos los canales y corregía
+también los del C sin haberlos medido; ahora del C solo corrige TU, EL y ELLOS, que pasan la prueba «con los datos de
+verdad» de `tests/web/senalar.test.mjs`. YO, ELLA, ELLAS, USTEDES y NOSOTROS del C salen como en el clip: YO (mano
+en Y), USTEDES (mano plana, palma arriba) y ELLAS (con la marca de mujer) se hacen con otra forma que la de la tabla,
+y en ELLA y NOSOTROS la corrección no llega (ELLA: el señalar al lado dura tres cuadros y no tiene ventana; NOSOTROS:
+la punta queda a 8.6 mm del pecho en la mediana). Sin la tabla, la punta de esos clips queda lejos del cuerpo
+(YO a ~3 cm del pecho, ELLA a ~16 cm de la barbilla): hay que enseñárselos a la integrante, y si los quiere como
+antes, fijar en `CLIP_FIJO` los clips del B (o la grabación propia de YO), que la tabla sí corrige.
+
+## P9. Palabras: un video de cada uno de dos canales más (alias E y F, solo CONSTRUIR y DEPORTE)
+
+- **Qué es:** un solo video público de cada canal, usado con autorización de sus dueños (confirmada por la integrante
+  el 2026-12-08), con la misma condición que los canales B, C y D y que CONADIS: en el repo no hay caras, video,
+  títulos ni nombres; solo `resultados/canal_e_anotaciones.json` y `canal_f_anotaciones.json` y, fuera del repo, los
+  puntos (`datos/secuencias_canal_e.npz`, `secuencias_canal_f.npz`; videos en `datos/crudos/canal_e/` y `canal_f/`).
+- **CONSTRUIR (E):** el intérprete hace la seña completa dos veces (de frente y luego de lado); se corta la primera,
+  de 0.13 a 1.55 s, con acercamiento (agrega manos reales que el cuadro entero no veía, sin copias). En el canal B
+  CONSTRUIR es otra forma (las manos se apilan) y casi no se movía; el de ITESO metía un brazo en la panza.
+- **DEPORTE (F):** de 24 a 27 s, como lo dio la integrante, con `manos_juntas` (al cruzarse, la regla de las encimadas
+  quitaba la mano izquierda, que era la bien detectada).
+- **En el avatar:** `animaciones.CLIP_FIJO` fija CONSTRUIR y DEPORTE en estos clips; en la tabla `PRIORIDAD`, los
+  canales E y F (como el D) van al final y solo entran por el clip fijado.
+
+## P10. Avatar: grabaciones de cinco personas nuevas (p5–p9), solo como clips
+
+- Sesiones de `web/grabar.html` del 2026-12-08 de cinco personas nuevas (alias p5 a p9; ninguna reservada). Quedan 692
+  repeticiones de 32 glosas: p5–p8, las 11 de T5 y las 21 de los propios viejos; p9, solo las 11 de T5. Se quitaron
+  3 repeticiones de p6 cortadas o mal etiquetadas y un archivo duplicado.
+- Desde P18 son la validación del reconocedor (ver P11), así que
+  **no entran a ningún `.npz` de entrenamiento**: se importan aparte, a `datos/secuencias_p5p9_avatar.npz`, solo para
+  pasarlas a `animaciones --secuencias` como grabaciones propias (no entrenan nada).
+
+## P11. Palabras: grabaciones de 5 personas nuevas (p5 a p9, solo validación desde P18)
 
 - **Qué es:** sesiones de `web/grabar.html` de 5 personas nuevas y distintas, grabadas el 2026-12-08 (la integrante
   confirmó que no son nadie del equipo ni del corpus22). En el repo solo van sus alias (p5 a p9); los JSON se quedan
@@ -432,5 +599,5 @@ misma glosa puede tener variantes regionales distintas.
   datos/secuencias_p5p9_validacion.npz` y, para P18, `python -m lsm.palabras.importar_propios datos/propios/*.json
   datos/propios_t5_validacion/*.json --salida datos/secuencias_p1p2_entrenamiento.npz`. Los canales que usa P18 son
   `datos/secuencias_conadis.npz` (9 señas), `datos/secuencias_canal.npz` (266, la extracción ya limpia) y
-  `datos/secuencias_canal_c.npz` (108: el manifiesto del PR #80, con los 22 shorts que faltaban; en main todavía son 90).
+  `datos/secuencias_canal_c.npz` (108: el manifiesto del PR #80, con los 22 shorts que faltaban).
   Las huellas de los 10 archivos están en `p18_mas_datos.HUELLAS` y en `docs/P18_INSTRUCCIONES.md`.

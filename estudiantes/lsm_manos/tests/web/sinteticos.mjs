@@ -58,7 +58,7 @@ function tramo(desde, hasta, cuadros, forma, orientacion) {
   });
 }
 /** Clip que sube de abajo a `w` en `subir` cuadros, se queda `quieto` cuadros y (si `bajar`) baja en 5. */
-export function clipQueSostiene(w, forma, orientacion, { quieto = 14, subir = 5, bajar = true, origen = "canal-prueba/0" } = {}) {
+export function clipQueSostiene(w, forma, orientacion, { quieto = 14, subir = 5, bajar = true, origen = "canal-B/prueba/0" } = {}) {
   const cuadros = [];
   const total = subir + quieto + (bajar ? 5 : 0);
   for (let i = 0; i < total; i++) {
@@ -83,7 +83,7 @@ export const ejesArriba = ejes([0, 1, 0], [0, 0, 1]);
 
 function hacer() { // dos manos frente al pecho, que se mueven: no está en la tabla
   return {
-    origen: "canal-prueba/hacer",
+    origen: "canal-B/prueba/hacer",
     cuadros: Array.from({ length: 20 }, (_, i) => {
       const s = Math.sin(i / 3);
       const [wd, wi] = [[-0.12, -0.22 + 0.05 * s, 0.3], [0.12, -0.22 - 0.05 * s, 0.3]];
@@ -102,7 +102,7 @@ function yo() {
   const orientacion = ejes(restar(sumar(PECHO, [0, 0, 0.06]), w), [0, -1, 0]);
   const cuadros = tramo(w, w, 13, UNO, orientacion);
   cuadros.push(...tramo(w, ABAJO, 5, UNO, orientacion));
-  return { cuadros, origen: "canal-prueba/yo" };
+  return { cuadros, origen: "canal-B/prueba/yo" };
 }
 
 /** ELLA: señala al lado (como EL), lleva la mano frente a la barbilla, la sostiene ahí y baja. */
@@ -112,7 +112,7 @@ function ella() {
   const cuadros = [cuadro(ABAJO, colocar(UNO, ejesArriba, ABAJO)), ...tramo(ABAJO, lado, 4, UNO, ejesArriba)];
   cuadros.push(...tramo(lado, lado, 12, UNO, ejesArriba), ...tramo(lado, barbilla, 6, UNO, ejesArriba));
   cuadros.push(...tramo(barbilla, barbilla, 12, UNO, ejesArriba), ...tramo(barbilla, ABAJO, 5, UNO, ejesArriba));
-  return { cuadros, origen: "canal-prueba/ella" };
+  return { cuadros, origen: "canal-B/prueba/ella" };
 }
 
 /**
@@ -135,9 +135,9 @@ export function datosSinteticos() {
   return {
     fps: 15, cuerpo_indices: INDICES,
     glosas: {
-      OREJAS: clipQueSostiene(munecaOrejas, UNO, ejesArriba, { origen: "canal-prueba/orejas" }),
-      TU: clipQueSostiene([-0.2, -0.08, 0.3], DOBLADO, ejesTu, { origen: "canal-prueba/tu" }),
-      EL: clipQueSostiene([-0.23, 0.11, 0.23], UNO, ejesArriba, { origen: "canal-prueba/el" }),
+      OREJAS: clipQueSostiene(munecaOrejas, UNO, ejesArriba, { origen: "canal-B/prueba/orejas" }),
+      TU: clipQueSostiene([-0.2, -0.08, 0.3], DOBLADO, ejesTu, { origen: "canal-B/prueba/tu" }),
+      EL: clipQueSostiene([-0.23, 0.11, 0.23], UNO, ejesArriba, { origen: "canal-B/prueba/el" }),
       NARIZ: nariz(),
       YO: yo(),
       ELLA: ella(),

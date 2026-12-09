@@ -12,9 +12,11 @@ RESULTADOS = Path(__file__).resolve().parent.parent / "resultados"
 MANIFIESTO = RESULTADOS / "canal_lsm_anotaciones.json"
 MANIFIESTO_C = RESULTADOS / "canal_c_anotaciones.json"
 MANIFIESTO_D = RESULTADOS / "canal_d_anotaciones.json"
+MANIFIESTO_E = RESULTADOS / "canal_e_anotaciones.json"
+MANIFIESTO_F = RESULTADOS / "canal_f_anotaciones.json"
 
 
-@pytest.mark.parametrize("manifiesto", [MANIFIESTO, MANIFIESTO_C, MANIFIESTO_D], ids=["B", "C", "D"])
+@pytest.mark.parametrize("manifiesto", [MANIFIESTO, MANIFIESTO_C, MANIFIESTO_D, MANIFIESTO_E, MANIFIESTO_F], ids=["B", "C", "D", "E", "F"])
 def test_el_manifiesto_es_coherente(manifiesto):
     datos = json.loads(manifiesto.read_text())
     glosas = {fila["glosa"] for fila in conjunto.leer_vocabulario().values()}
@@ -60,6 +62,28 @@ def test_el_manifiesto_del_canal_c_dice_carpeta_volteo_y_limpieza():
     assert {m.persona for m in muestras} == {"C"} and {m.dataset for m in muestras} == {"canal"}
     assert all(m.archivos[0].parent == Path("datos/crudos/canal_c") for m in muestras)
     assert len({m.ident for m in muestras}) == len(muestras)
+
+
+@pytest.mark.parametrize("manifiesto", [MANIFIESTO, MANIFIESTO_C, MANIFIESTO_D, MANIFIESTO_E, MANIFIESTO_F], ids=["B", "C", "D", "E", "F"])
+def test_las_descartadas_dicen_por_que_y_no_se_extraen(manifiesto):
+    """Una seña descartada queda anotada (glosa, texto del letrero y motivo) y ya no sale como muestra."""
+    datos = json.loads(manifiesto.read_text())
+    for v in datos["videos"]:
+        senas = {(s["glosa"], s["texto"]) for s in v["senas"]}
+        for x in v.get("descartadas", ()):
+            assert set(x) == {"glosa", "texto", "motivo"} and x["motivo"].strip(), (v["id"], x)
+            assert (x["glosa"], x["texto"]) not in senas, (v["id"], x)
+
+
+def test_blusa_y_pantalon_salen_del_canal_c():
+    """Revisión de la integrante (2026-12-08): BLUSA se hace distinto en B y PANTALÓN se queda la de C; en B quedan
+    como descartadas y no hay otra en B que les gane a las de C en el avatar."""
+    b = json.loads(MANIFIESTO.read_text())
+    c = json.loads(MANIFIESTO_C.read_text())
+    for glosa in ("BLUSA", "PANTALON"):
+        assert not any(s["glosa"] == glosa for v in b["videos"] for s in v["senas"]), glosa
+        assert any(x["glosa"] == glosa for v in b["videos"] for x in v.get("descartadas", ())), glosa
+        assert any(s["glosa"] == glosa for v in c["videos"] for s in v["senas"]), glosa
 
 
 def test_una_muestra_por_sena_con_su_tramo(tmp_path):
@@ -246,18 +270,59 @@ def test_la_piel_tambien_se_reconoce_por_el_color_de_la_cara():
     assert fraccion_de_piel(blanca, mano, cara=(185, 135, 150)) == 0.0
 
 
-def test_el_canal_gana_a_los_datasets_pero_no_a_nuestras_grabaciones():
-    """Las señas del canal se cortaron y revisaron a mano: van antes que ITESO, CONADIS y UAEMex, pero
-    después de las grabaciones propias."""
+def test_el_canal_b_gana_a_los_datasets_pero_no_a_nuestras_grabaciones():
+    """Las señas del canal B se cortaron y revisaron a mano: van antes que ITESO, CONADIS y UAEMex, pero después de
+    las grabaciones propias."""
     import numpy as np
     from lsm.palabras import animaciones as an
-    assert an.PRIORIDAD["propio"] > an.PRIORIDAD["canal"] > max(an.PRIORIDAD[d] for d in ("iteso", "conadis", "uaemex"))
+    assert an.PRIORIDAD["propio"] > an.PRIORIDAD["canal-B"] > max(an.PRIORIDAD[d] for d in ("iteso", "conadis", "uaemex"))
     X = np.zeros(4)
-    canal = (an.PRIORIDAD["canal"], X, None, "canal-B/abc/00", 2, 0)
-    iteso = (an.PRIORIDAD["iteso"], X, None, "iteso-0/clip", 0, 3)
-    propio = (an.PRIORIDAD["propio"], X, None, "propio-p1/sesion", 2, 0)
+    canal = (an.prioridad_de("canal", "canal-B"), X, None, "canal-B/abc/00", 2, 0, 1)
+    iteso = (an.prioridad_de("iteso", "iteso-0"), X, None, "iteso-0/clip", 0, 3, 1)
+    propio = (an.prioridad_de("propio", "propio-p1"), X, None, "propio-p1/sesion", 2, 0, 1)
     assert an.elegir_candidato([iteso, canal])[3] == "canal-B/abc/00"
     assert an.elegir_candidato([iteso, canal, propio])[3] == "propio-p1/sesion"
+
+
+def test_el_canal_c_gana_a_todos_salvo_a_lo_fijado():
+    """Decisión de la integrante (2026-12-08, ronda 4): con la misma glosa, el canal C gana a nuestras grabaciones y al
+    canal B, aunque la de C no acabe en reposo y las otras sí. Lo fijado a mano (AYUDAR de ITESO) gana a todo."""
+    import numpy as np
+    from lsm.palabras import animaciones as an
+    X = np.zeros(4)
+    b = (an.prioridad_de("canal", "canal-B"), X, None, "canal-B/abc/00", 0, 2, 1)
+    c = (an.prioridad_de("canal", "canal-C"), X, None, "canal-C/xyz/00", 0, 0, 1)
+    iteso = (an.prioridad_de("iteso", "iteso-0"), X, None, "iteso-0/clip", 0, 2, 1)
+    uaemex = (an.prioridad_de("uaemex", "uaemex-01"), X, None, "uaemex-01/clip", 0, 2, 1)
+    propio = (an.prioridad_de("propio", "propio-p1"), X, None, "propio-p1/sesion", 0, 2, 1)
+    assert an.elegir_de_glosa("TIO", [b, iteso, c])[3] == "canal-C/xyz/00"
+    assert an.elegir_de_glosa("TIO", [propio, c, b])[3] == "canal-C/xyz/00"
+    assert an.elegir_de_glosa("ADULTO", [uaemex, c, iteso])[3] == "canal-C/xyz/00"
+    assert an.elegir_de_glosa("TIO", [b, propio])[3] == "propio-p1/sesion", "sin C, lo propio sigue antes que B"
+    ayudar = (an.prioridad_de("iteso", "iteso-0"), X, None, an.CLIP_FIJO["AYUDAR"], 1, 0, 1)
+    assert an.elegir_de_glosa("AYUDAR", [c, propio, ayudar])[3] == "iteso-0/Ayudar/32"
+    mayo_c = (an.prioridad_de("canal", "canal-C"), X, None, an.CLIP_FIJO["MAYO"], 0, 0, 1)
+    assert an.elegir_de_glosa("MAYO", [b, propio, mayo_c])[3] == an.CLIP_FIJO["MAYO"]
+
+
+def test_con_dos_clips_empatados_gana_el_short_de_una_sola_sena():
+    """Con dos clips, el medoide no decide (los dos suman la misma distancia) y ganaba el primero del .npz. Gana el
+    short de una sola seña sobre el corte de una frase o de un video con varias (NOS-VEMOS); si los dos son iguales en
+    eso, el primero. El reposo y el encuadre deciden antes, y con tres o más decide el medoide."""
+    import numpy as np
+    from lsm.palabras import animaciones as an
+    X = np.zeros(4)
+    c = an.prioridad_de("canal", "canal-C")
+    frase = (c, X, None, "canal-C/xIKfIFwDONM/02", 0, 0, 3)
+    suelto = (c, X + 1, None, "canal-C/VZggrzI0n4I/00", 0, 0, 1)
+    assert an.elegir_candidato([frase, suelto])[3] == "canal-C/VZggrzI0n4I/00"
+    assert an.elegir_candidato([suelto, frase])[3] == "canal-C/VZggrzI0n4I/00"
+    otra_frase = (c, X + 1, None, "canal-C/tz4EH6uNSxY/05", 0, 0, 9)
+    assert an.elegir_candidato([frase, otra_frase])[3] == "canal-C/xIKfIFwDONM/02", "los dos de varias: el primero"
+    frase_en_reposo = (c, X, None, "canal-C/tz4EH6uNSxY/02", 0, 1, 9)  # MAMÁ: el corte de la frase acaba en reposo
+    assert an.elegir_candidato([suelto, frase_en_reposo])[3] == "canal-C/tz4EH6uNSxY/02"
+    tres = [(c, np.full(4, v), None, f"canal-C/v{k}/00", 0, 0, n) for k, (v, n) in enumerate([(0, 1), (1, 5), (3, 1)])]
+    assert an.elegir_candidato(tres)[3] == "canal-C/v1/00", "con tres, el medoide aunque venga de un video con varias"
 
 
 def test_el_acercamiento_solo_agrega_manos_nuevas_hasta_dos():
@@ -1005,4 +1070,15 @@ def test_el_canal_d_es_un_solo_video_para_carpintero():
     [m] = muestras_canal(MANIFIESTO_D)
     assert (m.clase, m.persona, m.ident, m.tramo) == ("CARPINTERO", "D", "bDt77K_llS8/00", (0.0, 3.0))
     assert m.archivos[0] == Path("datos/crudos/canal_d/bDt77K_llS8.mp4")
+
+
+@pytest.mark.parametrize("manifiesto, alias, glosa, ident", [
+    (MANIFIESTO_E, "E", "CONSTRUIR", "1eMsvIOpuuI/00"), (MANIFIESTO_F, "F", "DEPORTE", "K_bdRepc4dA/00")])
+def test_los_canales_e_y_f_son_un_solo_video(manifiesto, alias, glosa, ident):
+    """De los canales E y F solo se usa un video, elegido por la integrante (2026-12-08), sin @usuario ni títulos."""
+    datos = json.loads(manifiesto.read_text())
+    assert set(datos["interpretes"]) == {alias} and "@" not in manifiesto.read_text()
+    [m] = muestras_canal(manifiesto)
+    assert (m.clase, m.persona, m.ident) == (glosa, alias, ident)
+    assert m.archivos[0].parent == Path(datos["carpeta_videos"])
 

@@ -1,5 +1,13 @@
 # Manos que hablan: traductor LSM ⇄ español con redes hechas desde cero
 
+Avance del 2026-12-09: B3 incorpora trazabilidad del modelo y de la adaptación
+en las pruebas manuales; el piloto disponible sigue incompleto
+([auditoría](docs/B3_TRAZABILIDAD.md)). En B6 se ensayó un máximo temporal
+de cinco segundos y un veto de reposo con Pose: no mejoraron los conteos.
+Esperar 200 ms de ausencia baja los extras de 20 a 9, pero aumenta los
+intentos abiertos de 3 a 4; tampoco pasa la regla y queda experimental
+([evidencia](docs/B6_CAMARA.md)). Ambas tareas siguen abiertas.
+
 Un traductor bidireccional entre la Lengua de Señas Mexicana (LSM) y el español que corre
 completo en el navegador:
 
@@ -35,7 +43,8 @@ personas que el modelo no vio.**
 
 > Estado: en desarrollo. P9 alcanza 30.9 % en la confirmación UAEMex 07–09; la prueba final sigue
 > pendiente. Los números de este README salen de `resultados/*.json`. P1–P3 y
-> P5–P10 están corridos; P4 tiene solo una prueba piloto con cuatro glosas propias. La prueba
+> P5–P10 están corridos; N3 amplió P4 con sesiones propias de p1 y p2, aunque solo son dos
+> personas y las repeticiones de cada glosa se grabaron seguidas. La prueba
 > final con las personas reservadas y las evaluaciones humanas siguen pendientes.
 
 ## Cómo correrlo
@@ -94,6 +103,17 @@ p4 incluida (por eso va también `secuencias_prueba_final.npz`; el avatar no
 entrena la red); si esta copia tiene menos JSON de `propios`, primero hay que
 sincronizarlos desde Drive. Las grabaciones propias se pasan de 30 a 15 fps,
 mientras que solo las fotos de UAEMex se estiran a 30 cuadros.
+
+**Sesiones propias revisadas el 7 de diciembre.** Las siete sesiones locales de p1 suman
+380 repeticiones de 38 glosas; las cinco de p2 suman 270. `revisar_sesion` aprobó las 12.
+Las dos tandas nuevas de p1 (110 repeticiones, 11 glosas) coinciden por SHA-256 con sus
+archivos del Drive; sus métricas están en
+[`resultados/revision_propios_p1_dic05.json`](resultados/revision_propios_p1_dic05.json).
+El `secuencias_propias.npz` local se regeneró con 650 repeticiones de p1 y p2 y **sin p4**;
+el anterior, que mezclaba p4 y alias `p3t*`, quedó apartado en `datos/no_usar/`.
+Los archivos `datos/` no se versionan ni se publican por este cambio: el modelo de la página
+todavía no se ha reentrenado con estas sesiones. A p1 le falta `COMO-PREGUNTA` para cubrir
+las 39 glosas de T5.
 
 Los detectores de MediaPipe (`hand_landmarker.task` y `pose_landmarker_full.task`) van en
 `modelos/` y se bajan del almacenamiento oficial de MediaPipe (ver `docs/DATOS.md`).
@@ -216,6 +236,28 @@ final, fijadas antes de ver resultados: UAEMex 10 y 11, D1 18 y 20, y las sesion
 UAEMex no son una prueba independiente: participaron en la selección de P8, y P9 parte de esa
 receta. Los «±» son la desviación estándar entre personas, no intervalos de confianza.
 
+### La receta del curso, paso a paso
+
+Así seguimos la receta de la unidad 9 del curso («La metodología», tabla «La receta, paso a paso»)
+para las palabras. Cada fila apunta a dónde está la evidencia.
+
+| Paso | Qué hicimos | Dónde | Estado |
+|---|---|---|---|
+| 0 · Uso | Una persona que el modelo no vio seña frente a su webcam, en el navegador, con un vocabulario de 280 glosas | inicio de este README | ✅ |
+| 1 · Métrica y meta | Top-1 por persona nueva entre todas las glosas (y top-5); en la página, además, cuánto contesta y cuánto atina cuando contesta. No fijamos una cifra meta al empezar: la regla fue que un cambio entra solo si sube en validación con personas que no entrenan | tabla de resultados | ✅ métrica; sin cifra meta |
+| 2 · Separar | Por persona, nunca al azar entre señas. La prueba final se fijó antes de ver resultados: UAEMex 10 y 11, D1 18 y 20 y las sesiones de webcam p4. Validación: T5 de p1 y p2 y, desde N20, el corpus de 22 señas (7 personas) | `src/lsm/palabras/reservados.py`, `src/lsm/palabras/experimentos/validacion.py` | ✅ |
+| 3 · Benchmark | El azar: 1/249 = 0.004 en UAEMex y 1/11 = 0.091 en las 11 glosas compartidas de P3 | tabla de resultados | ✅ |
+| 4 · Modelo simple | Antes de la GRU, P1 midió logística (0.114), SVM (0.105), red densa (0.105) y kNN (0.069); la GRU sola, 0.146 | P1 | ✅ |
+| 5 · Analizar el error | Qué parte de la entrada importa (P2), personas conocidas contra nuevas (P6), manos perdidas por MediaPipe (P7), curvas de error y de aprendizaje | P2, P6, P7 | ✅ |
+| 6 · Cambiar una cosa | Un cambio a la vez contra su referencia, con la misma validación. P9 eligió con las personas 01–06 y confirmó una sola vez con las 07–09 (0.211 → 0.309). P14 (CICESE) pasó: 0.173 → 0.427 en T5, p = 0.010. P15 (canal) no pasó: 0.427 → 0.468, p = 0.44 | P8–P15, `resultados/p14_cicese.json`, `resultados/p15_canal.json` | ✅ |
+| 7 · Cerrar | Fijar todo, volver a entrenar con entrenamiento + validación (sin reservas) y abrir la prueba una sola vez | `src/lsm/palabras/experimentos/b1_prueba_final.py`: mide el `palabras.json` publicado, sin entrenar, en UAEMex 10 y 11, la sesión de webcam de p4 del 3 de diciembre y D1 18 y 20; exige `--ejecutar-final`, que el modelo sea el publicado y no sobrescribe | pendiente (B1) |
+
+**Reservas.** El umbral del «no sé» (0.30) se eligió con las personas 01–09, las mismas con que
+se reporta P5; la receta pide elegirlo en una parte de la validación y reportarlo en otra. B3 lo
+medirá con sesiones nuevas sin volver a elegirlo.
+
+### Resultados por experimento
+
 - **Letras (D1):** E1–E3 y E8, en `resultados/e*.json`.
 - **Palabras** (`resultados/p*.json`; azar con 249 glosas: 0.004):
 
@@ -285,6 +327,26 @@ receta. Los «±» son la desviación estándar entre personas, no intervalos de
   no entrenó ni eligió nada, pero ya no son datos sin ver para ese modelo; la sesión del 3 de
   diciembre (otras 11 glosas) nunca se ha medido. El script exige
   `--ejecutar-final` y se niega a sobrescribir el resultado.
+
+### B13: curva por número de personas
+
+Con UAEMex 01–06, cada persona quedó fuera una vez y se entrenó con 1, 2, 3 o 5 de las
+otras, en conjuntos anidados y balanceados. Se fijó antes de correr una GRU pequeña de
+la familia de P9 (32 unidades, 8 épocas, extracción normal); fueron 24 entrenamientos.
+
+| Personas para entrenar | Top-1 medio en la persona excluida |
+|---:|---:|
+| 1 | 1.9 % |
+| 2 | 3.7 % |
+| 3 | 4.6 % |
+| 5 | 8.3 % |
+
+En los seis pliegues, entrenar con cinco personas supera a entrenar con una. El resultado de una persona incluye
+98.2 % de las glosas de prueba en el entrenamiento, así que las clases faltantes explican
+solo una parte del bajo acierto. La [gráfica](resultados/curva_personas.png) y los
+[24 pliegues](resultados/curva_personas.json) conservan los valores por persona. Esta es
+una curva exploratoria con una sola selección cíclica y pocas épocas; **no es comparable
+en nivel absoluto** con el ensamble P9 ni usa las personas reservadas de la prueba final.
 
 ### B6: criterio para cerrar la evaluación del segmentador
 
