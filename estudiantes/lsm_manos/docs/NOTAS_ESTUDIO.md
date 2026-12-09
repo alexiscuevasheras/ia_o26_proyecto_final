@@ -2567,6 +2567,7 @@ exactitud con personas nuevas.
 
 Pregunta: si el 0.399 hubiera salido 0.401, la regla habría elegido 0.3 y la página haría exactamente lo mismo. ¿Qué te dice
 eso de cuánto pesa una décima de cobertura medida con 9 personas?
+
 ## P18 · ¿Entrenar también con las sesiones de p1 y p2 y los canales A, B y C? (2026-12-09)
 
 **Pregunta.** La receta de la página entrena con UAEMex 01–09, ITESO y el CICESE. ¿Reconoce mejor a personas
@@ -2615,3 +2616,44 @@ entrenamiento. La revisión ahora mira las personas de cada conjunto.
 **Falta.** Reentrenar el modelo de la página con la receta A (después del #72), decidir si se vuelve a
 calibrar el «no sé» (P5) con esa receta, publicarlo y subirlo al Drive. Para medir las demás glosas con
 webcam haría falta una validación con otras palabras.
+
+## N25 · El modelo de la página con la receta A, y su «no sé» (2026-12-09)
+
+**Qué es.** P18 eligió la receta A. N25 arma con ella el modelo que usa la página y calibra su «no sé». Aquí no se
+eligió nada: los datos se fijaron en el código antes de entrenar (`experimentos/n25_pagina_a.py`, commit `061960b`).
+
+**Con qué entrena.** Con la receta A (UAEMex 01–09 con sus 3 extracciones, ITESO, CICESE, las 13 sesiones de p1 y p2,
+CONADIS y los canales B y C) y también con p5–p9. Regla del curso: la validación sirve para elegir la receta; ya
+elegida, el modelo final se reentrena con entrenamiento + validación, porque ningún modelo de pliegue es el que se usa.
+El corpus22 no entra (su licencia permite un solo uso). Son 6430 señas de 280 glosas.
+
+**El «no sé».** Las mismas reglas y las mismas 9 personas (UAEMex 01–09) que el P5 con el CICESE; solo cambia con
+qué entrena cada pliegue. Lo corrió Nadia en otra Mac (M4): el modelo en 15.6 min y los 18 entrenamientos de P5 en
+211 min, a la vez.
+
+| | P5 con la receta de N16 | P5 con la receta A (N25) |
+|---|---|---|
+| acierta respondiendo a todo (UAEMex 01–09) | 0.353 | 0.366 |
+| temperatura | 1.22 | 1.15 |
+| en u = 0.3: responde / acierta | 39.9 % / 55.6 % | 41.6 % / 56.7 % |
+| umbral que lleva el modelo | 0 (la página usa su 0.3) | 0.3 |
+| ECE sin calibrar / calibrado | 0.062 / 0.077 | 0.071 / 0.088 |
+| AUROC conocidas contra desconocidas | 0.513 | 0.521 |
+
+La regla operativa pide responder al menos al 40 %. Con la receta de N16 se quedó en 39.9 % y dio umbral 0; ahora
+llega a 41.6 % y da 0.3. La página hace lo mismo en los dos casos, porque si el modelo trae 0 usa su 0.3 de respaldo.
+Un detalle honesto: calibrar con la temperatura empeoró un poco el ECE en las dos recetas (el τ que se aplica a cada
+persona se ajusta con las otras ocho, y las personas de UAEMex se parecen poco entre sí). El «no sé» sigue sin
+distinguir bien las glosas que no conoce (AUROC 0.52, casi el azar).
+
+**Revisión.** La página (`web/gru.js` en node) y Python dan la misma glosa en las 220 señas de T5, con una diferencia
+máxima de 1e-7 en las probabilidades (`resultados/n25_paridad_pagina.json`). Esas señas ahora entrenan el modelo, así
+que ahí no se mide el acierto.
+
+**Lo que ya no se puede medir.** p5–p9 ahora entrenan y el corpus22 ya se usó, así que no queda validación para este
+modelo. Lo respalda P18, que midió la receta con 10 personas nuevas (0.444 → 0.725). La cifra limpia será la prueba
+final (B1: sesiones p4, UAEMex 10 y 11, D1 18 y 20), una sola vez y al final.
+
+Pregunta: si mañana grabáramos a 3 personas nuevas con la página, ¿podríamos usarlas para medir este modelo? ¿Y para
+elegir entre dos recetas nuevas?
+

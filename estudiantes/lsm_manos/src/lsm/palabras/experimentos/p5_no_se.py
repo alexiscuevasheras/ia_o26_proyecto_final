@@ -193,20 +193,37 @@ def main():
         ap.error("--modelo pagina se entrena con las 3 extracciones: falta --recortes")
     rutas = [args.uaemex] + [r for r in (args.iteso, args.cicese, args.propios) if r]
     datos, y, glosas, _ = preparar(rutas, recortes=args.recortes)
-    K = len(glosas)
-    fabrica = MODELOS[args.modelo]
     pliegues = None  # sin --cicese: personas_de_validacion, como siempre
     if args.cicese:
         pliegues = [p for p in personas_de_validacion(datos) if not p.startswith("cicese-")]
-    if args.cache:  # lo mismo que dejando_una_persona_fuera, un pliegue a la vez
+    resultado = calcular(MODELOS[args.modelo], datos, y, glosas, pliegues, args.procesos, args.cache)
+
+    args.salida.parent.mkdir(parents=True, exist_ok=True)
+    args.salida.write_text(json.dumps({
+        "experimento": "P5 «no sé»: cobertura contra exactitud, calibración y señas desconocidas",
+        "datos": [str(r) for r in rutas] + ([f"recortes: {args.recortes}"] if args.recortes else []),
+        "modelo": args.modelo,
+        **resultado,
+        "entorno": entorno(),
+    }, indent=2, ensure_ascii=False))
+    print(f"escrito {args.salida}")
+
+
+def calcular(fabrica, datos, y, glosas, pliegues=None, procesos=6, cache=None):
+    """Todo P5 con datos ya preparados: validación dejando una persona fuera (solo las de `pliegues`, o
+    personas_de_validacion), calibración, umbrales y señas desconocidas. Con `cache`, un pliegue a la vez,
+    guardando cada uno. Devuelve las claves del json de resultados (sin «experimento», «datos», «modelo» ni
+    «entorno»). Lo usan main y N25 (el modelo de la página con la receta A de P18)."""
+    K = len(glosas)
+    if cache:  # lo mismo que dejando_una_persona_fuera, un pliegue a la vez
         rechazar_reservadas(datos)
         salidas = {}
         for p in pliegues or personas_de_validacion(datos):
             m = datos.persona == p
-            salidas[p] = (por_pliegue(args.cache, f"pliegue_{p}",
+            salidas[p] = (por_pliegue(cache, f"pliegue_{p}",
                                       lambda: (_pliegue((fabrica, datos.X, y, datos.persona, m, K)),))[0], y[m])
     else:
-        _, salidas = dejando_una_persona_fuera(fabrica, datos, datos.X, y, K, args.procesos, personas=pliegues)
+        _, salidas = dejando_una_persona_fuera(fabrica, datos, datos.X, y, K, procesos, personas=pliegues)
     P = np.concatenate([s[0] for s in salidas.values()])
     yv = np.concatenate([s[1] for s in salidas.values()])
     sin_calibrar = resumen_de_confianza(P, yv)
@@ -219,8 +236,7 @@ def main():
                       and p["exactitud"] >= EXACTITUD_OPERACION
                       and p["cobertura"] >= COBERTURA_OPERACION), elegido)
 
-    P_conocidas, P_desconocidas, desconocidas = senas_desconocidas(fabrica, datos, y, K, args.procesos, pliegues,
-                                                                   args.cache)
+    P_conocidas, P_desconocidas, desconocidas = senas_desconocidas(fabrica, datos, y, K, procesos, pliegues, cache)
     confianza_conocidas = calibrar(np.log(np.clip(P_conocidas, 1e-12, None)), tau_final).max(axis=1)
     confianza_desconocidas = calibrar(np.log(np.clip(P_desconocidas, 1e-12, None)), tau_final).max(axis=1)
     u = elegido["umbral"]
@@ -232,12 +248,7 @@ def main():
         "rechazo_conocidas": float(np.mean(confianza_conocidas < u)),
     }
     print(abierto, flush=True)
-
-    args.salida.parent.mkdir(parents=True, exist_ok=True)
-    args.salida.write_text(json.dumps({
-        "experimento": "P5 «no sé»: cobertura contra exactitud, calibración y señas desconocidas",
-        "datos": [str(r) for r in rutas] + ([f"recortes: {args.recortes}"] if args.recortes else []),
-        "modelo": args.modelo,
+    return {
         "sin_calibrar": sin_calibrar,
         "calibrado": {**calibrado, "temperatura_por_persona": taus},
         "temperatura_final": tau_final,
@@ -249,9 +260,7 @@ def main():
                     "el que maximiza exactitud × cobertura (curva calibrada)",
         "senas_desconocidas": abierto,
         **({"personas_validadas": pliegues} if pliegues is not None else {}),
-        "entorno": entorno(),
-    }, indent=2, ensure_ascii=False))
-    print(f"escrito {args.salida}")
+    }
 
 
 if __name__ == "__main__":
