@@ -11,8 +11,9 @@ import { writeFileSync } from "node:fs";
 import { cargarAvatar, dibujarLinea } from "./avatar_sin_navegador.mjs";
 import { CLIPS_HUELLA, datosCon } from "../tests/web/clips_ronda4.mjs";
 
-// Lo nuevo de la ronda 4 (en la ronda 3 no existe): con esto en false se dibuja como en la ronda 3.
-export const NUEVO_RONDA4 = { mano: ["formaEstable", "orientacionCoherente"], cruces: ["acercar", "delante"] };
+// Lo nuevo de la ronda 4 (en la ronda 3 no existe): con esto en false se dibuja como en la ronda 3. (Ronda 5: también la forma que
+// se queda como empieza, `formaInicial`.)
+export const NUEVO_RONDA4 = { mano: ["formaEstable", "orientacionCoherente", "formaInicial"], cruces: ["acercar", "delante"] };
 
 /** {nombre: {cuadros, huella}} de lo dibujado por el avatar de `raiz` (con lo nuevo de la ronda 4 apagado, si lo tiene). */
 export async function huellaRonda3(raiz) {
