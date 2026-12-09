@@ -250,6 +250,7 @@ receta. Los «±» son la desviación estándar entre personas, no intervalos de
   | P8, extracción | buscar manos en recortes ampliados | cuadros sin mano de 15.1 % a 3.9 %; el ensamble sube a 0.296, pero solo mejoran 5 de 9 personas (p = 0.16): no se adoptó así (P9 sí lo aprovecha) |
   | P9, selección (personas 01–06) | tres familias de ideas y su combinación, contra P8 en los mismos pliegues (0.309) | 3 extracciones de cada seña 0.377; + GRU con coseno, reemplazo y abandono + 3 TCN, en tercios: **0.405 (top-5 0.653)**, mejoran 6 de 6 |
   | P9, confirmación (personas 07–09, una vez) | el candidato congelado contra P8 | **0.211 → 0.309** (top-5 0.412 → 0.554); mejoran las 3 personas. En las 9 personas 0.276 → 0.373 (optimista: incluye las de selección) |
+  | P18 | ¿entrenar también con las sesiones de p1 y p2 y los canales A, B y C? Validación nueva: p5–p9 y corpus22, 10 personas que la red no vio | **pasa A**: promedio de las 10 personas 0.444 → **0.725** (B, con lo nuevo a un tercio, 0.707); p5–p9 de 0.30–0.47 a 0.825–0.956; el corpus22 casi no cambia (de −1 a +9 puntos); celdas 121↑ 10↓, p ≈ 1e-5; guarda de UAEMex 0.395 → 0.401; en las glosas sin datos nuevos, 0.369 → 0.375 y la preferencia por lo nuevo 0.425 → 0.417. p5–p9 graban las mismas glosas con la misma página que p1 y p2; para las demás glosas con webcam no hay medida (`resultados/p18_mas_datos.json`) |
 
   El piloto propio de P1 y P4 evalúa solo las mismas cuatro glosas grabadas por p1 y p2;
   sus porcentajes no estiman la exactitud en las 280 glosas ni en señantes nuevos. Además,

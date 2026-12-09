@@ -1805,3 +1805,52 @@ exactitud con personas nuevas.
 
 Pregunta: si el 0.399 hubiera salido 0.401, la regla habría elegido 0.3 y la página haría exactamente lo mismo. ¿Qué te dice
 eso de cuánto pesa una décima de cobertura medida con 9 personas?
+
+## P18 · ¿Entrenar también con las sesiones de p1 y p2 y los canales A, B y C? (2026-12-09)
+
+**Pregunta.** La receta de la página entrena con UAEMex 01–09, ITESO y el CICESE. ¿Reconoce mejor a personas
+nuevas con webcam si también entrena con todas las sesiones de `web/grabar.html` de p1 y p2 (760 señas) y con
+los canales A (CONADIS, 9), B (265) y C (108)? P15 había probado el canal B solo: subió, pero con 2 personas
+de validación no se pudo demostrar.
+
+**Protocolo** (`src/lsm/palabras/experimentos/p18_mas_datos.py`, fijado el 2026-12-08 antes de ver ningún
+número y aprobado por Nadia, commit `3fde287`). Base: la receta de hoy. A: base + lo nuevo, contando igual. B:
+lo nuevo cuenta un tercio. Valida una validación nueva que ningún modelo había visto: p5–p9 (5 personas
+nuevas, 692 señas) y el corpus22 (687), 10 personas con el mismo peso. Una variante pasa si (1) el promedio
+sube al menos 0.02, (2) nadie baja más de 0.03, (3) p < 0.025 en las celdas persona × glosa, (4) la guarda
+de UAEMex (pliegues 01–06) no baja más de 0.01 y (5) en las glosas de UAEMex sin datos nuevos (92) el top-1
+no baja más de 0.02 ni la «preferencia» por las glosas con datos nuevos sube más de 0.05. Lo corrió Nadia en
+otra Mac (M4, 16 GB) siguiendo `docs/P18_INSTRUCCIONES.md`: 21 entrenamientos en 2 h 15 min.
+
+**Resultado** (`resultados/p18_mas_datos.json`): **pasan las dos; gana A.**
+
+| | base | A | B |
+|---|---|---|---|
+| promedio de las 10 personas | 0.444 | **0.725** | 0.707 |
+| p5–p9 | 0.30–0.47 | 0.83–0.96 | 0.79–0.92 |
+| corpus22 (cambio) | | −0.007 a +0.089 | +0.016 a +0.058 |
+| celdas que mejoran / empeoran (de 182) | | 121 / 10 | 116 / 9 |
+| guarda de UAEMex | 0.395 | 0.401 | 0.400 |
+| vigilante (glosas sin datos nuevos) | 0.369 | 0.375 | 0.361 |
+| preferencia por lo nuevo | 0.425 | 0.417 | 0.419 |
+
+Las 5 reglas se cumplen en A y en B; A tiene el promedio más alto por 0.018 (más que el empate de 0.005).
+
+**Cómo leerlo.** La subida es enorme en p5–p9 y pequeña en el corpus22. p5–p9 graban las mismas 32 glosas,
+con la misma página y el mismo tipo de webcam que p1 y p2: es justo el uso real de la página, pero dice poco
+de las otras ~250 glosas con webcam, que nadie de la validación hace. El vigilante solo las mide con las fotos
+de UAEMex, y ahí no hubo daño (ni bajó el acierto ni subió la preferencia). La red memoriza las señas nuevas
+de entrenamiento (A acierta 0.99 de las de p1 y p2), pero como la validación también sube, la fila del
+diagnóstico es la 1 («ayuda de verdad»), no la 4. La base de la otra Mac da 0.432 en las 220 señas de T5;
+el modelo publicado da 0.427 (una seña de diferencia): entrenar en otra computadora da casi lo mismo.
+
+**Un error en la revisión, no en el experimento.** La revisión final de las instrucciones buscaba
+«uaemex-10», «uaemex-11», «propio-p4» y «sesion_p4» en todo el texto de la decisión, y el json los nombra
+justamente para decir que están reservados. Se comprobó que no se usaron: el código los quita al cargar y se
+detiene si queda algo reservado (corrió hasta el final), las listas de personas de cada conjunto no los
+traen, ningún archivo de datos tiene sesiones p4 y ninguna seña de validación es copia de una de
+entrenamiento. La revisión ahora mira las personas de cada conjunto.
+
+**Falta.** Reentrenar el modelo de la página con la receta A (después del #72), decidir si se vuelve a
+calibrar el «no sé» (P5) con esa receta, publicarlo y subirlo al Drive. Para medir las demás glosas con
+webcam haría falta una validación con otras palabras.

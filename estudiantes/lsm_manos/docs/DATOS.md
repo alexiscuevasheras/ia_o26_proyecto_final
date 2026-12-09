@@ -118,7 +118,8 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
   `yt-dlp -f "bv*[ext=mp4][height<=1080]" -o "datos/crudos/conadis/videos/%(id)s.%(ext)s" <url>` y luego
   `python -m lsm.palabras.extraer conadis resultados/conadis_anotaciones.json datos/secuencias_conadis.npz`.
 - Uso: para el avatar (misma prioridad que ITESO, encima de las fotos de UAEMex). Una sola persona y
-  una repetición por seña: no sirve para evaluar por persona.
+  una repetición por seña: no sirve para evaluar por persona. Desde P18 (2026-12-09, pasó) también entrena, junto con
+  las sesiones de p1 y p2 y los canales B y C (`resultados/p18_mas_datos.json`).
 
 ## P4. Palabras: CICESE «Mexican Sign Language Glosses (Dynamic Signs)»
 
@@ -236,7 +237,8 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
 - - Uso: para el avatar (prioridad 2, como ITESO y CONADIS; las grabaciones propias siguen primero; para que la
   página los use hay que regenerar `modelos/animaciones.json` agregando `datos/secuencias_canal.npz` a
   `--secuencias`: es la extracción sin opciones, ya limpia; no las `*_sin_limpiar.npz`). Una persona y una repetición
-  por seña: no sirve para entrenar ni para evaluar el reconocimiento.
+  por seña: no sirve para evaluar el reconocimiento. Para entrenar: solo, en P15, no se demostró que ayudara; junto con
+  las sesiones de p1 y p2, CONADIS y el canal C, P18 pasó (2026-12-09), así que entra a la receta de la página.
 - Reproducir: `yt-dlp --js-runtimes node -f 134 -o "datos/crudos/canal_lsm/%(id)s.%(ext)s" <url>` y luego
   `python -m lsm.palabras.extraer canal resultados/canal_lsm_anotaciones.json datos/secuencias_canal.npz` (con la limpieza
   y sin acercamiento). Las cuatro versiones de `web/revision_manos.html` salen de extraer con `--sin-limpieza` (con y sin
@@ -355,7 +357,8 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
     (0.73: la mano entra tarde).
 - Uso: para el avatar, como el canal B (dataset `canal`, persona `canal-C`). Para que la página lo use hay que agregar
   `datos/secuencias_canal_c.npz` a `--secuencias` al regenerar `modelos/animaciones.json`. Una persona y una muestra
-  por aparición: no sirve para entrenar ni para evaluar el reconocimiento.
+  por aparición: no sirve para evaluar el reconocimiento. Desde P18 (2026-12-09, pasó) entrena junto con las sesiones
+  de p1 y p2, CONADIS y el canal B (las 108 señas del manifiesto del PR #80).
 - Reproducir: bajar cada short (`yt-dlp --js-runtimes node -f "bv*[ext=mp4]" -o "datos/crudos/canal_c/%(id)s.%(ext)s"
   https://www.youtube.com/shorts/<id>`) y `python -m lsm.palabras.extraer canal resultados/canal_c_anotaciones.json
   datos/secuencias_canal_c.npz` (el manifiesto dice su carpeta de videos). Para limpiar aparte un .npz extraído con
@@ -404,3 +407,30 @@ misma glosa puede tener variantes regionales distintas.
   confusiones no cambia ningún cuadro. Revisado dibujando las manos sobre los cuadros.
 - **En el avatar:** `animaciones.REPETICION_FIJA` fija CARPINTERO en este clip (dentro del canal; la prioridad entre
   datasets no cambia). Para usarlo hay que agregar `datos/secuencias_canal_d.npz` a `--secuencias`.
+
+## P9. Palabras: grabaciones de 5 personas nuevas (p5 a p9, solo validación desde P18)
+
+- **Qué es:** sesiones de `web/grabar.html` de 5 personas nuevas y distintas, grabadas el 2026-12-08 (la integrante
+  confirmó que no son nadie del equipo ni del corpus22). En el repo solo van sus alias (p5 a p9); los JSON se quedan
+  fuera de Git (`datos/propios_p5p9_validacion/`) y los puntos en `datos/secuencias_p5p9_validacion.npz`.
+- **Qué hay:** 22 sesiones, **692 señas**: p5, p7 y p8, 160 cada una, y p6, 157 (32 glosas × 5: las 11 de T5 y las 21 del
+  dataset propio anterior: días, enero a junio, familia, ADIOS, COMER, DORMIR y YO); p9, 55 (solo las 11 de T5).
+  Todas pasan `revisar_sesion` (5 repeticiones por glosa, ninguna cortada a 150 cuadros, ninguna vacía, cuerpo en todos
+  los cuadros) y las 32 glosas están en la red.
+- **Revisión (con monitos, sin correr la red):** un archivo venía duplicado (`… (1).json`, idéntico) y se borró. En la
+  sesión `sesion_p6_2026-12-08-23-08` p6 hizo una pausa entre BUENAS y TARDES y la página la cortó en dos: las
+  repeticiones 2 y 13 (BUENAS-TARDES) solo traen BUENAS (26 y 19 cuadros; las completas, 72–83) y la 3 (con etiqueta
+  BUENAS-NOCHES) es la mitad TARDES de la 2. Las tres están en `importar_propios.DESCARTADAS` con su motivo. La
+  primera repetición de cada sesión suele ser algo más larga (la persona se acomoda) y los cuadros por segundo cambian
+  entre sesiones (23–37): no se quitó nada por eso.
+- **Uso:** **solo validación**, desde P18 (`experimentos/validacion.py`: `ARCHIVOS_P18`, `es_validacion_p18`), junto
+  con el corpus22, que sigue siendo solo validación por su LEEME. Ahí las sesiones de T5 de p1 y p2 dejan de validar
+  y P18 las probó en el entrenamiento y pasó, así que entran a la receta de la página (`datos/secuencias_p1p2_entrenamiento.npz`, las 13 sesiones de p1 y p2: 760
+  señas). N20 y P17 no cambian (T5 + corpus22). También sirven de clips para el avatar, que no entrena la red.
+  Ninguna está reservada para la prueba final.
+- **Reproducir:** `python -m lsm.palabras.importar_propios datos/propios_p5p9_validacion/*.json --salida
+  datos/secuencias_p5p9_validacion.npz` y, para P18, `python -m lsm.palabras.importar_propios datos/propios/*.json
+  datos/propios_t5_validacion/*.json --salida datos/secuencias_p1p2_entrenamiento.npz`. Los canales que usa P18 son
+  `datos/secuencias_conadis.npz` (9 señas), `datos/secuencias_canal.npz` (266, la extracción ya limpia) y
+  `datos/secuencias_canal_c.npz` (108: el manifiesto del PR #80, con los 22 shorts que faltaban; en main todavía son 90).
+  Las huellas de los 10 archivos están en `p18_mas_datos.HUELLAS` y en `docs/P18_INSTRUCCIONES.md`.
