@@ -12,7 +12,9 @@ import {
   mezclarMano, norma, perpendicular, promediarManos, punto, restar, fueraDeCapsula, fueraDeElipsoide, separarManos, sumar, suavizarEmpuje,
   unitario,
 } from "./cinematica.js";
-import { OPCIONES_CRUCES, cuerpoFijo, resolverCruces } from "./colision.js";
+import {
+  ARREGLO_AL_DIBUJAR, OPCIONES_CRUCES, arregloChico, capsulasDeBrazos, cuerpoFijo, cuerposDeRegla, honduraDeCapsulas, honduraDePose, piezasDeEstado, resolverCruces,
+} from "./colision.js";
 import {
   OPCIONES_MANO, colocarEnTransicion, excesoDeMano, extremoDeTransicion, guiaDePose, limitarMano, marcoDeReferencia, mezclarPlan, planearDedos, planearMano,
   referenciasDelClip, replanearMano, topesConPeso,
@@ -97,6 +99,13 @@ function mezclarPoses(a, b, t) {
   // N18 (colision.js): lo que se mueve cada muñeca para no atravesar nada. El codo guardado no se mezcla aquí
   // (una transición que no armó construirLinea busca el codo al dibujar, como antes): entre dos cuadros del
   // clip lo pone poseDeClip, y en una transición, conPlanDeTransicion.
+  // N18 (la regla del cuerpo): el codo con que la tabla dejó la mano tocando o apuntando (calcularBrazo limita la mano con él)
+  if (a.codosTabla || b.codosTabla) {
+    pose.codosTabla = [0, 1].map((m) => {
+      const [ca, cb] = [a.codosTabla?.[m] ?? null, b.codosTabla?.[m] ?? null];
+      return ca && cb ? mezclar(ca, cb, t) : ca ?? cb;
+    });
+  }
   if (a.correcciones || b.correcciones) {
     pose.correcciones = [0, 1].map((m) => {
       const [ca, cb] = [a.correcciones?.[m] ?? null, b.correcciones?.[m] ?? null];
@@ -109,7 +118,7 @@ function mezclarPoses(a, b, t) {
 function copiarPose(pose) {
   const copia = { cuerpo: pose.cuerpo.map((p) => [...p]), manos: pose.manos.map((m) => m && m.map((p) => [...p])) };
   if (pose.desplazamientos) copia.desplazamientos = [...pose.desplazamientos];
-  for (const campo of ["antebrazos", "dedos", "guias", "limites", "limitesGiro", "marcosRef", "correcciones", "codos"]) if (pose[campo]) copia[campo] = [...pose[campo]]; // N18
+  for (const campo of ["antebrazos", "dedos", "guias", "limites", "limitesGiro", "marcosRef", "correcciones", "codos", "codosTabla"]) if (pose[campo]) copia[campo] = [...pose[campo]]; // N18
   if (pose.codosEntre) copia.codosEntre = pose.codosEntre;
   return copia;
 }
@@ -360,62 +369,55 @@ function planearClip(clip, esqueleto, visibles, { fps, codo }, corregir) {
 }
 
 /**
- * N18 (colision.js): los cruces del clip. Donde algo se mueve rápido entre dos cuadros (la muñeca más de
- * MOVIMIENTO_PARA_MEDIO), se revisa también la pose de en medio: ahí una mano podía pasar por el antebrazo
- * del otro aunque en los dos cuadros quedara afuera. Se guarda en cada cuadro lo que se mueve cada muñeca y el
- * codo; al dibujar se interpola.
+ * N18 (colision.js): la regla del cuerpo en el clip (que nada se atraviese), una vez, con largos de hueso fijos. Se
+ * guarda en cada cuadro lo que la regla mueve cada muñeca y el codo; al dibujar se interpola. El instante entre dos
+ * cuadros (que al dibujar se interpola) también se revisa (`medio`), y donde al interpolar algo entra se agregan
+ * muestras (`subs`).
  */
 function resolverClip(clip, esqueleto, fps, { visto, fijos }) {
-  const poses = [];
-  const tiempos = [];
-  const guardar = [];
-  const medios = []; // [índice en poses, cuadro de después]
   const lados = Object.entries(esqueleto.brazos);
-  clip.forEach((pose, f) => {
-    if (f > 0) {
-      const previa = clip[f - 1];
-      const rapido = Object.values(esqueleto.brazos).some((br) => norma(restar(pose.cuerpo[br.muneca], previa.cuerpo[br.muneca])) > MOVIMIENTO_PARA_MEDIO);
-      if (rapido) {
-        const medio = mezclarPoses(previa, pose, 0.5);
-        // su codo de partida: entre los de los dos cuadros (los del plan de la mano), girando
-        medio.codos = lados.map(([lado, br]) => {
-          const [a, b] = [previa.antebrazos?.[br.mano]?.codo, pose.antebrazos?.[br.mano]?.codo];
-          return a && b ? calcularBrazo(medio, esqueleto, lado, br, { codoEntre: [a, b, 0.5] }).codo : null;
-        });
-        medios.push([poses.length, f]);
-        poses.push(medio);
-        tiempos.push((f - 0.5) / fps);
-      }
-    }
-    guardar.push(poses.length);
-    poses.push(pose);
-    tiempos.push(f / fps);
-  });
-  // Antes de la última ronda (el codo ya apartado y la muñeca casi separada), la mano se planea otra vez con el
-  // antebrazo que de verdad se va a dibujar (limites.js, replanearMano): así queda dentro de sus topes respecto a
-  // él, con el giro a lo más VELOCIDAD_GIRO, y no se gira al dibujar. La última ronda separa con esas manos.
+  const tiempos = clip.map((_, f) => f / fps);
   const replanear = (estado) => {
     const codos = [[], []];
     const munecas = [[], []];
     clip.forEach((_, f) => lados.forEach(([, br], i) => {
-      const b = estado[guardar[f]][i];
-      codos[br.mano][f] = b?.mano ? b.codo : null;
-      munecas[br.mano][f] = b?.mano ? b.muneca : null;
+      const b = estado[f][i];
+      codos[br.mano][f] = b ? b.codo : null;
+      munecas[br.mano][f] = b ? b.muneca : null;
     }));
     replanearMano(clip, esqueleto.brazos, visto, { fps, codos, munecas, fijos });
-    for (const [k, f] of medios) {
-      const nuevo = mezclarPoses(clip[f - 1], clip[f], 0.5);
-      for (const campo of ["manos", "guias", "dedos", "marcosRef", "limites", "limitesGiro"]) poses[k][campo] = nuevo[campo];
-    }
   };
-  const resuelto = resolverCruces(poses, tiempos, { ...contextoCruces(esqueleto), replanear: OPCIONES_MANO.activo ? replanear : null });
+  const medio = (f, u = 0.5) => mezclarPoses(clip[f - 1], clip[f], u);
+  // la pose del clip en cualquier instante (como poseDeClip, sin lo de la regla): para afinar entre dos muestras
+  const poseEn = (t) => {
+    const fr = Math.min(Math.max(t * fps, 0), clip.length - 1);
+    const i = Math.min(Math.floor(fr), clip.length - 2);
+    return i < 0 ? copiarPose(clip[0]) : mezclarPoses(clip[i], clip[i + 1], fr - i);
+  };
+  // Si la regla movió algo, la mano del clip se planea otra vez con el antebrazo que de verdad se va a dibujar (limites.js,
+  // replanearMano: así queda dentro de sus topes respecto a él, y las transiciones salen y llegan a esa mano) y se resuelve
+  // otra vez con esas manos. (Con OPCIONES_CRUCES.replanear = false no: la mano queda idéntica a la del plan donde la
+  // regla no movió nada, pero una transición puede no llegar a la mano dibujada.)
+  const conReplan = OPCIONES_MANO.activo && OPCIONES_CRUCES.replanear;
+  const resuelto = resolverCruces(clip, tiempos, { ...contextoCruces(esqueleto), replanear: conReplan ? replanear : null, poseEn }, { medio });
+  const guardar = (c) => (norma(c) > 1e-6 ? c : null);
   clip.forEach((pose, f) => {
-    pose.correcciones = resuelto.correcciones[guardar[f]].map((c) => (norma(c) > 1e-6 ? c : null));
-    pose.codos = resuelto.codos[guardar[f]];
+    pose.correcciones = resuelto.correcciones[f].map(guardar);
+    pose.codos = resuelto.codos[f];
+    pose.ordenRegla = resuelto.ordenes[f]; // (quién va adelante, para revisar la regla al dibujar)
+    // los instantes entre este cuadro y el anterior que también se resolvieron (`u`: 0–1 de uno a otro): poseDeClip
+    // interpola pasando por ellos
+    const subs = [];
+    for (const m of resuelto.medios.get(f) ?? []) subs.push({ u: m.u, correcciones: m.correcciones.map(guardar), codos: m.codos, ordenRegla: m.orden });
+    for (const x of resuelto.extras) {
+      const u = x.t * fps - (f - 1);
+      if (u > 1e-6 && u < 1 - 1e-6) subs.push({ u, correcciones: x.correcciones.map(guardar), codos: x.codos, ordenRegla: x.orden });
+    }
+    if (subs.length) pose.subs = subs.sort((a, b) => a.u - b.u);
   });
+  clip.regla = { grupos: resuelto.grupos, imposibles: resuelto.imposibles }; // (para medir)
 }
 
-const MOVIMIENTO_PARA_MEDIO = 0.02; // m entre dos cuadros del clip
 const VARIACION_DE_LARGO = 0.01; // m (crearEsqueleto)
 
 /** N18: lo que colision.js necesita del avatar para resolver los cruces de una secuencia de poses. */
@@ -434,6 +436,14 @@ function contextoCruces(esqueleto) {
     // el codo de partida: el de la pose (plan de cruces); donde la tabla toca o apunta, el que dejó la tabla
     // (con él quedó tocando o apuntando); si no, el que escogió el plan de la mano (referenciasDelClip)
     // (su ángulo en el círculo de los largos fijos, sin la separación: colision.js lo aparta desde ahí)
+    // cuánto quedaría la mano fuera de sus topes con otro codo (la regla prefiere el codo que no la tuerce)
+    excesoDe: (pose, i, b) => {
+      const m = lados[i][1].mano;
+      const [peso, pesoGiro] = [pose.limites?.[m] ?? 1, pose.limitesGiro?.[m] ?? 1];
+      if (!OPCIONES_MANO.activo || !b?.manoSinTopes || (peso <= 0 && pesoGiro <= 0)) return null;
+      const topes = topesConPeso(peso, pesoGiro);
+      return (muneca, codo) => excesoDeMano(b.manoSinTopes.puntos, b.hombro, muneca, lados[i][0] === "der", b.guia ?? null, topes)(codo);
+    },
     alfaDePose: (pose, i) => {
       const m = lados[i][1].mano;
       let q = pose.antebrazos?.[m]?.codo ?? null;
@@ -465,8 +475,43 @@ function alfaEn(muestras, t) {
  * N18: los cruces de una transición de `dur` segundos de `desde` a `destino` (colision.js): {tiempos,
  * correcciones, codos} en muestras del tiempo de la línea; null si no hace falta (entre dos letras).
  */
-function resolverTransicion(desde, destino, dur, esqueleto) {
+function resolverTransicion(desde, destino, dur, esqueleto, escalon = null) {
   if (!OPCIONES_CRUCES.activo || OPCIONES_CRUCES.soloLargos || !OPCIONES_MANO.activo || (desde.esLetra && destino.esLetra)) return null;
+  // Con los brazos escalonados se resuelve también a la vez (con la misma duración) y se queda la que menos mueve la regla
+  // de una muestra a la siguiente (la decisión de escalonar se tomó al armar la línea, con piezas sencillas): así
+  // escalonar nunca deja algo peor que no hacerlo.
+  if (escalon) {
+    // (y con el otro orden: si con él la regla mueve menos, ese es el que de verdad no choca)
+    const otro = { ...escalon, lider: 1 - escalon.lider, razon: "primero el otro: con la regla del cuerpo, así se mueve menos" };
+    const opciones = [[escalon, "como se decidió"], [otro, "otro orden"], [null, "a la vez"]]
+      .map(([e, nombre]) => ({ r: resolverTransicionCon(desde, destino, dur, esqueleto, e), nombre })).filter((o) => o.r);
+    if (!opciones.length) return null;
+    // (de cada muestra contra la de al menos 1/90 s antes: las que agregó afinar están muy juntas y exageraban el brinco)
+    const brinco = (r) => {
+      let max = 0;
+      for (let k = 1; k < r.tiempos.length; k++) {
+        let j = k - 1;
+        while (j > 0 && r.tiempos[k] - r.tiempos[j] < 1 / 90) j--;
+        const dt = Math.max(r.tiempos[k] - r.tiempos[j], 1e-9);
+        for (const i of [0, 1]) max = Math.max(max, norma(restar(r.correcciones[k][i], r.correcciones[j][i])) / dt);
+      }
+      return max;
+    };
+    const total = (r) => r.correcciones.reduce((t, c) => t + norma(c[0]) + norma(c[1]), 0) / r.correcciones.length;
+    // la que menos rápido cambia lo que mueve la regla (lo que se ve como brinco) y, casi igual, la que menos mueve; a
+    // igualdad, la decidida (primero el que cruza)
+    const costo = (o) => brinco(o.r) + 2 * total(o.r);
+    let elegido = opciones[0];
+    for (const o of opciones.slice(1)) if (costo(o) < 0.6 * costo(elegido)) elegido = o;
+    elegido.r.escalonado = Boolean(elegido.r.escalon);
+    elegido.r.opcionEscalon = elegido.nombre;
+    return elegido.r;
+  }
+  return resolverTransicionCon(desde, destino, dur, esqueleto, null);
+}
+
+/** resolverTransicion con un escalón dado (o ninguno). */
+function resolverTransicionCon(desde, destino, dur, esqueleto, escalon) {
   const n = Math.max(4, Math.ceil(dur * MUESTRAS_TRANSICION));
   const tiempos = Array.from({ length: n + 1 }, (_, j) => (dur * j) / n);
   const lados = Object.entries(esqueleto.brazos);
@@ -490,9 +535,149 @@ function resolverTransicion(desde, destino, dur, esqueleto) {
     return { Fa: ea.F, Fb: eb.F, Aa: ea.A, Ab: eb.A };
   });
   const manos = [0, 1].map((m) => extremos[lados.findIndex(([, br]) => br.mano === m)]);
-  const poses = tiempos.map((t) => Object.assign(mezclarPoses(desde, destino, suave(t / dur)), { enTransicion: true, manoTransicion: { extremos: manos, s: suave(t / dur) } }));
-  const resuelto = resolverCruces(poses, tiempos, contextoCruces(esqueleto), { inicio, fin });
-  return { tiempos, correcciones: resuelto.correcciones, codos: resuelto.codos, manos };
+  // (con los brazos escalonados, cada uno con su rampa: mezclarEscalonado)
+  const poseEn = (t) => {
+    const pose = mezclarEscalonado(desde, destino, t, dur, escalon, esqueleto);
+    return Object.assign(pose, { enTransicion: true, manoTransicion: { extremos: manos, s: pose.rampas } });
+  };
+  const poses = tiempos.map(poseEn);
+  const r = resolverCruces(poses, tiempos, { ...contextoCruces(esqueleto), poseEn }, { inicio, fin, rampas: poses.map((p) => p.rampas) });
+
+  // (con los instantes que se agregaron al afinar, en orden)
+  const todas = [...tiempos.map((t, j) => ({ t, correcciones: r.correcciones[j], codos: r.codos[j], orden: r.ordenes[j] })), ...r.extras].sort((a, b) => a.t - b.t);
+  return {
+    tiempos: todas.map((x) => x.t), correcciones: todas.map((x) => x.correcciones), codos: todas.map((x) => x.codos), ordenes: todas.map((x) => x.orden),
+    manos, escalon, grupos: r.grupos, imposibles: r.imposibles,
+  };
+}
+
+// ---------- N18 · Escalonar los brazos cuando una transición los cruza (idea de la integrante) ----------
+//
+// Antes de mover los brazos, al armar la línea, se revisa con las poses de los dos extremos si en el camino los brazos
+// se cruzan o chocan (con cápsulas sencillas de brazo, antebrazo y mano: es rápido). Si sí, no se mueven a la vez: primero
+// sube y se acomoda el brazo que cruza (el que pasa al otro lado del cuerpo, o el de adelante según la profundidad del
+// clip) y un poco después el otro, así nunca pasan por el mismo lugar al mismo tiempo. Al regresar al reposo o pasar a
+// otra seña, igual: primero el que cruza, que así se quita primero. Se prueba con la geometría que ese orden no choque
+// en el camino; si el otro orden es el que no choca (o choca menos), se usa ese. El retraso es el más corto que alcanza
+// (RETRASOS), solo alarga la transición (el clip no cambia de ritmo) y se calcula al armar la línea: es igual a
+// cualquier cuadros por segundo y con «Repetir». La regla del cuerpo (colision.js) sigue valiendo en cada cuadro.
+const RETRASOS = [0.06, 0.1, 0.14, 0.18, 0.22, 0.26]; // s
+const CHOQUE_EN_CAMINO = 0.003; // m: lo que se meten uno en otro más que esto cuenta (choqueEnCamino)
+const AREA_PARA_ESCALONAR = 0.0003; // m·s: con menos (p. ej. 3 mm durante 0.1 s), no hace falta escalonar
+const MUESTRAS_ESCALON = 16;
+
+/** Las rampas (0–1) de cada mano en el tiempo t de una transición de `dur` s; con `escalon` {lider, retraso}, el otro brazo empieza `retraso` s después. */
+function rampasDe(t, dur, escalon) {
+  const u = (x) => suave(Math.min(Math.max(x, 0), 1));
+  if (!escalon) { const x = u(t / dur); return [x, x]; }
+  const T = dur - escalon.retraso;
+  const r = [0, 0];
+  r[escalon.lider] = u(t / T);
+  r[1 - escalon.lider] = u((t - escalon.retraso) / T);
+  return r;
+}
+
+/**
+ * La pose de una transición en el tiempo t: mezclarPoses con la rampa de cada brazo (rampasDe). El cuerpo y el brazo que
+ * va primero, con la suya; el codo, la muñeca y la mano del otro, con la del otro. Deja `rampas` en la pose.
+ */
+function mezclarEscalonado(a, b, t, dur, escalon, esqueleto) {
+  const s = rampasDe(t, dur, escalon);
+  if (!escalon) return Object.assign(mezclarPoses(a, b, s[0]), { rampas: s });
+  const m = 1 - escalon.lider;
+  const pose = mezclarPoses(a, b, s[escalon.lider]);
+  const otra = mezclarPoses(a, b, s[m]);
+  const br = Object.values(esqueleto.brazos).find((x) => x.mano === m);
+  pose.cuerpo[br.codo] = otra.cuerpo[br.codo];
+  pose.cuerpo[br.muneca] = otra.cuerpo[br.muneca];
+  for (const campo of ["manos", "dedos", "guias", "marcosRef", "limites", "limitesGiro", "correcciones", "desplazamientos", "antebrazos", "codosTabla"]) { // (ronda 3: también el antebrazo del plan y el codo de la tabla, que limitan la mano: sin ellos, al terminar la rampa del primero la mano del otro daba un giro)
+    if (!pose[campo] && !otra[campo]) continue;
+    pose[campo] = [...(pose[campo] ?? [null, null])];
+    pose[campo][m] = otra[campo]?.[m] ?? null;
+  }
+  pose.rampas = s;
+  return pose;
+}
+
+/** Hombro, codo, muñeca y mano de cada brazo de una pose (de los datos, sin la regla), y la escala. */
+function brazosSencillos(pose, esqueleto) {
+  const p = (mp) => esqueleto.p(pose, mp);
+  const k = norma(restar(p(11), p(12))) / 0.36;
+  const brazos = [null, null];
+  for (const br of Object.values(esqueleto.brazos)) {
+    const d = pose.desplazamientos?.[br.mano] ?? [0, 0, 0];
+    brazos[br.mano] = { hombro: pose.cuerpo[br.hombro], codo: pose.cuerpo[br.codo], muneca: sumar(pose.cuerpo[br.muneca], d), mano: pose.manos[br.mano]?.map((q) => sumar(q, d)) ?? null };
+  }
+  return { brazos, k };
+}
+
+/**
+ * Cuánto se meten los dos brazos uno en otro en el camino de `a` a `b` (poses sencillas) con el escalón dado, en
+ * MUESTRAS_ESCALON muestras: {max (m), area (m·s: lo que se meten más de CHOQUE_EN_CAMINO, por el tiempo que dura)}.
+ */
+function choqueEnCamino(a, b, dur, escalon) {
+  let max = -Infinity;
+  let area = 0;
+  // (lo que ya se tocan en los extremos no cuenta: de cada muestra se resta lo de los extremos, mezclado)
+  const extremo = (x) => Math.max(0, honduraDeCapsulas(capsulasDeBrazos(x.brazos, x.k, PALMA_AVATAR)));
+  const [ea, eb] = [extremo(a), extremo(b)];
+  for (let j = 0; j <= MUESTRAS_ESCALON; j++) {
+    const s = rampasDe((dur * j) / MUESTRAS_ESCALON, dur, escalon);
+    const brazos = [0, 1].map((m) => {
+      const [x, y] = [a.brazos[m], b.brazos[m]];
+      const mano = x.mano && y.mano ? x.mano.map((q, i) => mezclar(q, y.mano[i], s[m])) : null;
+      return { hombro: mezclar(x.hombro, y.hombro, s[m]), codo: mezclar(x.codo, y.codo, s[m]), muneca: mezclar(x.muneca, y.muneca, s[m]), mano };
+    });
+    const prof = honduraDeCapsulas(capsulasDeBrazos(brazos, a.k, PALMA_AVATAR));
+    max = Math.max(max, prof);
+    const u = j / MUESTRAS_ESCALON;
+    area += (Math.max(0, prof - Math.max(ea * (1 - u), eb * u) - CHOQUE_EN_CAMINO) * dur) / MUESTRAS_ESCALON;
+  }
+  return { max, area };
+}
+
+/**
+ * Qué brazo cruza (índice de mano) en una pose sencilla: el que pasa al otro lado del cuerpo (su muñeca más allá del
+ * centro, hacia el lado del otro brazo); si los dos o ninguno, el de adelante según la profundidad de las manos.
+ */
+function brazoQueCruza({ brazos }) {
+  const pasa = brazos.map((b, m) => (m === 0 ? -b.muneca[0] : b.muneca[0])); // (x es la izquierda de la persona; la mano 0 es la izquierda)
+  if (pasa[0] > 0.02 !== pasa[1] > 0.02) return pasa[0] > pasa[1] ? 0 : 1;
+  const z = brazos.map((b) => (b.mano ? (b.muneca[2] + b.mano.reduce((t, q) => t + q[2], 0) / b.mano.length) / 2 : b.muneca[2]));
+  return z[0] >= z[1] ? 0 : 1;
+}
+
+/**
+ * Si en la transición de `desde` a `hasta` (poses sencillas de los datos, sin la regla) los brazos se meten uno en otro
+ * en el camino: {lider (la mano que va primero), retraso, cruza (la que cruza), razon, choque}; si no, null. Se compara
+ * lo que se meten por el tiempo que dura (choqueEnCamino): moverlos a la vez, primero el que cruza o primero el otro,
+ * con el retraso más corto que da casi todo lo que se puede ganar. Ver arriba.
+ */
+function escalonDeTransicion(desde, hasta, dur, esqueleto) {
+  if (!OPCIONES_CRUCES.activo || !OPCIONES_CRUCES.escalonar || OPCIONES_CRUCES.soloLargos || !desde || !hasta) return null;
+  const [a, b] = [brazosSencillos(desde, esqueleto), brazosSencillos(hasta, esqueleto)];
+  if (!a.brazos.every(Boolean) || !b.brazos.every(Boolean)) return null;
+  const aLaVez = choqueEnCamino(a, b, dur, null);
+  if (aLaVez.area < AREA_PARA_ESCALONAR) return null; // en el camino casi no se meten uno en otro
+  // qué brazo cruza: en el extremo más cruzado (el de la seña)
+  const tocan = (x) => honduraDeCapsulas(capsulasDeBrazos(x.brazos, x.k, PALMA_AVATAR));
+  const cruzado = (x) => Math.max(-x.brazos[0].muneca[0], x.brazos[1].muneca[0], tocan(x));
+  const cruza = brazoQueCruza(cruzado(b) >= cruzado(a) ? b : a);
+  const mejorCon = (lider) => {
+    const opciones = RETRASOS.map((retraso) => ({ lider, retraso, ...choqueEnCamino(a, b, dur + retraso, { lider, retraso }) }));
+    const minimo = Math.min(...opciones.map((o) => o.area));
+    return opciones.find((o) => o.area <= minimo + 0.1 * Math.max(0, aLaVez.area - minimo) + 1e-12); // el más corto que da casi todo
+  };
+  const [primero, otro] = [mejorCon(cruza), mejorCon(1 - cruza)];
+  // por omisión, primero el que cruza; el otro orden solo si se mete bastante menos
+  let elegido = primero;
+  let razon = primero.area < 1e-6 ? "primero el que cruza: así no se tocan en el camino" : "primero el que cruza: así se tocan menos en el camino";
+  if (otro.area < 0.8 * primero.area - 1e-5) {
+    elegido = otro;
+    razon = otro.area < 1e-6 ? "primero el otro: si va primero el que cruza, chocan en el camino; así no" : "primero el otro: si va primero el que cruza, chocan más en el camino";
+  }
+  if (elegido.area > 0.7 * aLaVez.area) return null; // escalonar casi no ayuda
+  return { lider: elegido.lider, retraso: elegido.retraso, cruza, razon, choque: { aLaVez: aLaVez.area, escalonado: elegido.area, otroOrden: (elegido === primero ? otro : primero).area } };
 }
 
 // N18: las transiciones ya resueltas, por pareja de poses (las de un clip y el reposo no cambian): repetir una frase
@@ -500,27 +685,32 @@ function resolverTransicion(desde, destino, dur, esqueleto) {
 const TRANSICIONES = new WeakMap();
 
 /** resolverTransicion, guardada por pareja (desde, destino) y duración. */
-function transicionGuardada(desde, destino, dur, esqueleto) {
+function transicionGuardada(desde, destino, dur, esqueleto, escalon = null) {
   let porDestino = TRANSICIONES.get(desde);
   if (!porDestino) TRANSICIONES.set(desde, (porDestino = new WeakMap()));
   const guardadas = porDestino.get(destino) ?? new Map();
   porDestino.set(destino, guardadas);
-  if (!guardadas.has(dur)) guardadas.set(dur, resolverTransicion(desde, destino, dur, esqueleto));
-  return guardadas.get(dur);
+  const clave = `${dur}|${escalon ? `${escalon.lider},${escalon.retraso}` : "-"}`;
+  if (!guardadas.has(clave)) guardadas.set(clave, resolverTransicion(desde, destino, dur, esqueleto, escalon));
+  return guardadas.get(clave);
 }
 
 /** La pose de una transición con lo que resolvió resolverTransicion, en su tiempo t (interpolado). */
 function conPlanDeTransicion(pose, plan, t) {
   if (!plan) return pose;
   const { tiempos } = plan;
-  const f = Math.min(Math.max(t / tiempos.at(-1), 0), 1) * (tiempos.length - 1);
-  const j = Math.min(Math.floor(f), tiempos.length - 2);
-  const w = f - j;
+  // la muestra de antes de t (las muestras no van parejas: al afinar se agregaron algunas)
+  const tt = Math.min(Math.max(t, 0), tiempos.at(-1));
+  let [bajo, alto] = [0, tiempos.length - 1];
+  while (alto - bajo > 1) { const m = (bajo + alto) >> 1; if (tiempos[m] <= tt) bajo = m; else alto = m; }
+  const j = Math.min(bajo, tiempos.length - 2);
+  const w = Math.min(Math.max((tt - tiempos[j]) / Math.max(tiempos[j + 1] - tiempos[j], 1e-9), 0), 1);
   pose.correcciones = [0, 1].map((m) => mezclar(plan.correcciones[j][m], plan.correcciones[j + 1][m], w));
   delete pose.codos;
   pose.codosEntre = { a: plan.codos[j], b: plan.codos[j + 1], t: w };
   pose.enTransicion = true;
-  pose.manoTransicion = { extremos: plan.manos, s: suave(Math.min(Math.max(t / tiempos.at(-1), 0), 1)) };
+  pose.manoTransicion = { extremos: plan.manos, s: rampasDe(t, tiempos.at(-1), plan.escalon) };
+  pose.ordenRegla = plan.ordenes?.[w < 0.5 ? j : j + 1] ?? plan.ordenes?.[j] ?? null;
   return pose;
 }
 
@@ -561,6 +751,7 @@ const GEOMETRIA = {
   capsula: new THREE.CapsuleGeometry(1, 1, 8, 16),
   cilindro: new THREE.CylinderGeometry(1, 1, 1, 20),
   falange: new THREE.CylinderGeometry(FINO, 1, 1, 16), // arriba (la punta) más delgada
+  antebrazo: new THREE.CylinderGeometry(BRAZO.muneca / BRAZO.antebrazo, 1, 1, 20), // N18: se afina hasta la muñeca
   torso: new THREE.LatheGeometry(perfil(PERFIL_TORSO), 48),
   pantalon: new THREE.LatheGeometry(perfil(PERFIL_PANTALON), 48),
   cabello: new THREE.SphereGeometry(1, 32, 20, 0, Math.PI * 2, 0, Math.PI * PIEZAS_CABEZA.cabello.casquete),
@@ -700,7 +891,7 @@ function crearCuerpo(escena) {
       hombro: malla(escena, GEOMETRIA.esfera, materiales.ropa),
       brazo: malla(escena, GEOMETRIA.cilindro, materiales.ropa),
       codo: malla(escena, GEOMETRIA.esfera, materiales.ropa),
-      antebrazo: malla(escena, GEOMETRIA.falange, materiales.piel),
+      antebrazo: malla(escena, GEOMETRIA.antebrazo, materiales.piel),
       muneca: malla(escena, GEOMETRIA.esfera, materiales.piel),
       puno: malla(escena, GEOMETRIA.cilindro, materiales.ropa),
     })),
@@ -781,13 +972,59 @@ function calcularBrazo(pose, esqueleto, lado, br, opciones = {}) {
   let guiaUsada = guia;
   const enTransicion = OPCIONES_MANO.activo ? pose.manoTransicion?.extremos?.[m] : null;
   if (enTransicion) {
-    const puesta = colocarEnTransicion(mano, { hombro, codo, muneca, derecha: lado === "der" }, enTransicion, pose.manoTransicion.s);
+    const s = pose.manoTransicion.s;
+    const puesta = colocarEnTransicion(mano, { hombro, codo, muneca, derecha: lado === "der" }, enTransicion, Array.isArray(s) ? s[m] : s);
     if (puesta) [mano, marcoRef, guiaUsada] = [puesta.mano, puesta.marco, puesta.guia];
   }
+  const manoSinTopes = mano; // (para la regla del cuerpo: cuánto se torcería la mano con otro codo, colision.js)
+  // Donde la tabla toca o apunta, la mano se limita con el codo de la tabla: si la regla del cuerpo aparta el codo (el brazo
+  // entraba en el torso), la mano sigue tocando o apuntando igual.
+  const codoMano = peso < 1 && pose.codosTabla?.[m] ? codoCercano(brazo, pose.codosTabla[m]).codo : codo;
   mano = OPCIONES_MANO.activo
-    ? limitarMano(mano, { hombro, codo, muneca, derecha: lado === "der", guia: guiaUsada, peso, pesoGiro, marcoRef })
-    : limitarMuneca(mano, codo, muneca);
-  return { ...base, codo, muneca, mano, alfa, munecaTabla };
+    ? limitarMano(mano, { hombro, codo: codoMano, muneca, derecha: lado === "der", guia: guiaUsada, peso, pesoGiro, marcoRef })
+    : limitarMuneca(mano, codoMano, muneca);
+  return { ...base, codo, muneca, mano, alfa, munecaTabla, manoSinTopes, guia: guiaUsada };
+}
+
+// N18: cuántas veces la regla del cuerpo tuvo que acomodar algo al dibujar, y cuánto (para medir). `quedan`: cuadros en que
+// con ARREGLO_AL_DIBUJAR no alcanzó (y `hondo`, lo más que quedó dentro).
+const REGLA_AL_DIBUJAR = { cuadros: 0, veces: 0, maximo: 0, quedan: 0, hondo: 0 };
+const CONTEXTOS = new WeakMap();
+
+/**
+ * N18: la regla del cuerpo también en lo que de verdad se dibuja, como red de milímetros. Casi siempre ya se cumple (se
+ * resolvió al preparar el clip y la transición, con las muestras de en medio que hicieron falta). Si al interpolar algo
+ * entra, se arregla aquí solo si basta mover la muñeca a lo más ARREGLO_AL_DIBUJAR (arregloChico de colision.js); nunca un
+ * empuje grande ni distinto según los cuadros por segundo (ronda 3: antes llegaba a mover 20 cm en un cuadro y el
+ * siguiente ya no, y eso era un brinco).
+ */
+function reglaAlDibujar(brazos, pose, esqueleto) {
+  if (!OPCIONES_CRUCES.alDibujar || !brazos.some((b) => b.mano)) return brazos;
+  let ctx = CONTEXTOS.get(esqueleto);
+  if (!ctx) CONTEXTOS.set(esqueleto, (ctx = contextoCruces(esqueleto)));
+  REGLA_AL_DIBUJAR.cuadros++;
+  const refs = brazos.map((b) => (b.mano ? { ...b, piezas: piezasDeEstado(b, PALMA_AVATAR) } : null));
+  const cuerpos = cuerposDeRegla(ctx.fijo(pose));
+  const fijas = [0, 1].map((i) => ctx.bloqueo(pose, i) >= 1);
+  const hondo = honduraDePose(refs, cuerpos, fijas);
+  if (hondo <= 0) return brazos;
+  REGLA_AL_DIBUJAR.veces++;
+  const arreglo = arregloChico(refs, cuerpos, fijas, pose.ordenRegla ?? null, ARREGLO_AL_DIBUJAR);
+  if (!arreglo) {
+    REGLA_AL_DIBUJAR.quedan++;
+    REGLA_AL_DIBUJAR.hondo = Math.max(REGLA_AL_DIBUJAR.hondo, hondo);
+    REGLA_AL_DIBUJAR.registro?.push({ queda: hondo });
+    return brazos;
+  }
+  const lados = Object.entries(esqueleto.brazos);
+  return brazos.map((b, i) => {
+    const x = arreglo[i];
+    if (!b.mano || !x || (norma(x.d) < 1e-6 && Math.abs((x.alfa ?? 0) - (b.alfa ?? 0)) < 1e-9)) return b;
+    REGLA_AL_DIBUJAR.maximo = Math.max(REGLA_AL_DIBUJAR.maximo, norma(x.d));
+    REGLA_AL_DIBUJAR.registro?.push({ i, mueve: norma(x.d), hondo });
+    const m = lados[i][1].mano;
+    return calcularBrazo(pose, esqueleto, lados[i][0], lados[i][1], { correccion: sumar(pose.correcciones?.[m] ?? [0, 0, 0], x.d), alfa: x.alfa });
+  });
 }
 
 function actualizarCuerpo(partes, pose, esqueleto) {
@@ -818,6 +1055,7 @@ function actualizarCuerpo(partes, pose, esqueleto) {
       if (b.mano) partes.alfasCodo[i] = b.alfa;
       return b;
     });
+    brazos = reglaAlDibujar(brazos, pose, esqueleto);
     // Red final, de milímetros: la mano fuera de las piezas de la cabeza; el codo la acompaña (mismo
     // ángulo, largos fijos), así el antebrazo no se estira.
     for (const b of brazos) {
@@ -841,7 +1079,7 @@ function actualizarCuerpo(partes, pose, esqueleto) {
     colocarSegmento(piezas.brazo, articulacion, codo, BRAZO.brazo * k);
     colocarEsfera(piezas.codo, codo, BRAZO.codo * k);
     colocarSegmento(piezas.antebrazo, codo, muneca, RADIO_ANTEBRAZO * k);
-    colocarEsfera(piezas.muneca, muneca, BRAZO.antebrazo * FINO * k);
+    colocarEsfera(piezas.muneca, muneca, BRAZO.muneca * k);
     // Puño de la manga a medio antebrazo: la manga es corta, el resto es piel.
     colocarSegmento(piezas.puno, codo, mezclar(codo, muneca, BRAZO.largoPuno), BRAZO.puno * k);
   });
@@ -1047,6 +1285,7 @@ export function crearAvatar(canvas, datos, eventos) {
     const segmentos = [];
     const visible = poseVisible;
     let ultima = () => visible; // (las poses de los extremos, como funciones: se piden al preparar)
+    let ultimaCruda = visible; // (y la de los datos, sin preparar: para decidir al armar la línea si se escalonan los brazos)
     let ultimaEsLetra = Boolean(visible.esLetra);
     // N18: los segmentos de letras sin codo guardado (las letras sostenidas y el cambio de una letra a otra) buscan el
     // codo con codoNatural desde el del cuadro anterior; ese camino se recorre una vez, en muestras de 1/60 s del
@@ -1060,45 +1299,49 @@ export function crearAvatar(canvas, datos, eventos) {
       c.ultimo = segmentos.length - 1;
       segmento.corrida = c;
     };
-    const irA = (destino, dur, info, { esLetra = false } = {}) => {
+    const irA = (destino, dur0, info, { esLetra = false, cruda = null } = {}) => {
       const [desdeDe, destinoDe] = [ultima, destino];
+      // N18: si los brazos se cruzan en el camino, van escalonados (primero el que cruza): la transición dura `retraso` más
+      const escalon = escalonDeTransicion(ultimaCruda, cruda, dur0, esqueleto);
+      const dur = dur0 + (escalon?.retraso ?? 0);
       let preparado = null;
       const preparar = () => {
         if (preparado) return preparado;
         const [desde, hasta] = [desdeDe(), destinoDe()];
         // N18: la transición sin cruces, resuelta una vez (colision.js) y no por cuadro dibujado
-        return (preparado = { desde, hasta, plan: transicionGuardada(desde, hasta, dur, esqueleto) });
+        return (preparado = { desde, hasta, plan: transicionGuardada(desde, hasta, dur, esqueleto, escalon) });
       };
-      const segmento = { dur, preparar, base: (t) => { const { desde, hasta, plan } = preparar(); return conPlanDeTransicion(mezclarPoses(desde, hasta, suave(t / dur)), plan, t); }, ...info };
+      const segmento = { dur, preparar, escalon, base: (t) => { const { desde, hasta, plan } = preparar(); return conPlanDeTransicion(mezclarEscalonado(desde, hasta, t, dur, plan ? plan.escalon : escalon, esqueleto), plan, t); }, ...info };
       segmentos.push(segmento);
       enCorrida(segmento, esLetra && ultimaEsLetra);
-      [ultima, ultimaEsLetra] = [destino, esLetra];
+      [ultima, ultimaEsLetra, ultimaCruda] = [destino, esLetra, cruda];
     };
-    const sostener = (dur, pose, info, { preparar = null, esLetra = false } = {}) => {
+    const sostener = (dur, pose, info, { preparar = null, esLetra = false, cruda = null } = {}) => {
       const segmento = { dur, base: pose, preparar, ...info };
       segmentos.push(segmento);
       enCorrida(segmento, esLetra);
-      [ultima, ultimaEsLetra] = [() => segmento.pose(dur), esLetra];
+      [ultima, ultimaEsLetra, ultimaCruda] = [() => segmento.pose(dur), esLetra, cruda];
     };
 
     tokens.forEach((token, i) => {
       if (token.tipo === "glosa") {
         const clip = () => clips.get(token.glosa); // (se planea la primera vez que se pide)
-        const duracion = Math.max(datos.glosas[token.glosa].cuadros.length - 1, 1) / fps;
-        irA(() => clip()[0], TRANSICION, { token: i });
-        sostener(duracion, (t) => poseDeClip(clip(), t), { token: i }, { preparar: clip });
+        const cuadrosDatos = datos.glosas[token.glosa].cuadros;
+        const duracion = Math.max(cuadrosDatos.length - 1, 1) / fps;
+        irA(() => clip()[0], TRANSICION, { token: i }, { cruda: cuadrosDatos[0] });
+        sostener(duracion, (t) => poseDeClip(clip(), t), { token: i }, { preparar: clip, cruda: cuadrosDatos.at(-1) });
         return;
       }
       token.letras.flatMap(piezasDeLetra).forEach((pieza, k) => {
         const info = { token: i, letra: pieza.letra, nota: pieza.nota ?? null };
         const enTrazo = (u) => poseDeLetra(pieza.forma, pieza.trazo ? puntoDeTrazo(pieza.trazo, u) : [0, 0, 0]);
         const inicio = enTrazo(0);
-        irA(() => inicio, k === 0 ? TRANSICION : CAMBIO_LETRA, info, { esLetra: true });
+        irA(() => inicio, k === 0 ? TRANSICION : CAMBIO_LETRA, info, { esLetra: true, cruda: inicio });
         const dur = pieza.trazo ? LETRA_CON_TRAZO : LETRA;
-        sostener(dur, (t) => enTrazo(t / dur), info, { esLetra: true });
+        sostener(dur, (t) => enTrazo(t / dur), info, { esLetra: true, cruda: pieza.trazo ? enTrazo(1) : inicio });
       });
     });
-    irA(() => reposo.pose, A_REPOSO, { token: null });
+    irA(() => reposo.pose, A_REPOSO, { token: null }, { cruda: reposo.pose });
     // Dónde empieza cada segmento en la línea, y su pose: la base más, en las corridas de letras, el codo recorrido.
     let inicio = 0;
     for (const segmento of segmentos) {
@@ -1147,8 +1390,18 @@ export function crearAvatar(canvas, datos, eventos) {
     const i = Math.floor(f);
     const [a, b] = [clip[i], clip[Math.min(i + 1, clip.length - 1)]];
     const pose = mezclarPoses(a, b, f - i);
-    // N18: el codo guardado de los dos cuadros, girando sobre el círculo de los largos fijos (calcularBrazo)
-    if (a.codos && b.codos) pose.codosEntre = { a: a.codos, b: b.codos, t: f - i };
+    // N18: el codo guardado de los dos cuadros, girando sobre el círculo de los largos fijos (calcularBrazo); si la regla
+    // del cuerpo resolvió también el instante de en medio (b.medio), la corrección y el codo pasan por él.
+    let [x, y, w] = [a, b, f - i];
+    if (b.subs && b !== a) {
+      const marcas = [{ u: 0, ...a }, ...b.subs, { u: 1, ...b }];
+      const j = Math.max(0, marcas.findIndex((mk) => mk.u >= w) - 1);
+      [x, y] = [marcas[j], marcas[Math.min(j + 1, marcas.length - 1)]];
+      w = (w - x.u) / Math.max(y.u - x.u, 1e-9);
+      pose.correcciones = [0, 1].map((m) => (x.correcciones?.[m] || y.correcciones?.[m] ? mezclar(x.correcciones?.[m] ?? [0, 0, 0], y.correcciones?.[m] ?? [0, 0, 0], w) : null));
+    }
+    if (x.codos && y.codos) pose.codosEntre = { a: x.codos, b: y.codos, t: w };
+    pose.ordenRegla = (w < 0.5 ? x.ordenRegla ?? y.ordenRegla : y.ordenRegla ?? x.ordenRegla) ?? null;
     return pose;
   }
 

@@ -23,10 +23,14 @@ export const PERFIL_PANTALON = [[0.0, -1.0], [0.145, -1.0], [0.145, -0.55], [0.1
 
 // Brazo y cuello (metros con hombros de 0.36 m; se escalan con k). La articulación del hombro va
 // `adentroHombro` hacia el centro (el hombro redondea el torso) y su esfera, `bajaHombro` más abajo. El
-// antebrazo se afina hacia la muñeca (FINO) y la manga llega a `largoPuno` del antebrazo. El cuello va de
-// `baseCuello` (desde el centro de los hombros) a `arribaCuello` radios de la cabeza bajo su centro.
+// antebrazo se afina de `antebrazo` junto al codo a `muneca` en la muñeca y la manga llega a `largoPuno` del
+// antebrazo. El cuello va de `baseCuello` (desde el centro de los hombros) a `arribaCuello` radios de la cabeza bajo
+// su centro.
+// N18 (ronda 3): la muñeca, de 5 cm de grueso como una de verdad (antes 7.2 cm, más ancha que la palma): con ella,
+// dos manos que se tocan palma con palma o un puño sobre la palma ya no tienen que separarse 7 cm para que las
+// muñecas no se atraviesen.
 export const BRAZO = {
-  hombro: 0.05, adentroHombro: 0.03, bajaHombro: 0.01, brazo: 0.048, codo: 0.046, antebrazo: 0.041, puno: 0.043, largoPuno: 0.18,
+  hombro: 0.05, adentroHombro: 0.03, bajaHombro: 0.01, brazo: 0.048, codo: 0.046, antebrazo: 0.041, muneca: 0.025, puno: 0.043, largoPuno: 0.18,
 };
 export const CUELLO = { radio: 0.055, base: [0, 0.05, -0.01], arriba: 0.6 };
 
