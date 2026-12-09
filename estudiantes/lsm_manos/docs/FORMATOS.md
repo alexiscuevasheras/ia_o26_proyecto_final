@@ -29,7 +29,13 @@ eligen clips propios en el modelo nuevo (con la prioridad de entonces). Con la
 del 2026-12-08 ya no: de esas 11, ADIOS, BUENAS-NOCHES, BUENOS-DIAS, EL, ELLA,
 GRACIAS, NOS-VEMOS, TU y YO salen del canal C, y solo BUENAS-TARDES y
 POR-FAVOR siguen propias.
-La demo pública se comprobó con la huella `d081e13767e4d78e`: aún usa la
+**Animación nueva del 2026-12-09** (huella `c4a974f601c9e81d`, 280 glosas): es la vista previa que revisó la
+integrante con el código de la ronda 5 de N18 (prioridad canal C > propias > canal B > datasets, clips fijados
+a mano, canales B–F y p5–p9). No sale idéntica del generador: el origen de cada glosa y las diferencias están en
+`resultados/animaciones_2026-12-09_origenes.json`. Para publicarla, Alexis pone el archivo en `modelos/` y corre
+`lsm.publicar_demo`; la huella de `lsm.descargar_modelos` ya es la nueva.
+
+Antes, la demo pública se comprobó con la huella `d081e13767e4d78e`: aún usa la
 versión de 485 repeticiones, pero ya tiene 36 glosas propias y las 11 de p4.
 El modelo local de 595 repeticiones lleva la huella `9056b0d56920f681`.
 
