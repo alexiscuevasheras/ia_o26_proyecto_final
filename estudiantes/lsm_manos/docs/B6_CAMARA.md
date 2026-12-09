@@ -227,3 +227,27 @@ explique la diferencia de reconstrucción. Después faltan la evaluación de
 límites temporales independientes, la integración de cámara y otras personas.
 Esta captura ya es diagnóstico de desarrollo; no volver a llamarla confirmación
 independiente ni cambiar el umbral para mejorar sus resultados.
+
+## Candidato temporal del 2026-12-09
+
+`web/segmentador_tiempo.js` ensaya un máximo de 5,000 ms desde el inicio
+detectado, en vez del máximo de 150 cuadros. Se eligió esa duración como
+equivalencia de cinco segundos a 30 cuadros/s, sin barrer parámetros en la
+captura. Exige tiempos finitos estrictamente crecientes y mantiene el reposo
+obligatorio de B11. Las pruebas sintéticas cubren 15, 30 y 60 cuadros/s.
+La página sigue usando el máximo de 150 cuadros; no importa este candidato.
+
+```bash
+node herramientas/comparar_b6.mjs \
+  datos/evaluaciones/B6/b6_p1_2026-12-08T02-53-34.152Z.json \
+  modelos/palabras.json web/segmentador_tiempo.js \
+  > resultados/b6_p1_tiempo_experimental_20261209.json
+```
+
+Con el P9 local, la columna `actual` da 20 extras individuales, cuatro parejas
+con cantidad incorrecta, tres intentos abiertos, costo 27, 51 salidas y cero
+secuencias exactas: los mismos conteos que la referencia P9 con B11.
+Cambian algunos tiempos de salida, pero no hay mejora demostrada; no se adopta.
+En este reporte `anterior` significa los parámetros anteriores aplicados a la
+misma clase temporal, no el código histórico completo. Se guardan las huellas
+del módulo experimental y de su implementación base para poder reproducirlo.
