@@ -101,7 +101,7 @@ CLIP_FIJO = {
     # quita). El otro sale de la frase «Tengo papá»: empieza con la mano ya en el pecho y pone el índice en los labios.
     # El de B (TzfEPqQtYFc/04, el que ganaría sin fijar) también es de una mano, pero su corte empieza donde acaba de
     # deletrear la P, a un lado de la cara, y la mano cruza de lado hasta la barbilla (13 cm en el avatar): ese
-    # movimiento viene del deletreo. Falta que la integrante confirme entre los dos.
+    # movimiento viene del deletreo. La integrante eligió el del canal C (2026-12-08).
     "PAPA": "canal-C/Zav7eyTr6po/00",
     # MAYO: la del canal C (la integrante pidió que gane); la propia se veía perdida y la del B es otra forma.
     "MAYO": "canal-C/dkLoFfU4uio/00",
