@@ -107,6 +107,11 @@ PRIORIDAD = {
     # para CARPINTERO; resultados/canal_d_anotaciones.json). Solo entra por CLIP_FIJO; por su cuenta no le gana a ningún
     # otro origen. Antes iba con el canal (3) y hoy da lo mismo: no trae otra glosa.
     "canal-D": 0,
+    # Canales E y F: un solo video cada uno, con permiso de sus dueños, elegidos por la integrante para CONSTRUIR (E) y
+    # DEPORTE (F) (2026-12-08; resultados/canal_e_anotaciones.json y canal_f_anotaciones.json). Como el D, solo entran
+    # por CLIP_FIJO.
+    "canal-E": 0,
+    "canal-F": 0,
 }
 # Clips fijados a mano: la glosa usa ESTE clip (el origen exacto, como sale en animaciones.json) aunque otra fuente
 # tenga más prioridad, incluso una grabación propia, y sin los filtros automáticos (mano levantada, CONADIS_EN_AVATAR).
@@ -129,11 +134,14 @@ CLIP_FIJO = {
     "PANTALON": "canal-C/_cxw20l5pz0/02",
     # CORRER: la del canal C (la integrante la eligió sobre la del B, que se hace distinto; 2026-12-08).
     "CORRER": "canal-C/SDySXhAhJTA/00",
-    # AYUDAR y CONSTRUIR: los del canal B no sirven (en AYUDAR MediaPipe no ve el brazo izquierdo; en CONSTRUIR las
-    # manos casi no se mueven), así que se quedan los de ITESO. Con ellos la integrante vio mejor AYUDAR (ronda 3 de
-    # límites) y CONSTRUIR «medio bien» (ronda 1; en la ronda 3 se vio peor con el mismo clip).
+    # AYUDAR: el del canal B no sirve (MediaPipe no ve el brazo izquierdo), así que se queda el de ITESO; con él la
+    # integrante vio mejor AYUDAR (ronda 3 de límites). El del canal C hace un movimiento muy corto.
     "AYUDAR": "iteso-0/Ayudar/32",
-    "CONSTRUIR": "iteso-1/Construir/2_1",
+    # CONSTRUIR: la integrante eligió un video del canal E (2026-12-08). El del B casi no mueve las manos y el de ITESO
+    # mete un brazo en la panza (el avatar lo tenía que sacar 20 cm y se veía trabado).
+    "CONSTRUIR": "canal-E/1eMsvIOpuuI/00",
+    # DEPORTE: la integrante eligió un video del canal F, de 24 a 27 s (2026-12-08).
+    "DEPORTE": "canal-F/K_bdRepc4dA/00",
     # CARPINTERO: el clip del canal B se veía mal; la integrante eligió el del canal D (resultados/canal_d_anotaciones.json).
     "CARPINTERO": "canal-D/bDt77K_llS8/00",
 }

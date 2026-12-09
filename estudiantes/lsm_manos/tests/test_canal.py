@@ -12,9 +12,11 @@ RESULTADOS = Path(__file__).resolve().parent.parent / "resultados"
 MANIFIESTO = RESULTADOS / "canal_lsm_anotaciones.json"
 MANIFIESTO_C = RESULTADOS / "canal_c_anotaciones.json"
 MANIFIESTO_D = RESULTADOS / "canal_d_anotaciones.json"
+MANIFIESTO_E = RESULTADOS / "canal_e_anotaciones.json"
+MANIFIESTO_F = RESULTADOS / "canal_f_anotaciones.json"
 
 
-@pytest.mark.parametrize("manifiesto", [MANIFIESTO, MANIFIESTO_C, MANIFIESTO_D], ids=["B", "C", "D"])
+@pytest.mark.parametrize("manifiesto", [MANIFIESTO, MANIFIESTO_C, MANIFIESTO_D, MANIFIESTO_E, MANIFIESTO_F], ids=["B", "C", "D", "E", "F"])
 def test_el_manifiesto_es_coherente(manifiesto):
     datos = json.loads(manifiesto.read_text())
     glosas = {fila["glosa"] for fila in conjunto.leer_vocabulario().values()}
@@ -62,7 +64,7 @@ def test_el_manifiesto_del_canal_c_dice_carpeta_volteo_y_limpieza():
     assert len({m.ident for m in muestras}) == len(muestras)
 
 
-@pytest.mark.parametrize("manifiesto", [MANIFIESTO, MANIFIESTO_C, MANIFIESTO_D], ids=["B", "C", "D"])
+@pytest.mark.parametrize("manifiesto", [MANIFIESTO, MANIFIESTO_C, MANIFIESTO_D, MANIFIESTO_E, MANIFIESTO_F], ids=["B", "C", "D", "E", "F"])
 def test_las_descartadas_dicen_por_que_y_no_se_extraen(manifiesto):
     """Una seña descartada queda anotada (glosa, texto del letrero y motivo) y ya no sale como muestra."""
     datos = json.loads(manifiesto.read_text())
@@ -1068,4 +1070,15 @@ def test_el_canal_d_es_un_solo_video_para_carpintero():
     [m] = muestras_canal(MANIFIESTO_D)
     assert (m.clase, m.persona, m.ident, m.tramo) == ("CARPINTERO", "D", "bDt77K_llS8/00", (0.0, 3.0))
     assert m.archivos[0] == Path("datos/crudos/canal_d/bDt77K_llS8.mp4")
+
+
+@pytest.mark.parametrize("manifiesto, alias, glosa, ident", [
+    (MANIFIESTO_E, "E", "CONSTRUIR", "1eMsvIOpuuI/00"), (MANIFIESTO_F, "F", "DEPORTE", "K_bdRepc4dA/00")])
+def test_los_canales_e_y_f_son_un_solo_video(manifiesto, alias, glosa, ident):
+    """De los canales E y F solo se usa un video, elegido por la integrante (2026-12-08), sin @usuario ni títulos."""
+    datos = json.loads(manifiesto.read_text())
+    assert set(datos["interpretes"]) == {alias} and "@" not in manifiesto.read_text()
+    [m] = muestras_canal(manifiesto)
+    assert (m.clase, m.persona, m.ident) == (glosa, alias, ident)
+    assert m.archivos[0].parent == Path(datos["carpeta_videos"])
 

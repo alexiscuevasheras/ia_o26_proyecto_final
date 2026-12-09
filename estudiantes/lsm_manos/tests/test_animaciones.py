@@ -149,7 +149,7 @@ def test_los_clips_fijados_son_los_que_eligio_la_integrante():
     ITESO (los del canal B no sirven), CARPINTERO del canal D y CORRER del canal C."""
     assert an.CLIP_FIJO == {
         "PAPA": "canal-C/Zav7eyTr6po/00", "MAYO": "canal-C/dkLoFfU4uio/00", "PANTALON": "canal-C/_cxw20l5pz0/02",
-        "AYUDAR": "iteso-0/Ayudar/32", "CONSTRUIR": "iteso-1/Construir/2_1", "CARPINTERO": "canal-D/bDt77K_llS8/00",
+        "AYUDAR": "iteso-0/Ayudar/32", "CONSTRUIR": "canal-E/1eMsvIOpuuI/00", "DEPORTE": "canal-F/K_bdRepc4dA/00", "CARPINTERO": "canal-D/bDt77K_llS8/00",
         "CORRER": "canal-C/SDySXhAhJTA/00"}
     assert not set(an.CLIP_FIJO) & set(an.REPETICION_FIJA), "cada glosa se fija de una sola forma"
 
@@ -242,16 +242,17 @@ def test_cada_candidato_del_canal_c_sabe_cuantas_senas_se_cortaron_de_su_short(m
 
 def test_la_prioridad_es_canal_c_propias_canal_b_datasets_uaemex():
     """Una sola tabla por origen (decisión de la integrante, 2026-12-08): canal C > propias > canal B > ITESO = CONADIS =
-    corpus22 > UAEMex. El canal D solo entra por CLIP_FIJO (CARPINTERO), así que va al final."""
+    corpus22 > UAEMex. Los canales D, E y F solo entran por CLIP_FIJO (CARPINTERO, CONSTRUIR, DEPORTE): van al final."""
     p = an.PRIORIDAD
     assert p["canal-C"] > p["propio"] > p["canal-B"] > p["iteso"] == p["conadis"] == p["corpus22"] > p["uaemex"]
-    assert p["canal-D"] < min(v for k, v in p.items() if k != "canal-D")
+    solo_fijos = ("canal-D", "canal-E", "canal-F")
+    assert max(p[k] for k in solo_fijos) < min(v for k, v in p.items() if k not in solo_fijos)
     assert an.prioridad_de("canal", "canal-C") == p["canal-C"] and an.prioridad_de("canal", "canal-D") == p["canal-D"]
     assert an.prioridad_de("corpus22", "corpus22-c22_01") == p["iteso"]
     assert an.prioridad_de("propio", "propio-p4") == p["propio"]
     import pytest
     with pytest.raises(KeyError):
-        an.prioridad_de("canal", "canal-E")  # un canal nuevo necesita su lugar en la tabla
+        an.prioridad_de("canal", "canal-G")  # un canal nuevo necesita su lugar en la tabla
     X = np.zeros((16, 3))
     carpintero_b = (an.prioridad_de("canal", "canal-B"), X, None, "canal-B/abc/03", 0, 2, 1)
     carpintero_d = (an.prioridad_de("canal", "canal-D"), X, None, an.CLIP_FIJO["CARPINTERO"], 0, 2, 1)

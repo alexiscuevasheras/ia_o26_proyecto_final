@@ -546,3 +546,26 @@ y en ELLA y NOSOTROS la corrección no llega (ELLA: el señalar al lado dura tre
 la punta queda a 8.6 mm del pecho en la mediana). Sin la tabla, la punta de esos clips queda lejos del cuerpo
 (YO a ~3 cm del pecho, ELLA a ~16 cm de la barbilla): hay que enseñárselos a la integrante, y si los quiere como
 antes, fijar en `CLIP_FIJO` los clips del B (o la grabación propia de YO), que la tabla sí corrige.
+
+## P9. Palabras: un video de cada uno de dos canales más (alias E y F, solo CONSTRUIR y DEPORTE)
+
+- **Qué es:** un solo video público de cada canal, usado con autorización de sus dueños (confirmada por la integrante
+  el 2026-12-08), con la misma condición que los canales B, C y D y que CONADIS: en el repo no hay caras, video,
+  títulos ni nombres; solo `resultados/canal_e_anotaciones.json` y `canal_f_anotaciones.json` y, fuera del repo, los
+  puntos (`datos/secuencias_canal_e.npz`, `secuencias_canal_f.npz`; videos en `datos/crudos/canal_e/` y `canal_f/`).
+- **CONSTRUIR (E):** el intérprete hace la seña completa dos veces (de frente y luego de lado); se corta la primera,
+  de 0.13 a 1.55 s, con acercamiento (agrega manos reales que el cuadro entero no veía, sin copias). En el canal B
+  CONSTRUIR es otra forma (las manos se apilan) y casi no se movía; el de ITESO metía un brazo en la panza.
+- **DEPORTE (F):** de 24 a 27 s, como lo dio la integrante, con `manos_juntas` (al cruzarse, la regla de las encimadas
+  quitaba la mano izquierda, que era la bien detectada).
+- **En el avatar:** `animaciones.CLIP_FIJO` fija CONSTRUIR y DEPORTE en estos clips; en la tabla `PRIORIDAD`, los
+  canales E y F (como el D) van al final y solo entran por el clip fijado.
+
+## P10. Avatar: grabaciones de cinco personas nuevas (p5–p9), solo como clips
+
+- Sesiones de `web/grabar.html` del 2026-12-08 de cinco personas nuevas (alias p5 a p9; ninguna reservada). Quedan 692
+  repeticiones de 32 glosas: p5–p8, las 11 de T5 y las 21 de los propios viejos; p9, solo las 11 de T5. Se quitaron
+  3 repeticiones de p6 cortadas o mal etiquetadas y un archivo duplicado.
+- Su papel para el reconocedor está por decidirse (la propuesta es validación del siguiente experimento), así que
+  **no entran a ningún `.npz` de entrenamiento**: se importan aparte, a `datos/secuencias_p5p9_avatar.npz`, solo para
+  pasarlas a `animaciones --secuencias` como grabaciones propias (no entrenan nada).
