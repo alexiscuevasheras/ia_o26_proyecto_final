@@ -2135,6 +2135,74 @@ Siguen sin atraparse: `salto` de 40°, quitar la rampa de la forma, `inicio` de 
   - `rachasDeSaltos` mira el tamaño del salto, no que cambie de dirección;
   - quedaron justos para METRO (sus cuadros 27 y 28 saltan 51°).
 
+### Parte 8 · Preparar en segundo plano (el teléfono, 2026-12-09)
+
+La primera vez que sale una glosa hay que prepararla: planear su clip (la mano, los dedos, la tabla para señalar, la regla del cuerpo) y sus transiciones. Eso se hacía en el hilo que dibuja, y en un teléfono lento la animación se trababa. La integrante eligió **preparar las señas en segundo plano**, sin cambiar cómo se generan ni se publican los archivos. Todo se midió con la vista previa F (`animaciones_final.json`, 280 glosas); «antes» es la ronda 5 (`1afb288`).
+
+**Qué tardaba** (en node, `herramientas/medir_preparacion.mjs`):
+
+- planear un clip: mediana 0.10 s, p90 0.30 s, la peor 1.27 s (TAXI); el 89 % es la regla del cuerpo (`resolverClip`);
+- una transición entre glosas ya planeadas: 15–20 ms; el regreso escalonado al reposo, 0.22 s (antes se volvía a calcular con cada «Repetir»);
+- al cargar, armar los 280 clips sin planear: unos 0.15 s.
+
+Todo corría en `requestAnimationFrame` o en `requestIdleCallback`. Un rato libre no parte una tarea, así que la página se trababa igual.
+
+**Lo que se hizo:**
+
+- `web/preparar.js`: lo que no dibuja, movido de avatar.js sin cambiarlo y sin three.js.
+- `web/preparar_worker.js`: un Web Worker que lee las animaciones él mismo. Arma la misma línea de tiempo que la página (mismos tokens, misma pose de partida) y le manda, segmento por segmento, la transición, el clip (una vez por glosa) y el codo de las letras.
+- `web/segundo_plano.js`: la página pone lo que llega y al dibujar solo interpola. Si algo no ha llegado, el avatar se queda quieto y la página dice «Preparando las señas…». Las transiciones entre poses de siempre se guardan por nombre, así que «Repetir» no espera. Sin Worker, o si el worker falla, todo se calcula en la página como antes.
+- Las glosas se piden en cuanto se conoce el texto: al escribir, con lo que oye el micrófono y con la frase que espera turno. En ratos libres el worker planea las demás en orden; se pausa mientras se escribe, se escucha o la página no se ve.
+- Al cargar, la página arma sus clips en trozos de 8 ms (`crearPreparacionPorPartes`) mientras el worker empieza.
+
+**Lo dibujado no cambia.** El worker corre el mismo código y la copia de los mensajes conserva cada número: es idéntico bit a bit. Con F se comprobó en los 280 clips (con la tabla), en 281 transiciones, en todo el alfabeto y en lo dibujado a 60 cuadros/s. Armar los clips en trozos también da exactamente lo mismo.
+
+#### Medido: antes → ahora
+
+Chrome sin ventana, con `herramientas/medir_telefono.mjs`; la CPU se frena con el protocolo de depuración. Chrome no deja frenar un worker, así que en una copia de `web/` se frena con `herramientas/frenar_worker.mjs`: cada trabajo tarda 4 o 6 veces más y lo que manda sale al final. Cada cifra es la peor de dos vueltas.
+
+Frase «deporte construir ayudar brazo», con glosas que aún no estaban preparadas. «De golpe»: se manda sin escribirla, el peor caso. «Escrita»: se escribe letra por letra (150 ms cada una) y luego «Señar».
+
+| CPU | | Al cargar: tarea más larga | De golpe: tarea más larga | cuadros perdidos | primera seña | Escrita: primera seña | «Repetir»: tarea más larga | cuadros perdidos |
+|---|---|---|---|---|---|---|---|---|
+| 1× | antes | 209 ms | 1.0 s | 149 | 1.0 s | — | 182 ms | 9 |
+| 1× | ahora | 31 ms | 10 ms | 0 | 1.05–1.21 s | — | 3 ms | 0 |
+| 4× | antes | 709 ms | 3.9 s | 609 | 3.9 s | 3.8 s | 705 ms | 43 |
+| 4× | ahora | 116 ms | 25 ms | 1 | 7.8–8.0 s | 3.1–3.6 s | 14 ms | 0 |
+| 4× | sin worker | 119 ms | 4.1 s | 643 | 4.1 s | — | 765 ms | 49 |
+| 6× | antes | 1.0 s | 5.8 s | 917 | 5.8 s | 5.7 s | 1.1 s | 71 |
+| 6× | ahora | 174 ms | 36 ms | 2 | 7.3–7.8 s | 2.9–3.4 s | 15 ms | 0 |
+| 6× | sin worker | 170 ms | 6.1 s | 961 | 6.1 s | — | 1.1 s | 72 |
+
+- **Ya no se congela.** Con una frase nueva, la tarea más larga del hilo principal baja de 1.0 / 3.9 / 5.8 s a 10 / 25 / 36 ms (1× / 4× / 6×), y los cuadros perdidos, de 149 / 609 / 917 a 0–2. Con «Repetir», de 0.2 / 0.7 / 1.1 s a 3 / 14 / 15 ms.
+- **Al cargar:** de 0.2 / 0.7 / 1.0 s a 31 / 116 / 174 ms. Con 4× y 6× quedan de 4 a 8 tareas de 50 a 175 ms: leer el JSON, armar el esqueleto y el primer dibujo.
+- **Con la frase de golpe, la primera seña tarda más que antes:** 7.8–8.0 s con 4× (antes 3.9) y 7.3–7.8 s con 6× (antes 5.8). Sin ratos libres tarda 5.3 y 7.1 s. Una parte se va en esperar a que el worker termine la glosa que estaba planeando por su cuenta. La otra es que el worker frenado a mano tarda en lo mismo más que el hilo principal frenado por Chrome; esa parte es aproximada.
+- **Escribiendo la frase, la primera seña llega antes:** 3.1–3.6 s con 4× (antes 3.8) y 2.9–3.4 s con 6× (antes 5.7), porque cada palabra se pide en cuanto se teclea el espacio.
+- **Pausas a media frase:** con 6×, el avatar se detiene 2 veces (de 2.6 a 3.0 s en total) mientras el worker planea la glosa siguiente. Con 1× y 4×, ninguna.
+- **Sin worker** (el respaldo), decir una frase queda como antes; la carga ya no se traba.
+
+#### Revisión (2026-12-09)
+
+Un revisor midió todo otra vez. Lo que salió y cómo quedó:
+
+- **La medición frenaba mal el worker.** Mandaba cada resultado antes de la espera, así que llegaba a la página sin frenar y la primera seña parecía llegar antes que en la ronda 5 (1.9 s con 4× y 2.9 s con 6×; antes, 3.9 y 5.8 s). Ahora `frenar_worker.mjs` guarda lo que manda el worker durante la espera y lo manda al terminar. También frena leer el JSON y armar la línea. La tabla de arriba ya tiene las cifras corregidas.
+- **Lo que se escribe no se pedía hasta el final.** Se esperaba a que pasaran 250 ms sin teclear, y escribiendo seguido eso no pasa. Ahora cada palabra se pide al teclear el espacio.
+- **Al cargar seguía la tarea de 1 s (con 6×):** era armar de corrido los 280 clips sin planear. Ahora se arman en trozos de 8 ms (`crearPreparacionPorPartes`), y entre trozos se cede el turno con un MessageChannel: con `scheduler.yield`, Chrome solo dibujaba cada 100 ms. Por eso `crearAvatar` ahora es async. Además, darle «Señar» mientras carga ya no recarga la página.
+- **Una prueba fallaba a veces (7 ≠ 10).** El worker falso de la prueba anterior seguía planeando aunque se cerrara. Ahora `terminate()` lo detiene, y la prueba pregunta las cuentas hasta que el worker termina.
+- **Con «Repetir» mientras el avatar esperaba al worker**, la página decía «Señando…». Ahora dice «Preparando las señas…».
+- **Si el worker no carga**, el aviso decía «[object Event]». Ahora dice qué pasó.
+
+Pruebas en `tests/web/segundo_plano.test.mjs`: son 10, y 2 corren con `LSM_ANIMACIONES`. Las dos nuevas comprueban que armar los clips en trozos da exactamente lo mismo, con datos sintéticos y con F. Se pusieron errores a propósito en el armado por trozos (sin la forma del índice, otra mano relajada) y la prueba los atrapa.
+
+#### Queda
+
+- **Con la frase de golpe, la primera seña tarda más que antes** (arriba). Si eso importa, hay dos opciones: apagar los ratos libres en un teléfono lento (`orden: []`), o usar un segundo worker solo para los ratos libres, que gasta más memoria.
+- **Con 6× hay pausas a media frase:** el avatar espera la glosa siguiente.
+- **Al cargar quedan tareas de 50 a 175 ms** (4× y 6×): leer el JSON, armar el esqueleto y el primer dibujo.
+- **El worker guarda su propia copia de los datos:** unos 120 MB más, medido en node.
+- **Sin worker, «Repetir»** sigue igual que antes, a propósito.
+- **Falta probarlo en un teléfono de verdad:** el worker se frenó a mano y Chrome frena el hilo principal de otra forma.
+
 ## P15 · ¿Entrenar también con el canal de enseñanza de LSM? (2026-12-07)
 
 **Pregunta.** El canal (alias B, docs/DATOS.md, P5) da 268 señas de 173 glosas cortadas a mano y
