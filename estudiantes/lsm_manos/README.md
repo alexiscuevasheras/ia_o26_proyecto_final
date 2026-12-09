@@ -57,10 +57,10 @@ personas que el modelo no vio.**
    responde al 41.6 % y acierta el 56.7 % (personas 01–09 de UAEMex dejando una fuera).
 
 > Estado: entrega (2026-12-09). Los números de este README salen de `resultados/*.json`. La demo pública
-> ya trae el código y el avatar de esta entrega, pero su modelo de palabras todavía es el publicado el
-> 2 de diciembre (P9 + ITESO, sin CICESE): el de N16 no llegó a publicarse y el de N25 (receta A de P18,
-> reentrenado también con p5–p9) se está entrenando. La prueba final (B1) se abre una sola vez con el
-> modelo que quede publicado; mientras no exista `resultados/b1_prueba_final.json`, no hay número de prueba final.
+> sirve el código, el avatar y el modelo de palabras de esta entrega: N25, la receta A de P18 reentrenada
+> también con p5–p9 (huella `63bfee09`; `make revisar-demo` verifica los 13 archivos). La prueba final (B1)
+> se abre una sola vez con ese modelo; mientras no exista `resultados/b1_prueba_final.json`, no hay número
+> de prueba final.
 
 ## Cómo correrlo
 
