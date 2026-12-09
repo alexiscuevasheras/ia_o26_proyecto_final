@@ -88,6 +88,11 @@ def armar_sitio(destino: Path, raiz: Path = RAIZ) -> list[Path]:
     faltan = [m for m in MODELOS if not (raiz / "modelos" / m).is_file()]
     if faltan:
         raise FileNotFoundError(f"Faltan modelos en {raiz / 'modelos'}: {', '.join(faltan)}")
+    # Importación local: descargar_modelos usa MODELOS de este módulo.
+    # Revisar antes de borrar el destino o realizar cualquier publicación.
+    from .descargar_modelos import verificar
+    for modelo in MODELOS:
+        verificar(raiz / "modelos" / modelo, modelo)
     if destino.exists():
         shutil.rmtree(destino)
     shutil.copytree(raiz / "web", destino / "web", ignore=shutil.ignore_patterns("package.json"))

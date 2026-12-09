@@ -38,6 +38,16 @@
         <input id="alias" required pattern="[a-zA-Z0-9_-]+" placeholder="p3">
         <label for="fase">Fase</label>
         <select id="fase"><option value="antes">Antes de corregir</option><option value="despues">Después de corregir</option></select>
+        <label for="adaptacion-previa">¿La red ya había aprendido de ti en esta sesión?</label>
+        <select id="adaptacion-previa"><option value="">No lo sé</option><option value="no">No</option><option value="si">Sí</option></select>
+        <details>
+          <summary>Identificar la versión evaluada (opcional)</summary>
+          <p>Copia estos datos del modelo usado en la pestaña de cámara. Si no los conoces, déjalos vacíos.</p>
+          <label for="modelo-sha">SHA-256 del archivo del modelo</label>
+          <input id="modelo-sha" pattern="[0-9a-fA-F]{64}" maxlength="64">
+          <label for="modelo-umbral">Umbral efectivo de «no sé»</label>
+          <input id="modelo-umbral" type="number" min="0" max="1" step="any">
+        </details>
         <label for="luz">Luz</label>
         <select id="luz"><option value="buena">Buena</option><option value="baja">Baja</option><option value="contraluz">Contraluz</option></select>
         <label for="encuadre">Encuadre</label>

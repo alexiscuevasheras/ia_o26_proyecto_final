@@ -23,3 +23,14 @@ test("no admite intentos sin glosa o sin resultado", () => {
   assert.throws(() => intento({ ...base, predicha: "", opciones: "" }), /predicción/);
   assert.throws(() => intento({ ...base, latencia: "-2" }), /latencia/);
 });
+
+test("conserva desconocidos y valida la versión declarada sin confundir umbral cero con vacío", () => {
+  assert.equal(intento(base).modelo, null);
+  assert.equal(intento(base).adaptacionPrevia, null);
+  assert.throws(() => intento({ ...base, modeloSha: "a".repeat(64) }), /SHA-256/);
+  assert.throws(() => intento({ ...base, modeloSha: "a".repeat(64), modeloUmbral: "2" }), /umbral/);
+  const r = intento({ ...base, modeloSha: "A".repeat(64), modeloUmbral: "0", adaptacionPrevia: "si" });
+  assert.deepEqual(r.modelo, { sha256: "a".repeat(64), umbral_efectivo: 0 });
+  assert.equal(r.adaptacionPrevia, true);
+  assert.ok(Number.isFinite(Date.parse(r.registradoUtc)));
+});
