@@ -14,7 +14,9 @@ en las pruebas manuales; el piloto disponible sigue incompleto
 de cinco segundos y un veto de reposo con Pose: no mejoraron los conteos.
 Esperar 200 ms de ausencia baja los extras de 20 a 9, pero aumenta los
 intentos abiertos de 3 a 4; tampoco pasa la regla y queda experimental
-([evidencia](docs/B6_CAMARA.md)). B3 sigue abierta. B6 se cerró como mejora
+([evidencia](docs/B6_CAMARA.md)). B3 se cerró como mejora parcial: el «no sé» de N25
+(umbral 0.3) se midió fuera de línea y en la prueba final, pero no en vivo con personas
+([cierre y límites](docs/B3_TRAZABILIDAD.md#cierre-de-b3-como-mejora-parcial-2026-12-09)). B6 se cerró como mejora
 parcial: queda la regla del 2 de diciembre con B11 y no hay límites observados
 por una persona, ni otras personas, ni la corrida de cámara falsa de Chrome
 ([cierre y límites](docs/B6_CAMARA.md#cierre-de-b6-como-mejora-parcial-2026-12-09)).
@@ -214,10 +216,11 @@ y antes del PR de entrega T4. La revisión pide las seis páginas HTML y los cin
 el tamaño y SHA-256 de los modelos contra `HUELLAS` en `lsm.descargar_modelos`. Si publicas modelos
 nuevos, actualiza esas huellas verificadas antes de revisar la nueva versión.
 
-**B3, pendiente de medición humana:** desde el 2026-12-02 el modelo de la demo pública guarda
-`umbral: 0.3` (antes `0.0`; el resto del JSON es idéntico). Falta que Nadia entregue las sesiones
-N4 de `web/evaluar.html`; con ellas se reportarán cobertura y exactitud entre las respuestas, sin
-escoger un nuevo umbral a partir de los mismos intentos.
+**B3, cerrada como mejora parcial (2026-12-09):** el modelo N25 publicado guarda `umbral: 0.3`.
+En la prueba final (solo descriptivo) UAEMex 10 y 11 responden al 48 % y 56 % y aciertan el 60 % y
+58 % de lo que responden; la webcam de p4 responde al 93 % y solo evita el 20 % de sus fallos. No
+hubo medición en vivo con personas (N4) y el «no sé» no distingue señas fuera del vocabulario
+(AUROC 0.52). Detalle y límites en [`docs/B3_TRAZABILIDAD.md`](docs/B3_TRAZABILIDAD.md).
 
 **Estado de entrega al curso:** `proyecto.toml` ya identifica los tres logins del equipo,
 pero conserva `estado = "propuesta"` y `demo = ""`. Antes del PR de entrega hay que cambiar
@@ -280,8 +283,8 @@ para las palabras. Cada fila apunta a dónde está la evidencia.
 | 7 · Cerrar | Fijar todo, volver a entrenar con entrenamiento + validación (sin reservas) y abrir la prueba una sola vez | `src/lsm/palabras/experimentos/b1_prueba_final.py`: mide el `palabras.json` publicado, sin entrenar, en UAEMex 10 y 11, la sesión de webcam de p4 del 3 de diciembre y D1 18 y 20; exige `--ejecutar-final`, que el modelo sea el publicado y no sobrescribe | pendiente (B1) |
 
 **Reservas.** El umbral del «no sé» (0.30) se eligió con las personas 01–09, las mismas con que
-se reporta P5; la receta pide elegirlo en una parte de la validación y reportarlo en otra. B3 lo
-medirá con sesiones nuevas sin volver a elegirlo.
+se reporta P5; la receta pide elegirlo en una parte de la validación y reportarlo en otra. La
+prueba final lo reporta con personas que no se usaron para elegirlo (B3); no hubo sesiones en vivo.
 
 ### Resultados por experimento
 
