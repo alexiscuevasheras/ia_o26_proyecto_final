@@ -440,6 +440,15 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
      glosas y añadió ese JSON al conjunto de datos propios compartido en Drive. Los archivos de
      datos/ están ignorados por Git y la sesión se compartió por Drive, así que el archivo grabado
      y esa aportación al material de entrenamiento no aparecen como archivos en sus commits.
+     Avance del 2026-12-07: Bernardo tiene siete sesiones p1 (380 repeticiones de 38 glosas).
+     Sus dos tandas del 5 de diciembre suman 110 repeticiones de 11 glosas, pasaron
+     `revisar_sesion` sin cortes por tiempo y ya están en el Drive con SHA-256 idéntico al local.
+     Con las cinco sesiones p2 que están locales (270), `datos/secuencias_propias.npz` se
+     regeneró con 650 repeticiones de dos personas, sin p4. El NPZ anterior, que contenía
+     una sesión p4 reservada y alias viejos `p3t*`, se apartó en `datos/no_usar/`.
+     La revisión reproducible y las huellas están en `resultados/revision_propios_p1_dic05.json`.
+     El modelo publicado todavía no usa este NPZ. A Bernardo solo le falta COMO-PREGUNTA
+     de la lista T5 de 39 glosas.
      Los resultados versionados de P1 y P4 muestran el piloto hecho después con p1 y p2; Nadia
      registró que corrió esos experimentos con el modelo de P8. No atribuir a este piloto una
      evaluación del modelo final de P9 ni una mejora sobre las 280 glosas.
