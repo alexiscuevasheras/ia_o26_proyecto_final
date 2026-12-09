@@ -52,7 +52,10 @@ function conAcercar(cambios, f) {
 
 // ---------- Forma estable ----------
 
-const planearClip = (formas, opciones = {}) => { const clip = clipDeFormas(formas); A.L.planearDedos(clip, { fps: 15, ...opciones }); return clip; };
+// (ronda 5: estas pruebas son de la forma estable de la ronda 4 sola; la forma que se queda como empieza, `inicial`, tiene las suyas
+// en forma_inicial.test.mjs. «La ronda 3» es sin las dos.)
+const SIN_FORMA = ["formaEstable", "formaInicial"];
+const planearClip = (formas, opciones = {}) => { const clip = clipDeFormas(formas); A.L.planearDedos(clip, { fps: 15, inicial: false, ...opciones }); return clip; };
 const planear = (formas) => medio3(planearClip(formas));
 const enL = medioDe(L_FORMA);
 const repetir = (mano, n) => Array.from({ length: n }, () => mano);
@@ -64,7 +67,7 @@ test("forma estable: una lectura mala que va y regresa a media seña (0.4 s abie
   const peor = Math.min(...ahora.slice(12, 18));
   assert.ok(peor >= enL - 20, `el medio se estira a ${peor.toFixed(0)}° (en la L: ${enL.toFixed(0)}°)`);
   // (la ronda 3: los cuadros abiertos salen bien vistos y la mano se abría a media seña)
-  const antes = conApagado(["formaEstable"], () => planear(LECTURA_MALA));
+  const antes = conApagado(SIN_FORMA, () => planear(LECTURA_MALA));
   assert.ok(Math.min(...antes.slice(12, 18)) < enL - 60, `con la ronda 3 el medio llega a ${Math.min(...antes.slice(12, 18)).toFixed(0)}°`);
   // (fuera de la lectura mala, todo queda exactamente como en la ronda 3: nada se aplana)
   for (const f of [...Array(10).keys(), ...Array.from({ length: 10 }, (_, k) => 20 + k)]) assert.equal(ahora[f], antes[f], `cuadro ${f}`);
@@ -79,7 +82,7 @@ test("forma estable: una forma real bien vista entre la mano que llega y la que 
   // medio: el puño de TLAXCALA, la mano plana de CONSTRUIR, el índice de PRIMO)
   for (const [nombre, borde] of [["relajada", RELAJADA.map((q) => sumar(q, W))], ["puño", PUNO], ["abierta", ABIERTA]]) {
     const formas = [...repetir(borde, 5), ...repetir(L_FORMA, 9), ...repetir(borde, 6)];
-    assert.deepEqual(planear(formas), conApagado(["formaEstable"], () => planear(formas)), `entre la mano ${nombre}`);
+    assert.deepEqual(planear(formas), conApagado(SIN_FORMA, () => planear(formas)), `entre la mano ${nombre}`);
   }
 });
 
@@ -87,20 +90,20 @@ test("forma estable: una forma real con ruido, una que se repite y una que dura 
   // (la L 0.6 s con un temblor de ±15° y un cuadro raro, entre dos puños: casi todos sus cuadros son confiables)
   const temblor = Array.from({ length: 9 }, (_, k) => (k === 4 ? RARA : forma([k % 2 ? 15 : 0, 0, 0], [80 + (k % 3) * 8, 95, 60])));
   const conRuido = [...repetir(PUNO, 6), ...temblor, ...repetir(PUNO, 6)];
-  assert.deepEqual(planear(conRuido), conApagado(["formaEstable"], () => planear(conRuido)), "con ruido");
+  assert.deepEqual(planear(conRuido), conApagado(SIN_FORMA, () => planear(conRuido)), "con ruido");
   // (la L 0.4 s, con un cuadro raro, dos veces entre puños: una forma que se repite es parte de la seña, como el índice de TÍA)
   const corta = [L_FORMA, L_FORMA, RARA, L_FORMA, L_FORMA, L_FORMA];
   const repite = [...repetir(PUNO, 5), ...corta, ...repetir(PUNO, 5), ...corta, ...repetir(PUNO, 5)];
-  assert.deepEqual(planear(repite), conApagado(["formaEstable"], () => planear(repite)), "la que se repite");
+  assert.deepEqual(planear(repite), conApagado(SIN_FORMA, () => planear(repite)), "la que se repite");
   // (1.2 s abierta, con cinco cuadros raros, entre dos L: más que FORMA_ESTABLE.corto)
   const raros = [ABIERTA, ABIERTA, RARA];
   const larga = [...repetir(L_FORMA, 10), ...raros, ...raros, ...raros, ...raros, ...raros, ABIERTA, ABIERTA, ABIERTA, ...repetir(L_FORMA, 12)];
-  assert.deepEqual(planear(larga), conApagado(["formaEstable"], () => planear(larga)), "la que dura 1.2 s");
+  assert.deepEqual(planear(larga), conApagado(SIN_FORMA, () => planear(larga)), "la que dura 1.2 s");
 });
 
 test("forma estable: no cambia si la forma de antes es la relajada, si la de después es otra o si el hueco dura más que los dos lados", () => {
   const lectura = [ABIERTA, RARA, ABIERTA, ABIERTA, RARA, ABIERTA];
-  const igualQueRonda3 = (formas, nombre) => assert.deepEqual(planear(formas), conApagado(["formaEstable"], () => planear(formas)), nombre);
+  const igualQueRonda3 = (formas, nombre) => assert.deepEqual(planear(formas), conApagado(SIN_FORMA, () => planear(formas)), nombre);
   // (la L con dos cuadros raros entre la mano relajada que llega y la que se va: la de entrar y salir no se impone)
   const relajada = RELAJADA.map((q) => sumar(q, W));
   igualQueRonda3([...repetir(relajada, 6), L_FORMA, RARA, L_FORMA, L_FORMA, RARA, L_FORMA, ...repetir(relajada, 6)], "entre la relajada");
@@ -122,11 +125,11 @@ test("forma estable: un cambio de forma sostenido hasta el final (como el de alg
 test("forma estable: una forma bien vista, las letras y la tabla para señalar no cambian", () => {
   // (sin lecturas malas, los dedos planeados son los de la ronda 3, idénticos)
   const formas = Array.from({ length: 24 }, (_, f) => (f < 12 ? UNO : RELAJADA).map((q) => sumar(q, W)));
-  assert.deepEqual(planear(formas), conApagado(["formaEstable"], () => planear(formas)));
+  assert.deepEqual(planear(formas), conApagado(SIN_FORMA, () => planear(formas)));
   // (en la mano que corrige la tabla no se usa: ahí la forma la deja la tabla)
   const fijos = [[], LECTURA_MALA.map((_, f) => f === 2)];
   const conTabla = planearClip(LECTURA_MALA, { fijos });
-  const sinEstable = conApagado(["formaEstable"], () => planearClip(LECTURA_MALA, { fijos }));
+  const sinEstable = conApagado(SIN_FORMA, () => planearClip(LECTURA_MALA, { fijos }));
   assert.deepEqual(medio3(conTabla), medio3(sinEstable));
 });
 
@@ -138,8 +141,8 @@ test("forma estable en el avatar: la L sobre la palma no se abre a media seña, 
     for (const s of avatar.construirLinea([{ tipo: "glosa", glosa: "LIMPIAR" }])) s.preparar?.();
     return { avatar, clip: avatar.clips.get("LIMPIAR") };
   };
-  const { avatar, clip } = clipDe();
-  const antes = conApagado(["formaEstable"], () => clipDe().clip);
+  const { avatar, clip } = conApagado(["formaInicial"], clipDe);
+  const antes = conApagado(SIN_FORMA, () => clipDe().clip);
   const [ahora, ronda3] = [medio3(clip), medio3(antes)];
   const peor = Math.min(...ahora.slice(10, 15));
   assert.ok(peor >= enL - 30, `el medio dibujado llega a ${peor.toFixed(0)}° (en la L: ${enL.toFixed(0)}°)`);
@@ -264,9 +267,9 @@ test("manos que se tocan: en las transiciones no se acerca nada", () => {
   assert.deepEqual(vistas.filter((v) => v.transicion && v.acercadas), []);
 });
 
-test("sin voltear la mano (opción apagada por defecto): una lectura que va y regresa más rápido de lo que gira una mano no voltea la dibujada", () => {
-  // (OPCIONES_MANO.orientacionCoherente está apagada: con los datos de verdad metía brincos en CONSTRUIR y TAMAULIPAS; aquí se
-  // prende para probar que hace lo que dice)
+test("sin voltear la mano: una lectura que va y regresa más rápido de lo que gira una mano no voltea la dibujada", () => {
+  // (en la ronda 4 OPCIONES_MANO.orientacionCoherente estaba apagada; desde la ronda 5 está prendida: ver forma_inicial.test.mjs.
+  // Aquí se prende de todos modos, para probar lo de la ronda 4 con cualquier valor por omisión)
   const datos = datosCon({ METRO: metro() });
   const marcos = (c) => delClip(c).map((x) => x.marcos[1]);
   if (!("orientacionCoherente" in A.L.OPCIONES_MANO)) assert.fail("esta versión no tiene la opción orientacionCoherente");
@@ -349,15 +352,19 @@ test("con los datos de verdad, lo aprobado casi no cambia: brazo y dedos de BRAZ
 test("con los datos de verdad, la forma estable no borra formas reales: solo cambia lecturas cortas y dudosas", conDatos, () => {
   // (la revisión de la ronda 4: la primera versión borraba la mano plana de CONSTRUIR, el puño de TLAXCALA y la mano abierta de
   // BOCA. Ahora, en esas, los dedos dibujados son los de la ronda 3; y en todas, lo que se cambia dura FORMA_ESTABLE.corto o menos)
+  // (ronda 5: la forma estable de la ronda 4 sola; la que se queda como empieza quita a propósito los intentos de TÍA)
   const datos = JSON.parse(readFileSync(RUTA_REAL, "utf8"));
-  const avatar = A.M.crear(datos);
-  const malas = [];
-  for (const g of ["CONSTRUIR", "TLAXCALA", "BOCA", "PRIMO", "SAN-LUIS-POTOSI", "FAMILIA", "CLASE", "MAESTRO", "ORDENAR", "TIA", "AYUDAR"]) {
-    if (!datos.glosas[g]) continue;
-    avatar.fijarVisible(avatar.reposo.pose);
-    for (const s of avatar.construirLinea([{ tipo: "glosa", glosa: g }])) s.preparar?.();
-    const clip = avatar.clips.get(g);
-    for (const m of [0, 1]) if (clip.some((c) => c.dedosRegla?.[m])) malas.push(`${g} ${m ? "der" : "izq"}`);
-  }
+  const malas = conApagado(["formaInicial"], () => {
+    const avatar = A.M.crear(datos);
+    const salida = [];
+    for (const g of ["CONSTRUIR", "TLAXCALA", "BOCA", "PRIMO", "SAN-LUIS-POTOSI", "FAMILIA", "CLASE", "MAESTRO", "ORDENAR", "TIA", "AYUDAR"]) {
+      if (!datos.glosas[g]) continue;
+      avatar.fijarVisible(avatar.reposo.pose);
+      for (const s of avatar.construirLinea([{ tipo: "glosa", glosa: g }])) s.preparar?.();
+      const clip = avatar.clips.get(g);
+      for (const m of [0, 1]) if (clip.some((c) => c.dedosRegla?.[m])) salida.push(`${g} ${m ? "der" : "izq"}`);
+    }
+    return salida;
+  });
   assert.deepEqual(malas, [], "la forma estable cambió los dedos de una forma real");
 });

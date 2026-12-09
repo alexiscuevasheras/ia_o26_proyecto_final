@@ -16,7 +16,7 @@ import {
   ARREGLO_AL_DIBUJAR, OPCIONES_CRUCES, arregloChico, capsulasDeBrazos, cuerpoFijo, cuerposDeRegla, honduraDeCapsulas, honduraDePose, piezasDeEstado, resolverCruces,
 } from "./colision.js";
 import {
-  OPCIONES_MANO, coherenciaDeOrientacion, colocarEnTransicion, excesoDeMano, extremoDeTransicion, guiaDePose, limitarMano, marcoDeReferencia, mezclarPlan, planearDedos,
+  COHERENCIA, OPCIONES_MANO, coherenciaDeOrientacion, rachasDeSaltos, colocarEnTransicion, excesoDeMano, extremoDeTransicion, guiaDePose, limitarMano, marcoDeReferencia, mezclarPlan, planearDedos,
   planearMano, referenciasDelClip, replanearMano, topesConPeso,
 } from "./limites.js";
 import {
@@ -269,10 +269,15 @@ function promedioMovil(serie, pesos) {
   });
 }
 
-/** Como promedioMovil, pero promediando giro y forma de cada mano (sin aplastarla al girar). */
-function promedioMovilManos(serie, pesos) {
+/**
+ * Como promedioMovil, pero promediando giro y forma de cada mano (sin aplastarla al girar). `confianza[i]` (opcional, ronda 5):
+ * cuánto vale el cuadro i como vecino (el propio cuadro vale siempre su peso): una lectura mala de la palma no se mezcla en sus
+ * vecinos (orientarSinRuido).
+ */
+function promedioMovilManos(serie, pesos, confianza = null) {
   const r = (pesos.length - 1) / 2;
-  return serie.map((actual, i) => actual && promediarManos(pesos.map((_, k) => serie[i + k - r] ?? null), pesos));
+  const pesosEn = (i) => (confianza ? pesos.map((w, k) => (k === r ? w : w * (confianza[i + k - r] ?? 1))) : pesos);
+  return serie.map((actual, i) => actual && promediarManos(pesos.map((_, k) => serie[i + k - r] ?? null), pesosEn(i)));
 }
 
 /**
@@ -280,11 +285,11 @@ function promedioMovilManos(serie, pesos) {
  * respecto a su muñeca y se vuelve a poner en la muñeca del cuerpo ya suavizada: así la mano
  * no se despega del antebrazo.
  */
-function suavizar(cuadros, esqueleto) {
+function suavizar(cuadros, esqueleto, confianza = null) {
   const cuerpo = promedioMovil(cuadros.map((c) => c.cuerpo), PESOS);
   const salida = cuadros.map((c, i) => ({ cuerpo: cuerpo[i], manos: [null, null] }));
   for (const br of Object.values(esqueleto.brazos)) {
-    const formas = promedioMovilManos(cuadros.map((c) => c.manos[br.mano]?.map((p) => restar(p, c.manos[br.mano][0]))), PESOS);
+    const formas = promedioMovilManos(cuadros.map((c) => c.manos[br.mano]?.map((p) => restar(p, c.manos[br.mano][0]))), PESOS, confianza?.[br.mano] ?? null);
     cuadros.forEach((c, i) => {
       if (c.manos[br.mano]) salida[i].manos[br.mano] = formas[i].map((q) => sumar(q, cuerpo[i][br.muneca]));
     });
@@ -328,6 +333,12 @@ function prepararClip(glosa, esqueleto, relajada, entrada = null, opciones = {})
   // (ronda 4: qué tan confiable es la orientación de cada mano por lo que salta, en los datos tal como salieron de MediaPipe)
   clip.pendiente = () => {
     clip.coherencia = [0, 1].map((m) => coherenciaDeOrientacion(glosa.cuadros.map((c) => c.manos[m] ?? null), fps));
+    // (ronda 5) las manos suavizadas sin mezclar las lecturas malas de la palma en sus vecinos, para orientarSinRuido
+    clip.rachas = [0, 1].map((m) => rachasDeSaltos(glosa.cuadros.map((c) => c.manos[m] ?? null), fps));
+    if (clip.rachas.some((r) => r.length)) {
+      const sinRuido = suavizar(cuadros, esqueleto, clip.coherencia);
+      clip.manosSinRuido = [0, 1].map((m) => sinRuido.map((c) => c.manos[m])); // [mano][cuadro]
+    }
     planearClip(clip, esqueleto, visibles, { fps, codo }, corregir);
   };
   return clip;
@@ -350,7 +361,9 @@ function planearSiFalta(clip) {
  */
 function planearClip(clip, esqueleto, visibles, { fps, codo }, corregir) {
   const visto = [0, 1].map((m) => visibles.map((v) => v[m]));
-  clip.giros = planearMano(clip, esqueleto.brazos, visto, { fps, codo, coherencia: clip.coherencia });
+  // (ronda 5) La regla del cuerpo resuelve con la mano planeada sin la coherencia de la orientación (como en la ronda 4, con
+  // OPCIONES_MANO.orientacionCoherente apagada); la coherencia se usa al final, solo en la mano que se dibuja (orientarSinRuido)
+  clip.giros = planearMano(clip, esqueleto.brazos, visto, { fps, codo });
   corregir();
   const plan = clip.plan;
   // Donde la tabla toca o apunta, la mano queda con el cono de antes (la tabla ya la dejó ahí tocando o
@@ -370,11 +383,119 @@ function planearClip(clip, esqueleto, visibles, { fps, codo }, corregir) {
   // la regla eligiera otra cosa (TAXI de la publicada brincaba 16 cm; AÑO cambiaba 5.5 cm). Lo que la forma estable cambia lo
   // cuidan el final de la regla (lo que repara, acerca y afina va con los dedos que se dibujan: realDe de colision.js) y la red al
   // dibujar (reglaAlDibujar).
-  clip.confianzaDedos = planearDedos(clip, { fps, fijos, vistos: visto, estable: OPCIONES_MANO.formaEstable !== false, regla: true });
+  clip.confianzaDedos = planearDedos(clip, { fps, fijos, vistos: visto, estable: OPCIONES_MANO.formaEstable !== false, inicial: OPCIONES_MANO.formaInicial !== false, regla: true });
   referenciasDelClip(clip, esqueleto.brazos, { fps, codo });
   // N18 (colision.js): que nada se atraviese en el clip, con largos de hueso fijos. Se guarda, por cuadro, lo
   // que se mueve cada muñeca y el codo; al dibujar solo se interpola (como la tabla y el giro).
   if (OPCIONES_CRUCES.activo && !OPCIONES_CRUCES.soloLargos) resolverClip(clip, esqueleto, fps, { visto, fijos });
+  orientarSinRuido(clip, esqueleto, visto, fps, fijos);
+}
+
+/**
+ * (Ronda 5) La orientación de la mano que se dibuja, sin las rachas de lecturas malas de la palma (limites.js, COHERENCIA y
+ * rachasDeSaltos: como la mano derecha de METRO). Ya resuelto el brazo, en cada mano con alguna racha, la mano se planea otra vez
+ * (replanearMano) con el codo y la muñeca que se van a dibujar, la confianza de la orientación y las manos suavizadas sin mezclar
+ * esas lecturas en sus vecinas (manosSinRuido). Esa mano nueva se usa solo junto a la racha: en COHERENCIA.rampa segundos de cada
+ * lado pasa poco a poco de la de antes a ella, y dentro de la racha la mano gira de la del cuadro anterior a la del siguiente. En el
+ * resto del clip, y en el brazo, todo queda como en la ronda 4 (la regla del cuerpo ya resolvió con la mano de antes).
+ * Y solo si no mete nada: si con la mano nueva algo entra más que con la de antes, esa racha queda como estaba. En la ronda 4 la
+ * confianza entraba antes de la regla y con otra mano la regla elegía otra solución (ver COHERENCIA).
+ */
+function orientarSinRuido(clip, esqueleto, visto, fps, fijos) {
+  const { coherencia, rachas } = clip;
+  if (!OPCIONES_MANO.activo || !rachas?.some((r) => r.length)) return;
+  const codos = [[], []];
+  const munecas = [[], []];
+  const antes = [null, null];
+  for (const [lado, br] of Object.entries(esqueleto.brazos)) {
+    const m = br.mano;
+    if (!rachas[m]?.length) continue; // (replanearMano deja las demás)
+    antes[m] = clip.map((pose) => ({ mano: pose.manos[m], guia: pose.guias?.[m] ?? null, antebrazo: pose.antebrazos?.[m] ?? null }));
+    clip.forEach((pose, f) => {
+      const b = calcularBrazo(pose, esqueleto, lado, br);
+      [codos[m][f], munecas[m][f]] = [b.codo, b.muneca];
+    });
+  }
+  // (lo más hondo que algo entra en algo en el cuadro f, como se dibuja: la mano nueva no se deja si mete algo)
+  let ctx = CONTEXTOS.get(esqueleto);
+  if (!ctx) CONTEXTOS.set(esqueleto, (ctx = contextoCruces(esqueleto)));
+  const lados = Object.entries(esqueleto.brazos);
+  const hondura = (f) => {
+    const refs = lados.map(([lado, br]) => {
+      const b = calcularBrazo(clip[f], esqueleto, lado, br);
+      return b.mano ? { ...b, piezas: piezasDeEstado(b, PALMA_AVATAR) } : null;
+    });
+    return honduraDePose(refs, cuerposDeRegla(ctx.fijo(clip[f])), [0, 1].map((i) => ctx.bloqueo(clip[f], i) >= 1));
+  };
+  const k = Math.max(1, Math.round(COHERENCIA.rampa * fps));
+  // (revisión de la ronda 5) la rampa de cada lado crece si la mano nueva queda muy girada respecto a la de antes, para que al pasar
+  // de una a otra no gire más de COHERENCIA.giroRampa (NO-ME-GUSTO: al salir de la racha la mano nueva iba 94° apartada y en 2
+  // cuadros giraba 64° en uno); a lo más COHERENCIA.rampaMaxima segundos
+  const kMax = Math.max(k, Math.round((COHERENCIA.rampaMaxima ?? COHERENCIA.rampa) * fps));
+  const ventanas = [0, 1].map((m) => (antes[m] ? rachas[m].map(({ desde, hasta }) => {
+    const cuadros = [];
+    for (let f = Math.max(0, desde - kMax); f <= Math.min(clip.length - 1, hasta + kMax); f++) cuadros.push(f);
+    return { cuadros, hondo: cuadros.map(hondura) };
+  }) : []));
+  replanearMano(clip, esqueleto.brazos, visto, { fps, codos, munecas, fijos, coherencia, datos: clip.manosSinRuido ?? null });
+  const entreMarcos = (A, B) => Math.acos(Math.min(1, Math.max(-1, (punto(A[0], B[0]) + punto(A[1], B[1]) + punto(A[2], B[2]) - 1) / 2)));
+  const rampaDe = (m, f) => {
+    if (f < 0 || f >= clip.length || !COHERENCIA.giroRampa) return k;
+    const [a, b] = [antes[m][f].mano, clip[f].manos[m]];
+    if (!a || !b) return k;
+    // (con la rampa suave el paso más grande es 1.5 veces el promedio)
+    const g = entreMarcos(marcoMano(a), marcoMano(b));
+    return Math.min(kMax, Math.max(k, Math.ceil((1.5 * g) / (COHERENCIA.giroRampa / fps) - 1)));
+  };
+  for (const m of [0, 1]) {
+    if (!antes[m]) continue;
+    // (cuánto de la mano nueva: 1 en la racha, y de ahí a 0 en la rampa de cada lado)
+    const rampas = rachas[m].map(({ desde, hasta }) => [rampaDe(m, desde - 1), rampaDe(m, hasta + 1)]);
+    const peso = clip.map((_, f) => Math.max(0, ...rachas[m].map(({ desde, hasta }, r) => {
+      const [d, kr] = f < desde ? [desde - f, rampas[r][0]] : f > hasta ? [f - hasta, rampas[r][1]] : [0, k];
+      return d > kr ? 0 : 1 - suave(d / (kr + 1));
+    })));
+    clip.forEach((pose, f) => {
+      const viejo = antes[m][f];
+      if (peso[f] >= 1 || fijos[m]?.[f]) return;
+      if (peso[f] <= 0) {
+        pose.manos[m] = viejo.mano;
+        if (pose.guias) pose.guias[m] = viejo.guia;
+        if (pose.antebrazos) pose.antebrazos[m] = viejo.antebrazo;
+        return;
+      }
+      pose.manos[m] = mezclarMano(viejo.mano, pose.manos[m], peso[f]);
+      if (pose.guias) pose.guias[m] = null; // (guiaDePose la toma de la mano mezclada)
+    });
+    // En la racha, la mano gira en el mundo de la del cuadro anterior a la del siguiente (con su muñeca): planeado respecto al
+    // antebrazo, la mano seguía lo que la regla del cuerpo mueve el antebrazo en esos cuadros (en METRO, que aparta la muñeca derecha,
+    // la mano iba y venía 62° en 0.4 s; así gira parejo, 6° por cuadro). Al dibujar, los topes humanos la limitan como siempre.
+    for (const { desde, hasta } of rachas[m]) {
+      const [a, b] = [Math.max(0, desde - 1), Math.min(clip.length - 1, hasta + 1)];
+      const [ma, mb] = [clip[a].manos[m], clip[b].manos[m]];
+      for (let f = desde; f <= hasta; f++) {
+        if (fijos[m]?.[f] || a === b) continue;
+        const h = mezclarMano(ma, mb, (f - a) / (b - a));
+        const w = clip[f].manos[m][0];
+        clip[f].manos[m] = h.map((q) => sumar(w, restar(q, h[0])));
+        if (clip[f].guias) clip[f].guias[m] = null;
+      }
+    }
+  }
+  // Se queda solo si no mete nada: si en algún cuadro de una racha (con sus rampas) algo entra más de 0.5 mm más que con la mano de
+  // antes, esa racha queda como en la ronda 4 (en PAPÁ de la publicada la mano izquierda, con 14 cuadros de saltos mientras toca la
+  // derecha, se metía 2 cm en ella: la regla del cuerpo había resuelto con la mano de antes).
+  for (const m of [0, 1]) {
+    for (const { cuadros, hondo } of ventanas[m]) {
+      if (cuadros.every((f, i) => hondura(f) <= Math.max(hondo[i], 0) + 0.0005)) continue;
+      for (const f of cuadros) {
+        const viejo = antes[m][f];
+        clip[f].manos[m] = viejo.mano;
+        if (clip[f].guias) clip[f].guias[m] = viejo.guia;
+        if (clip[f].antebrazos) clip[f].antebrazos[m] = viejo.antebrazo;
+      }
+    }
+  }
 }
 
 /**
@@ -394,7 +515,7 @@ function resolverClip(clip, esqueleto, fps, { visto, fijos }) {
       codos[br.mano][f] = b ? b.codo : null;
       munecas[br.mano][f] = b ? b.muneca : null;
     }));
-    replanearMano(clip, esqueleto.brazos, visto, { fps, codos, munecas, fijos, coherencia: clip.coherencia });
+    replanearMano(clip, esqueleto.brazos, visto, { fps, codos, munecas, fijos }); // (ronda 5: sin la coherencia: orientarSinRuido)
   };
   // (revisión de la ronda 3) el plan de la mano tal como está, para volver a él exactamente: replanear parte de la mano que
   // ya está planeada, así que planear otra vez con el mismo antebrazo no regresa a la misma mano (CARPINTERO cambiaba)

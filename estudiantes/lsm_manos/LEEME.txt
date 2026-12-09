@@ -80,7 +80,7 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
     datos/secuencias_cicese.npz      73 MB   puntos del CICESE (N16; el modelo de la página lo usa)
     modelos/palabras.json          6.4 MB   ensamble de palabras de P9 en float16 (UAEMex con 3 extracciones,
                                              ITESO y el CICESE desde N16; 280 glosas)
-    modelos/animaciones.json        8.8 MB   clips del avatar (263 glosas + 21 letras)
+    modelos/animaciones.json        8.5 MB   clips del avatar (280 glosas + 21 letras)
     modelos/pesos.json              1.0 MB   red de letras
     modelos/hand_landmarker.task    7.5 MB   detector de MediaPipe (también se baja, ver abajo)
     modelos/pose_landmarker_full.task 9.0 MB detector de MediaPipe (también se baja, ver abajo)
@@ -98,6 +98,8 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
     33e66becc4242915  modelos/palabras.json            6,371,766 bytes (el mismo con umbral 0.0, antes del 2026-12-02)
     14c39d20441e0ba9  modelos/palabras.json           24,611,714 bytes (P9 original, si se reentrena)
     08413a9dc836f1be  modelos/palabras_solo_uaemex.json 23,318,145 bytes (P9 sin ITESO, 2026-11-29)
+    c4a974f601c9e81d  modelos/animaciones.json         8,483,806 bytes (canales B–F, propias y p5–p9, prioridad nueva,
+                                                                         2026-12-09; ver resultados/animaciones_2026-12-09_origenes.json)
     d081e13767e4d78e  modelos/animaciones.json         8,655,669 bytes (grabaciones propias y slerp, 2026-12-03)
     57f7a5d79c761933  modelos/animaciones.json         8,765,359 bytes (la anterior, 2026-11-28)
     b04b3006304726b0  modelos/pesos.json               1,045,360 bytes
