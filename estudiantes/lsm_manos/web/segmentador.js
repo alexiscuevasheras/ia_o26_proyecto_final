@@ -22,6 +22,11 @@ export function alturas(cuadro, marco) {
 }
 
 export class Segmentador {
+  /** Punto de extensión para ensayos de reposo; producción usa solo las manos. */
+  enReposo(cuadro, marco, ys) {
+    return ys.every((y) => y > this.regla.bajar);
+  }
+
   constructor({ subir = SUBIR, subirEnUnCuadro = 0.6, cuadrosFuertes = 1, bajar = BAJAR, cuadrosParaEmpezar = CUADROS_PARA_EMPEZAR,
     cuadrosParaTerminar = CUADROS_PARA_TERMINAR, margen = MARGEN, maximoMs = null } = {}) {
     if (maximoMs !== null && (!Number.isFinite(maximoMs) || maximoMs <= 0)) throw new Error("maximoMs debe ser positivo");
@@ -53,7 +58,7 @@ export class Segmentador {
     const ys = alturas(cuadro, marco);
     const { subir, subirEnUnCuadro, cuadrosFuertes, bajar, cuadrosParaEmpezar, cuadrosParaTerminar, margen } = this.regla;
     const algunaArriba = ys.some((y) => y < subir);
-    const todasAbajo = ys.every((y) => y > bajar);
+    const todasAbajo = this.enReposo(cuadro, marco, ys);
 
     if (this.esperarReposo) {
       this.abajo = todasAbajo ? this.abajo + 1 : 0;
