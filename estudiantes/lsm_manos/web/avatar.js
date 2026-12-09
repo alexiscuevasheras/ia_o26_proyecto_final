@@ -428,18 +428,32 @@ function orientarSinRuido(clip, esqueleto, visto, fps, fijos) {
     return honduraDePose(refs, cuerposDeRegla(ctx.fijo(clip[f])), [0, 1].map((i) => ctx.bloqueo(clip[f], i) >= 1));
   };
   const k = Math.max(1, Math.round(COHERENCIA.rampa * fps));
+  // (revisión de la ronda 5) la rampa de cada lado crece si la mano nueva queda muy girada respecto a la de antes, para que al pasar
+  // de una a otra no gire más de COHERENCIA.giroRampa (NO-ME-GUSTO: al salir de la racha la mano nueva iba 94° apartada y en 2
+  // cuadros giraba 64° en uno); a lo más COHERENCIA.rampaMaxima segundos
+  const kMax = Math.max(k, Math.round((COHERENCIA.rampaMaxima ?? COHERENCIA.rampa) * fps));
   const ventanas = [0, 1].map((m) => (antes[m] ? rachas[m].map(({ desde, hasta }) => {
     const cuadros = [];
-    for (let f = Math.max(0, desde - k); f <= Math.min(clip.length - 1, hasta + k); f++) cuadros.push(f);
+    for (let f = Math.max(0, desde - kMax); f <= Math.min(clip.length - 1, hasta + kMax); f++) cuadros.push(f);
     return { cuadros, hondo: cuadros.map(hondura) };
   }) : []));
   replanearMano(clip, esqueleto.brazos, visto, { fps, codos, munecas, fijos, coherencia, datos: clip.manosSinRuido ?? null });
+  const entreMarcos = (A, B) => Math.acos(Math.min(1, Math.max(-1, (punto(A[0], B[0]) + punto(A[1], B[1]) + punto(A[2], B[2]) - 1) / 2)));
+  const rampaDe = (m, f) => {
+    if (f < 0 || f >= clip.length || !COHERENCIA.giroRampa) return k;
+    const [a, b] = [antes[m][f].mano, clip[f].manos[m]];
+    if (!a || !b) return k;
+    // (con la rampa suave el paso más grande es 1.5 veces el promedio)
+    const g = entreMarcos(marcoMano(a), marcoMano(b));
+    return Math.min(kMax, Math.max(k, Math.ceil((1.5 * g) / (COHERENCIA.giroRampa / fps) - 1)));
+  };
   for (const m of [0, 1]) {
     if (!antes[m]) continue;
-    // (cuánto de la mano nueva: 1 en la racha, y de ahí a 0 en k cuadros de cada lado)
-    const peso = clip.map((_, f) => Math.max(0, ...rachas[m].map(({ desde, hasta }) => {
-      const d = f < desde ? desde - f : f > hasta ? f - hasta : 0;
-      return d > k ? 0 : 1 - suave(d / (k + 1));
+    // (cuánto de la mano nueva: 1 en la racha, y de ahí a 0 en la rampa de cada lado)
+    const rampas = rachas[m].map(({ desde, hasta }) => [rampaDe(m, desde - 1), rampaDe(m, hasta + 1)]);
+    const peso = clip.map((_, f) => Math.max(0, ...rachas[m].map(({ desde, hasta }, r) => {
+      const [d, kr] = f < desde ? [desde - f, rampas[r][0]] : f > hasta ? [f - hasta, rampas[r][1]] : [0, k];
+      return d > kr ? 0 : 1 - suave(d / (kr + 1));
     })));
     clip.forEach((pose, f) => {
       const viejo = antes[m][f];

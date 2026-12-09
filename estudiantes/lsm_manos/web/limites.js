@@ -371,13 +371,15 @@ function rellenar(valores, pesos, sigma, extra = null, w0 = 0) {
 // seña (una mano no cambia de dirección de giro a más de 750 °/s cada cuadro durante 0.3 s); un salto que sigue de largo, o dos o
 // tres cuadros así, pueden serlo (AYUDAR al subir el puño), y quitarlos cambiaba lo aprobado. Con 50° por cuadro hay rachas de dos
 // cuadros o más en 55 brazos de la vista previa y 89 de la publicada; de 0.3 s o más (5 cuadros), en 4 y 5 (METRO, 7 cuadros; en
-// la publicada, la mano izquierda de PAPÁ, 14). Con 60° por cuadro, en METRO solo bajarían 4 de sus 7 cuadros.
+// la publicada, la mano izquierda de PAPÁ, 14). Con 60° por cuadro, en METRO solo bajarían 3 de sus 7 cuadros y ya no habría racha.
 //
 // Desde la ronda 5 la regla del cuerpo ya no usa esta confianza: resuelve con la mano planeada sin ella, y la mano que se dibuja
 // se planea otra vez al final solo alrededor de las rachas (avatar.js, orientarSinRuido). En la ronda 4 la confianza entraba antes
 // de la regla, y con otra mano la regla elegía otra solución (CONSTRUIR de la publicada: la muñeca derecha brincaba 32 cm en un
 // cuadro); prendida así en la ronda 5, METRO apartaba el brazo izquierdo 32 cm de su clip y AYUDAR, aprobada, cambiaba 20 cm.
-export const COHERENCIA = { desde: grados(60), hasta: grados(120), ventana: 1 / 15, salto: grados(750), racha: 0.3, rampa: 2 / 15 };
+// (Revisión de la ronda 5) `giroRampa` y `rampaMaxima`: la rampa de cada lado de una racha crece hasta que la mano, al pasar de la
+// nueva a la de antes, gire a lo más la mitad de `salto` (375 °/s), sin pasar de 0.5 s (ver avatar.js, orientarSinRuido).
+export const COHERENCIA = { desde: grados(60), hasta: grados(120), ventana: 1 / 15, salto: grados(750), racha: 0.3, rampa: 2 / 15, giroRampa: grados(375), rampaMaxima: 0.5 };
 
 /**
  * La confianza (0–1) de la orientación de una mano en cada cuadro por lo que va y regresa con sus vecinos (ver COHERENCIA).
@@ -888,6 +890,9 @@ export const FORMA_INICIAL = {
   parecida: 0.35, // (en umbrales) un tramo que toma la forma del inicio va de un cuadro a otro que se le parecen a esto o menos
   lejania: [0.25, 0.5], // como FORMA_ESTABLE.lejania, en los tramos que toman la forma del inicio
   rampa: 0.15, // s: en los extremos de un tramo, de los cuadros de los lados a la forma del inicio
+  // (Revisión de la ronda 5) Un tramo que regresa también se queda como estaba:
+  oculta: 0.2, // s: si en él la mano no se vio esto o más (cabe una forma que se lee bien: no se sabe si de verdad regresó)
+  // y si dura más que todo lo que la mano está en la forma del inicio (la del inicio no es la de la seña: una lectura mala al empezar)
 };
 
 /**
@@ -896,7 +901,7 @@ export const FORMA_INICIAL = {
  * final, con la forma de `antes`); `base`, la corrida del inicio (o null); `salida`, el primer cuadro de la mano que se va (o el
  * largo del clip); `tramos`, cada tramo con lo que se decidió (para las herramientas). Exportada para las pruebas.
  */
-export function formaComoEmpieza(rasgosDe, fps, opciones = FORMA_INICIAL, umbral = FORMA_ESTABLE) {
+export function formaComoEmpieza(rasgosDe, fps, opciones = FORMA_INICIAL, umbral = FORMA_ESTABLE, visto = null) {
   const n = rasgosDe.length;
   const corridas = corridasDeForma(rasgosDe, umbral);
   const relajada = (c) => !formaDistinta(c.forma, RASGOS_RELAJADA, umbral);
@@ -942,6 +947,8 @@ export function formaComoEmpieza(rasgosDe, fps, opciones = FORMA_INICIAL, umbral
   const cambios = [];
   const tramos = [];
   const dura = (desde, hasta) => (hasta - desde + 1) / fps;
+  // (lo que la mano está en la forma del inicio, en todo el clip hasta la salida)
+  const enBase = estado.filter((x, f) => x === "D" && f >= base.desde && f < salida).length / fps;
   for (let k = 0; k < vueltas.length; k++) {
     const s = vueltas[k].hasta + 1;
     const e = k + 1 < vueltas.length ? vueltas[k + 1].desde - 1 : salida - 1;
@@ -954,9 +961,14 @@ export function formaComoEmpieza(rasgosDe, fps, opciones = FORMA_INICIAL, umbral
     // todavía se estaba formando, como el puño de MECANICO)
     const formandose = formas.some((c) => lejaniaDeForma(c.forma, RASGOS_RELAJADA, umbral) >= relajadaBase + opciones.formandose - 1e-9);
     if (k + 1 < vueltas.length) {
-      // regresa a la base: se quita, salvo que muestre una forma clara o una que se sigue formando
-      tramos.push({ desde: s, hasta: e, regresa: true, clara, mayor, formandose });
-      if (!clara && !formandose) cambios.push({ antes: antesDe(vueltas[k]), despues: despuesDe(vueltas[k + 1]) });
+      // regresa a la base: se quita, salvo que muestre una forma clara o una que se sigue formando. (Revisión de la ronda 5) Y
+      // salvo que la mano no se haya visto `oculta` o más en él (VENTANA de la publicada: el índice estirado y luego 9 cuadros sin
+      // verse; se quitaba y las manos dejaban de tocarse), o que dure más que todo lo que la mano está en la forma del inicio.
+      const sinVer = visto ? Array.from({ length: e - s + 1 }, (_, i) => s + i).filter((f) => !visto[f]).length / fps : 0;
+      const oculta = sinVer >= (opciones.oculta ?? Infinity) - 1e-9;
+      const larga = dura(s, e) > enBase + 1e-9;
+      tramos.push({ desde: s, hasta: e, regresa: true, clara, mayor, formandose, sinVer, oculta, larga });
+      if (!clara && !formandose && !oculta && !larga) cambios.push({ antes: antesDe(vueltas[k]), despues: despuesDe(vueltas[k + 1]) });
       continue;
     }
     // no regresa: queda como estaba (la forma que se queda hasta el final, como algo femenino; la mano que se va o que ya no se
@@ -984,7 +996,7 @@ function estabilizarForma(series, pulgar, listas, pulgares, confianza, fps, vist
   // (poco confiable: se vio y la confianza es baja; null: no se vio)
   const dudoso = listas.map((_, f) => (!visto || visto[f] ? confianza[f] < FORMA_ESTABLE.confiable : null));
   const lecturas = estable ? lecturasQueRegresan(rasgosDe, fps, FORMA_ESTABLE, dudoso) : [];
-  const inicio = inicial ? formaComoEmpieza(rasgosDe, fps) : null;
+  const inicio = inicial ? formaComoEmpieza(rasgosDe, fps, FORMA_INICIAL, FORMA_ESTABLE, visto) : null;
   // (ronda 5) La forma del inicio, ángulo por ángulo: la mediana de los cuadros que se le parecen (y su pulgar)
   const J = series.length;
   const mediana = (xs) => { const o = [...xs].sort((a, b) => a - b); return o[Math.floor(o.length / 2)]; };

@@ -19,7 +19,9 @@ import { cargarAvatar, dibujarLinea } from "../../herramientas/avatar_sin_navega
 import { huellaRonda4, NUEVO_RONDA5 } from "../../herramientas/huella_ronda4.mjs";
 import { cambioSostenido, dobladoDeDedos, idaYVuelta, vaYRegresa } from "../../herramientas/medir_forma.mjs";
 import { anguloEntreMarcos } from "../../herramientas/mano_medidas.mjs";
-import { L_FORMA, PUNO, clipDeFormas, datosCon, medio3, medioDe, metro } from "./clips_ronda4.mjs";
+import { L_FORMA, PUNO, W_METRO, ayudar, clipDeFormas, cuadro, datosCon, doblada, medio3, medioDe, metro } from "./clips_ronda4.mjs";
+import { RELAJADA, colocar } from "./sinteticos.mjs";
+import { piezaDeMano, profundidadPiezas } from "../../web/colision.js";
 import {
   CLIPS_HUELLA_R5, INDICE, INDICE_A_MEDIAS, cambioQueNoSeQueda, cercaDeRelajada, cambioQueSeQueda, empiezaRelajada, formaClara, formandose, garraPunoGarra,
   intento, metroCorta, metroRacha,
@@ -303,6 +305,146 @@ test("con los datos de verdad, lo aprobado casi no cambia respecto a la ronda 4 
   if (letras.length === 4) {
     const d = diferencia([{ tipo: "deletreo", letras }]);
     if (d.brazo > 0 || d.mano > 0) malas.push(`HOLA: ${(1000 * d.brazo).toFixed(1)} / ${(1000 * d.mano).toFixed(1)} mm`);
+  }
+  assert.deepEqual(malas, []);
+});
+
+// ---------- Revisión de la ronda 5 (dos lentes) ----------
+//
+// Lo que encontró la revisión y su arreglo, en general y sin excepciones por glosa:
+//   - un tramo en que la mano no se vio FORMA_INICIAL.oculta o más se queda como en la ronda 4 (VENTANA de la publicada: el índice
+//     estirado y luego 9 cuadros sin verse se quitaba, y las manos dejaban de tocarse);
+//   - un tramo que dura más que todo lo que la mano está en la forma del inicio se queda (una lectura mala de 0.2 s al empezar
+//     imponía su forma a 0.8 s de la seña);
+//   - la rampa de la mano que se orienta otra vez crece si queda muy girada (NO-ME-GUSTO giraba 64° en un cuadro al salir de la
+//     racha);
+//   - y pruebas de lo que no tenía: 30 cuadros/s, «solo junto a la racha» y «solo si no mete nada».
+
+test("revisión: un tramo en que la mano no se ve 0.2 s o más queda como en la ronda 4; con menos, se quita", () => {
+  // (el cambio que no se queda: la L, 0.6 s abierta y la L; la mano no se ve en `ocultos` cuadros a media apertura)
+  const formas = cambioQueNoSeQueda();
+  const conOcultos = (ocultos) => {
+    const vistos = [formas.map(() => true), formas.map((_, f) => !ocultos.includes(f))];
+    return [medio3(planear(formas, { vistos })), medio3(enRonda4(() => planear(formas, { vistos })))];
+  };
+  // (3 cuadros, 0.2 s: no se sabe si de verdad regresó)
+  const [ahora, antes] = conOcultos([11, 12, 13]);
+  assert.deepEqual(ahora, antes, "con 0.2 s sin verse");
+  // (2 cuadros: se quita, como sin ocultos)
+  const [ahora2, antes2] = conOcultos([11, 12]);
+  const enL = medioDe(L_FORMA);
+  assert.ok(Math.min(...ahora2.slice(7, 16)) >= enL - 30, `con 0.13 s sin verse el medio se estira hasta ${Math.min(...ahora2.slice(7, 16)).toFixed(0)}°`);
+  assert.notDeepEqual(ahora2, antes2);
+  // (el umbral decide: con `oculta` de 0.27 s, los 3 cuadros también se quitan)
+  const guardado = A.L.FORMA_INICIAL.oculta;
+  A.L.FORMA_INICIAL.oculta = 0.27;
+  try {
+    const [ahora3] = conOcultos([11, 12, 13]);
+    assert.ok(Math.min(...ahora3.slice(7, 16)) >= enL - 30, "con oculta = 0.27 s se quita");
+  } finally { A.L.FORMA_INICIAL.oculta = guardado; }
+});
+
+test("revisión: una lectura mala de 0.2 s al empezar no impone su forma a una más larga de la seña", () => {
+  // (el puño 0.2 s, la L 0.6 s, el puño 0.2 s y la L 0.8 s: el tramo de L dura más que todo el puño)
+  const rep = (m, n) => Array.from({ length: n }, () => m);
+  const formas = [...rep(PUNO, 3), ...rep(L_FORMA, 9), ...rep(PUNO, 3), ...rep(L_FORMA, 12)];
+  let info = null;
+  A.L._formaInterno.depurar = (d) => { if (d.mano === 1) info = d.inicio; };
+  let ahora;
+  try { ahora = medio3(planear(formas)); } finally { A.L._formaInterno.depurar = null; }
+  assert.deepEqual(ahora, medio3(enRonda4(() => planear(formas))));
+  assert.equal(info.tramos[0].larga, true, "el tramo de L es más largo que el puño");
+  assert.deepEqual(info.cambios, []);
+});
+
+test("revisión: a 30 cuadros por segundo la forma decide igual que a 15 (los umbrales son segundos)", () => {
+  // (el mismo clip con cada cuadro dos veces)
+  const dos = (xs) => xs.flatMap((x) => [x, x]);
+  // (y el índice a medias 2 cuadros al empezar, 0.13 s: no se lee bien a 15 ni, con 4 cuadros, a 30; la forma del inicio es el puño)
+  const breve = [INDICE_A_MEDIAS, INDICE_A_MEDIAS, ...intento()];
+  for (const [nombre, formas, serie] of [["intento", intento(), indice3], ["cambio que no se queda", cambioQueNoSeQueda(), medio3], ["forma breve al empezar", breve, indice3]]) {
+    const a15 = serie(planear(formas));
+    const a30 = serie(planear(dos(formas), { fps: 30 })).filter((_, i) => i % 2 === 0);
+    // (desde el cuadro 4: antes, en la forma breve, la velocidad de los dedos de la ronda 4 da otros bordes a 30 que a 15)
+    const peor = Math.max(...a15.map((x, i) => (i < 4 ? 0 : Math.abs(x - a30[i]))));
+    assert.ok(peor <= 1, `${nombre}: a 30 cuadros/s se aparta ${peor.toFixed(1)}° de lo de 15`);
+  }
+  // (la forma clara, 0.8 s, se queda también a 30: idéntica a la ronda 4 a 30 cuadros/s; la velocidad de los dedos de la ronda 4
+  // da otros bordes a 30 que a 15, igual con y sin lo nuevo)
+  const clara = dos(formaClara());
+  assert.deepEqual(medio3(planear(clara, { fps: 30 })), medio3(enRonda4(() => planear(clara, { fps: 30 }))));
+});
+
+/** El clip a 30 cuadros/s: entre cada dos cuadros, uno a la mitad (la mano girando por el camino más corto). */
+function a30(clip) {
+  const mitad = (a, b) => ({
+    cuerpo: a.cuerpo.map((q, j) => (q && b.cuerpo[j] ? q.map((v, k) => (v + b.cuerpo[j][k]) / 2) : q)),
+    manos: a.manos.map((m, i) => (m && b.manos[i] ? A.C.mezclarMano(m, b.manos[i], 0.5) : m)),
+  });
+  return clip.flatMap((c, f) => (f + 1 < clip.length ? [c, mitad(c, clip[f + 1])] : [c]));
+}
+
+test("revisión: a 30 cuadros por segundo una racha de lecturas malas tampoco voltea la mano", () => {
+  const racha = a30(metroRacha());
+  const rachas = A.L.rachasDeSaltos(racha.map((c) => c.manos[1]), 30);
+  assert.ok(rachas.length === 1 && (rachas[0].hasta - rachas[0].desde + 1) / 30 >= A.L.COHERENCIA.racha, `rachas a 30 cuadros/s: ${JSON.stringify(rachas)}`);
+  // (la racha corta, dos saltos a 15 cuadros/s, sigue siendo corta a 30: menos de COHERENCIA.racha segundos)
+  assert.deepEqual(A.L.rachasDeSaltos(a30(metroCorta()).map((c) => c.manos[1]), 30), []);
+  const datos = { ...datosCon({ METRO: racha }), fps: 30 };
+  const volteo = () => idaYVuelta(delClip(dibujar(datos, [{ tipo: "glosa", glosa: "METRO" }])).map((c) => c.marcos[1]), 24).max;
+  const [ahora, antes] = [volteo(), enRonda4(volteo)];
+  assert.ok(ahora <= 35, `la mano gira ${ahora}° de ida y vuelta en 0.4 s`);
+  assert.ok(antes > ahora + 60, `con la ronda 4: ${antes}° (ahora ${ahora}°)`);
+});
+
+test("revisión: la mano nueva se usa solo junto a la racha (un pico lejos de ella queda como en la ronda 4)", () => {
+  // (la racha de METRO, cuadros 11–16, y un pico de un cuadro en el 3: va y regresa, sin racha)
+  const racha = metroRacha();
+  const clip = racha.map((c, f) => (f === 3 ? cuadro({ der: W_METRO }, { der: colocar(RELAJADA, doblada(100), W_METRO) }) : c));
+  const datos = datosCon({ X: clip });
+  const tokens = [{ tipo: "glosa", glosa: "X" }];
+  const [ahora, antes] = [dibujar(datos, tokens), conOpciones({ orientacionCoherente: false }, () => dibujar(datos, tokens))];
+  const kMax = Math.round(A.L.COHERENCIA.rampaMaxima * 15);
+  let lejos = 0;
+  ahora.forEach((c, j) => { if (c.indice === 1 && c.marcos[1] && antes[j].marcos[1] && c.en * 15 < 11 - kMax - 1) lejos = Math.max(lejos, anguloEntreMarcos(c.marcos[1], antes[j].marcos[1])); });
+  assert.ok(lejos < 0.01, `lejos de la racha la mano cambia ${lejos.toFixed(3)}°`);
+});
+
+/** Gira los puntos de una mano `a` grados sobre `eje` (unitario), alrededor de su muñeca. */
+function girarMano(mano, eje, a) {
+  const r = (a * Math.PI) / 180;
+  const [c, s] = [Math.cos(r), Math.sin(r)];
+  return mano.map((q) => {
+    const v = restar(q, mano[0]);
+    const d = eje[0] * v[0] + eje[1] * v[1] + eje[2] * v[2];
+    const k = [eje[1] * v[2] - eje[2] * v[1], eje[2] * v[0] - eje[0] * v[2], eje[0] * v[1] - eje[1] * v[0]];
+    return [0, 1, 2].map((i) => mano[0][i] + v[i] * c + k[i] * s + eje[i] * d * (1 - c));
+  });
+}
+
+test("revisión: una racha mientras las manos se tocan no mete una mano en la otra (solo si no mete nada)", () => {
+  // (AYUDAR, el puño sobre la palma; de los cuadros 8 a 14 la palma derecha se lee cada cuadro hacia otro lado)
+  const RUIDO = [[[1, 0, 0], 80], [[0, 0, 1], -85], [[0, 1, 0], 110], [[1, 0, 0], -75], [[0.7, 0.7, 0], 95], [[0, 0, 1], 90], [[0, 1, 0], -100]];
+  const clip = ayudar().map((c, f) => (f >= 8 && f < 8 + RUIDO.length ? { ...c, manos: [c.manos[0], girarMano(c.manos[1], ...RUIDO[f - 8])] } : c));
+  assert.ok(A.L.rachasDeSaltos(clip.map((c) => c.manos[1]), 15).length, "hay una racha");
+  const datos = datosCon({ AYUDA: clip });
+  const PALMA = A.M.PALMA_AVATAR;
+  const hondo = () => Math.max(0, ...delClip(dibujar(datos, [{ tipo: "glosa", glosa: "AYUDA" }])).map(({ brazos: [i, d] }) => (i.mano && d.mano ? profundidadPiezas(piezaDeMano(i.mano, true, PALMA), piezaDeMano(d.mano, false, PALMA)) : 0)));
+  const [ahora, antes] = [hondo(), enRonda4(hondo)];
+  assert.ok(ahora <= antes + 0.0005, `una mano entra ${(1000 * ahora).toFixed(1)} mm en la otra (ronda 4: ${(1000 * antes).toFixed(1)} mm)`);
+});
+
+test("con los datos de verdad: al salir de una racha la mano no gira más rápido que en la ronda 4", conDatos, () => {
+  const datos = JSON.parse(readFileSync(RUTA_REAL, "utf8"));
+  // (lo más que gira la mano dibujada de un cuadro al siguiente, a 60 cuadros/s, en las glosas con racha)
+  const pasoMaximo = (g, i) => { const ms = delClip(dibujar(datos, [{ tipo: "glosa", glosa: g }])).map((c) => c.marcos[i]); let p = 0; for (let k = 1; k < ms.length; k++) if (ms[k] && ms[k - 1]) p = Math.max(p, anguloEntreMarcos(ms[k], ms[k - 1])); return p; };
+  const malas = [];
+  for (const [g, glosa] of Object.entries(datos.glosas)) {
+    for (const i of [0, 1]) {
+      if (!A.L.rachasDeSaltos(glosa.cuadros.map((c) => c.manos[i]), datos.fps).length) continue;
+      const [ahora, antes] = [pasoMaximo(g, i), enRonda4(() => pasoMaximo(g, i))];
+      if (ahora > antes + 2) malas.push(`${g} ${i ? "der" : "izq"}: ${ahora.toFixed(0)}° por cuadro (ronda 4: ${antes.toFixed(0)}°)`);
+    }
   }
   assert.deepEqual(malas, []);
 });
