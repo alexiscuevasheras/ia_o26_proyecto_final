@@ -27,7 +27,7 @@ const palmaGirada = (dedos, base, a) => {
 /** Datos con unas glosas (nombre → cuadros), las letras de siempre y 15 cuadros/s. */
 const datosCon = (glosas) => ({
   fps: FPS, cuerpo_indices: INDICES,
-  glosas: Object.fromEntries(Object.entries(glosas).map(([g, cuadros]) => [g, { cuadros, origen: "canal-prueba/n18" }])),
+  glosas: Object.fromEntries(Object.entries(glosas).map(([g, cuadros]) => [g, { cuadros, origen: "canal-B/prueba/n18" }])),
   letras: { A: { mano: RELAJADA }, B: { mano: RELAJADA }, D: { mano: UNO } },
   letras_con_movimiento: [],
 });

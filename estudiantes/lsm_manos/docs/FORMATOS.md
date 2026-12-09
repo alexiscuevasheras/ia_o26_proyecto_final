@@ -4,15 +4,18 @@ Python genera estos archivos y la página web los lee. Los que van en `modelos/`
 
 ## `modelos/animaciones.json`: de las glosas a las manos del avatar
 
-Python (`lsm.palabras.animaciones`) elige, para cada glosa, la repetición más representativa: el medoide, es decir, la grabación más parecida en promedio a las demás de esa glosa. En UAEMex (fotos sueltas, donde MediaPipe a veces voltea la mano) se elige, entre el medoide y las repeticiones casi igual de típicas que sí se mueven, la más creíble: la de menos giros bruscos, muñeca doblada más de 70° y mano ausente (`mas_plausible`, N12). No se promedian grabaciones porque el promedio emborrona la seña. Primero se busca en nuestras grabaciones de webcam (`propio`, pasadas de 30 a 15 fps), luego en los videos de ITESO y al final en las fotos de UAEMex, que se estiran a 30 cuadros; al estirarlas, el giro de la mano se interpola con slerp y la forma en su propio marco, para que la mano no se encoja.
+Python (`lsm.palabras.animaciones`) elige, para cada glosa, la repetición más representativa: el medoide, es decir, la grabación más parecida en promedio a las demás de esa glosa. En UAEMex (fotos sueltas, donde MediaPipe a veces voltea la mano) se elige, entre el medoide y las repeticiones casi igual de típicas que sí se mueven, la más creíble: la de menos giros bruscos, muñeca doblada más de 70° y mano ausente (`mas_plausible`, N12). No se promedian grabaciones porque el promedio emborrona la seña. El orden de los orígenes es una sola tabla, `animaciones.PRIORIDAD`: el canal C, nuestras grabaciones de webcam (`propio`, pasadas de 30 a 15 fps), el canal B, los videos de ITESO y CONADIS (y el corpus22) y al final las fotos de UAEMex, que se estiran a 30 cuadros (detalles en `docs/DATOS.md`, «Prioridad de los clips del avatar»); al estirarlas, el giro de la mano se interpola con slerp y la forma en su propio marco, para que la mano no se encoja.
 
 `revisar_animaciones.py` reporta `clips_por_origen` y
-`duracion_mediana_cuadros_por_origen` en su JSON y en la terminal. Tras generar
-el avatar con sesiones propias, comprueba que `clips_por_origen.propio` sea
-positivo y corresponda a las glosas disponibles: un archivo antiguo puede
-seguir conteniendo solo `uaemex` e `iteso` aunque el código ya dé prioridad a
-`propio`. La duración propia conserva la variación de las grabaciones al pasar
-de 30 a 15 fps; solo UAEMex usa 30 cuadros fijos.
+`duracion_mediana_cuadros_por_origen` en su JSON y en la terminal. Que se
+pasaron las sesiones propias no se comprueba con `clips_por_origen.propio`:
+desde la prioridad del 2026-12-08 el canal C va antes que lo propio y, con los
+`.npz` de los canales, solo BUENAS-TARDES y POR-FAVOR (de p4) eligen un clip
+propio; sin las sesiones p4, ninguna. Lo comprueba `--min-glosas-propias` del
+generador, que cuenta las glosas con grabación propia entre las candidatas
+aunque gane otro clip (el canal C o `CLIP_FIJO`). La duración propia conserva
+la variación de las grabaciones al pasar de 30 a 15 fps; solo UAEMex usa 30
+cuadros fijos.
 
 La regeneración local con once sesiones está documentada en
 `resultados/b12_sesiones_595.json` (nombres, alias, recuentos y huellas, sin
@@ -22,7 +25,10 @@ publicada anteriormente usa 485 repeticiones y tiene otra huella; para publicar
 la nueva hay que distribuir su `animaciones.json` y actualizar la huella de
 `lsm.descargar_modelos` en el mismo cambio.
 `resultados/b12_p4_11_glosas.json` confirma que las 11 glosas de la sesión p4
-eligen clips propios en el modelo nuevo.
+eligen clips propios en el modelo nuevo (con la prioridad de entonces). Con la
+del 2026-12-08 ya no: de esas 11, ADIOS, BUENAS-NOCHES, BUENOS-DIAS, EL, ELLA,
+GRACIAS, NOS-VEMOS, TU y YO salen del canal C, y solo BUENAS-TARDES y
+POR-FAVOR siguen propias.
 La demo pública se comprobó con la huella `d081e13767e4d78e`: aún usa la
 versión de 485 repeticiones, pero ya tiene 36 glosas propias y las 11 de p4.
 El modelo local de 595 repeticiones lleva la huella `9056b0d56920f681`.

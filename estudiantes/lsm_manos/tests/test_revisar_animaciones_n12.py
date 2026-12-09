@@ -99,7 +99,7 @@ def test_gana_la_alternativa_creible_si_es_casi_igual_de_tipica(monkeypatch):
     angulos = np.radians([90, 210, 330])
     X = np.vstack([[0, 0], [0.02, 0], np.c_[np.cos(angulos), np.sin(angulos)]])
     nombres = ["medoide", "limpia", "otra1", "otra2", "otra3"]
-    lista = [(1, x, (n,), n, 0, 2) for x, n in zip(X, nombres)]
+    lista = [(1, x, (n,), n, 0, 2, 1) for x, n in zip(X, nombres)]
     assert A.medoide(X) == 0
     k, _ = A.mas_plausible(lista)
     assert lista[k][3] == "limpia"
@@ -152,8 +152,8 @@ def test_elegir_candidato_usa_la_regla_creible_solo_en_uaemex(monkeypatch):
     llamadas = []
     monkeypatch.setattr(A, "mas_plausible", lambda lista: (llamadas.append(len(lista)) or (1, None)))
     X = np.zeros((16, 3))
-    uaemex = [(1, X, None, "uaemex-06/a", 0, 2), (1, X + 1, None, "uaemex-01/b", 0, 2)]
+    uaemex = [(1, X, None, "uaemex-06/a", 0, 2, 1), (1, X + 1, None, "uaemex-01/b", 0, 2, 1)]
     assert A.elegir_candidato(uaemex)[3] == "uaemex-01/b" and llamadas == [2]
-    iteso = [(2, X, None, "iteso-0/a", 0, 2), (2, X + 1, None, "iteso-0/b", 0, 2)]
+    iteso = [(2, X, None, "iteso-0/a", 0, 2, 1), (2, X + 1, None, "iteso-0/b", 0, 2, 1)]
     A.elegir_candidato(iteso)
     assert llamadas == [2], "en ITESO (video) sigue el medoide"
