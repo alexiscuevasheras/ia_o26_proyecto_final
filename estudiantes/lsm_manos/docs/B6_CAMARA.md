@@ -156,6 +156,10 @@ Resultados en `resultados/b6_camara_p1_b11_20261207.json`, columna `actual`:
 | Total de salidas | 57 | 51 |
 
 La mejora de B11 se verifica en esta captura; persisten cortes y confusiones.
+
+Desde el 2026-12-09, B11 está en main (PR #64). La columna «actual» de
+`resultados/b6_diagnostico_p1_20261207.json` y de `b6_camara_p1_20261207.json` es el
+segmentador de antes de B11; el segmentador de la página es el de `b6_camara_p1_b11_20261207.json`.
 No permite afirmar que B6 esté cerrada ni reemplaza la revisión por un compañero
 del PR #64. Esta misma tanda no servirá como confirmación de futuras reglas.
 
