@@ -13,9 +13,10 @@ volver a entrenar 1–2 horas: el camino normal es `exportar modelo ... --cicese
 La temperatura y el umbral del «no sé» vienen de P5 corrido también con el CICESE
 (resultados/p5_no_se_pagina_cicese.json), igual que en `exportar modelo --cicese`.
 
-`revisar` mide el modelo en la validación de T5 (p1 y p2, 220 señas) y nada más: top-1, el «no sé» con la
-temperatura y el umbral que trae el modelo, y la paridad de la página (web/gru.js en node) contra Python
-en esas mismas señas. La prueba final (p4, uaemex-10 y 11) no se toca. Escribe
+`revisar` mide el modelo en la validación de T5 (p1 y p2, 220 señas) y nada más: top-1, el «no sé» como lo
+aplica la página (con la temperatura del modelo y el umbral efectivo de web/en_vivo.js: el del modelo si es
+mayor que 0; si no, UMBRAL_NO_SE = 0.3), y la paridad de la página (web/gru.js en node) contra Python en
+esas mismas señas. La prueba final (p4, uaemex-10 y 11) no se toca. Escribe
 resultados/n16_modelo_pagina.json.
 """
 
@@ -32,10 +33,16 @@ VALIDACION = Path("datos/secuencias_t5_validacion.npz")
 P5 = Path("resultados/p5_no_se_pagina_cicese.json")  # P5 de la misma receta (con el CICESE)
 SALIDA = Path("resultados/n16_modelo_pagina.json")
 NOMBRES = [f"gru{i}" for i in range(6)] + [f"tcn{i}" for i in range(3)] + ["lineal0"]
+UMBRAL_NO_SE_PAGINA = 0.3  # web/en_vivo.js: UMBRAL_NO_SE, el que usa la página si el modelo trae umbral 0 o nada
 
 
 def huella(ruta):
     return hashlib.sha256(Path(ruta).read_bytes()).hexdigest()
+
+
+def umbral_efectivo(umbral):
+    """El umbral con que la página dice «no sé» (web/en_vivo.js): el del modelo si es > 0; si no, 0.3."""
+    return umbral if umbral is not None and umbral > 0 else UMBRAL_NO_SE_PAGINA
 
 
 def no_se(P, y, umbral):
@@ -129,7 +136,8 @@ def revisar(ruta, anterior=None, armado=None, salida=SALIDA, con_p5_anterior=Non
         y = np.array([m["glosas"].index(g) for g in glosas_y])
         P = probabilidades(m, X)
         r = {"archivo": Path(ruta_modelo).name, "sha256": huella(ruta_modelo), "bytes": Path(ruta_modelo).stat().st_size,
-             "temperatura": m.get("temperatura"), "umbral": m.get("umbral"), **no_se(P, y, m.get("umbral") or 0.0),
+             "temperatura": m.get("temperatura"), "umbral": m.get("umbral"),
+             "umbral_efectivo": umbral_efectivo(m.get("umbral")), **no_se(P, y, umbral_efectivo(m.get("umbral"))),
              "top1_por_persona": {str(p): float(np.mean(P.argmax(1)[personas == p] == y[personas == p]))
                                   for p in sorted(set(personas))}}
         if con_paridad:

@@ -166,3 +166,9 @@ Nadia pone el json en `resultados/` de la rama de N16. Compara los pliegues uaem
 se calcularon aquí, para revisar que salga igual en otra computadora. Luego vuelve a exportar
 `palabras.json` con la τ y el u nuevos (los pesos de la red no cambian), actualiza las huellas, el
 LEEME, el README y el REPARTO, y lo sube al PR #72.
+
+**Resultado (2026-12-08).** Bernardo lo corrió en una M2 Pro de 16 GB (3 h 17 min, todas las
+comprobaciones del paso 4 pasaron). τ = 1.22, igual que sin el CICESE. En u = 0.3 responde al 39.9 % y
+acierta el 55.6 %: le falta una décima para el 40 % que pide la regla, así que `umbral_operacion` cae a
+u = 0 y la página usa su 0.3 de respaldo (`web/en_vivo.js`). Se aplicó tal cual (`palabras.json` con
+umbral 0, huella `82e90217ee2b7b3c`); en la página no cambia nada.

@@ -15,7 +15,7 @@ from .publicar_demo import MODELOS, RAIZ
 
 BASE = "https://alexiscuevasheras.github.io/lsm-manos-demo/modelos/"
 HUELLAS = {
-    "palabras.json": (6_371_828, "26e80bdb414cd0d0"),  # N16: + CICESE
+    "palabras.json": (6_371_828, "82e90217ee2b7b3c"),  # N16: + CICESE, con el P5 que también lo entrenó
     "pesos.json": (1_045_360, "b04b3006304726b0"),
     "animaciones.json": (8_655_669, "d081e13767e4d78e"),
     "hand_landmarker.task": (7_819_105, "fbc2a30080c3c557"),
