@@ -35,6 +35,11 @@ la evaluación final con personas reservadas.
 **Métrica principal:** top-1 antes y después de adaptar, por persona. Con 30 glosas se reporta
 el intervalo de confianza de Wilson al 95 %.
 
+El formulario también permite declarar adaptación previa, huella del modelo y
+umbral efectivo por intento. Si se desconocen, dejarlos sin identificar.
+El analizador conserva los registros antiguos, advierte las carencias y rechaza
+duplicados idénticos o versiones declaradas mezcladas. Ver `B3_TRAZABILIDAD.md`.
+
 Cuando haya exportaciones reales, colócalas en `datos/evaluaciones/` (fuera de Git) y resume sin
 confiar en los aciertos precalculados por la página:
 

@@ -58,7 +58,7 @@ if (process.argv[1]?.endsWith("comparar_b6.mjs")) {
     segmentador_sha256: createHash("sha256").update(readFileSync(rutaSegmentador)).digest("hex"),
     errores_captura: sesion.errores ?? [],
     captura_sha256: createHash("sha256").update(readFileSync(process.argv[2])).digest("hex"),
-    fuentes_sha256: Object.fromEntries(["en_vivo.js", "secuencias.js", "gru.js"].map((n) =>
+    fuentes_sha256: Object.fromEntries(["en_vivo.js", "secuencias.js", "gru.js", "segmentador.js"].map((n) =>
       [n, createHash("sha256").update(readFileSync(new URL(`../web/${n}`, import.meta.url))).digest("hex")])),
     nota: "Diferencias de cantidad no distinguen fusiones de omisiones. Revisar salidas y referencias antes de concluir.",
     resumen: resumir(intentos), intentos }, null, 2));
