@@ -575,7 +575,7 @@ antes, fijar en `CLIP_FIJO` los clips del B (o la grabación propia de YO), que 
   **no entran a ningún `.npz` de entrenamiento**: se importan aparte, a `datos/secuencias_p5p9_avatar.npz`, solo para
   pasarlas a `animaciones --secuencias` como grabaciones propias (no entrenan nada).
 
-## P11. Palabras: grabaciones de 5 personas nuevas (p5 a p9, solo validación desde P18)
+## P11. Palabras: grabaciones de 5 personas nuevas (p5 a p9: validaron P18 y desde N25 entrenan el modelo de la página)
 
 - **Qué es:** sesiones de `web/grabar.html` de 5 personas nuevas y distintas, grabadas el 2026-12-08 (la integrante
   confirmó que no son nadie del equipo ni del corpus22). En el repo solo van sus alias (p5 a p9); los JSON se quedan
@@ -594,7 +594,9 @@ antes, fijar en `CLIP_FIJO` los clips del B (o la grabación propia de YO), que 
   con el corpus22, que sigue siendo solo validación por su LEEME. Ahí las sesiones de T5 de p1 y p2 dejan de validar
   y P18 las probó en el entrenamiento y pasó, así que entran a la receta de la página (`datos/secuencias_p1p2_entrenamiento.npz`, las 13 sesiones de p1 y p2: 760
   señas). N20 y P17 no cambian (T5 + corpus22). También sirven de clips para el avatar, que no entrena la red.
-  Ninguna está reservada para la prueba final.
+  Ninguna está reservada para la prueba final. **Desde N25 (2026-12-09) entrenan el modelo de la página**: P18 ya
+  eligió con ellas, y el modelo final se reentrena con entrenamiento + validación (`experimentos/n25_pagina_a.py`).
+  Desde ahí ya no sirven para medir ese modelo.
 - **Reproducir:** `python -m lsm.palabras.importar_propios datos/propios_p5p9_validacion/*.json --salida
   datos/secuencias_p5p9_validacion.npz` y, para P18, `python -m lsm.palabras.importar_propios datos/propios/*.json
   datos/propios_t5_validacion/*.json --salida datos/secuencias_p1p2_entrenamiento.npz`. Los canales que usa P18 son

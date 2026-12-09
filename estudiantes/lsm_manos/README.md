@@ -42,6 +42,11 @@ personas que el modelo no vio.**
    correr con esa receta (`resultados/p5_no_se_pagina_cicese.json`): la temperatura sale igual
    (1.22) y, como en u = 0.3 responde al 39.9 % (la regla pide 40 %), la regla da umbral 0 y la
    página usa su 0.3 de respaldo (`web/en_vivo.js`). En la página no cambia nada.
+   Desde N25 la red entrena con la receta A que eligió P18 (también las 13 sesiones de p1 y p2 y los
+   canales A, B y C) más p5–p9, que validaron P18: ya elegida la receta, el modelo final se reentrena
+   con entrenamiento + validación (el corpus22 no, por su licencia). Su P5, con la misma receta
+   (`resultados/p5_no_se_pagina_a.json`), da temperatura 1.15 y ahora sí umbral 0.3: en u = 0.3
+   responde al 41.6 % y acierta el 56.7 % (personas 01–09 de UAEMex dejando una fuera).
 
 > Estado: en desarrollo. P9 alcanza 30.9 % en la confirmación UAEMex 07–09; la prueba final sigue
 > pendiente. Los números de este README salen de `resultados/*.json`. P1–P3 y
@@ -88,6 +93,10 @@ export PYTHONPATH=src
 # Si ya tienes el modelo compacto, actualiza temperatura y umbral sin reentrenarlo:
 .venv/bin/python -m lsm.palabras.exportar recalibrar modelos/palabras.json modelos/palabras.json \
     --no-se resultados/p5_no_se_pagina_cicese.json
+# Desde N25 el modelo de la página es la receta A de P18 más p5–p9 (docs/N25_INSTRUCCIONES.md): un solo
+# comando entrena el modelo y su P5 a la vez (~3–4 h en una M4) y escribe datos/n25/palabras.json
+PYTHONPATH=src .venv/bin/python -m lsm.palabras.experimentos.n25_pagina_a correr
+cp datos/n25/palabras.json modelos/palabras.json
 # Avatar: las sesiones de grabar.html (carpeta «propios» del Drive) en datos/propios/, menos las
 # p4 (prueba final, B1), que van en datos/propios_prueba_final/ y se convierten aparte
 .venv/bin/python -m lsm.palabras.importar_propios datos/propios/*.json --salida datos/secuencias_propias.npz
@@ -113,8 +122,8 @@ archivos del Drive; sus métricas están en
 [`resultados/revision_propios_p1_dic05.json`](resultados/revision_propios_p1_dic05.json).
 El `secuencias_propias.npz` local se regeneró con 650 repeticiones de p1 y p2 y **sin p4**;
 el anterior, que mezclaba p4 y alias `p3t*`, quedó apartado en `datos/no_usar/`.
-Los archivos `datos/` no se versionan ni se publican por este cambio: el modelo de la página
-todavía no se ha reentrenado con estas sesiones. A p1 le falta `COMO-PREGUNTA` para cubrir
+Los archivos `datos/` no se versionan ni se publican por este cambio. Desde N25 (2026-12-09) el modelo de la
+página sí entrena con las 13 sesiones de p1 y p2 (`datos/secuencias_p1p2_entrenamiento.npz`, 760 señas). A p1 le falta `COMO-PREGUNTA` para cubrir
 las 39 glosas de T5.
 
 Los detectores de MediaPipe (`hand_landmarker.task` y `pose_landmarker_full.task`) van en
@@ -215,7 +224,7 @@ con fotos de UAEMex 07–09 da 21.2 % en modo «cuadros» y 15.8 % simulando la 
 | TCN desde cero | `src/redneuronal/convolucional.py` | convoluciones temporales dilatadas (1, 2, 4) con residuales; resumen [media; máximo]; gradiente comprobado con diferencias finitas |
 | Features de letras | `src/lsm/features.py` | mano centrada en la muñeca, escalada por la palma, espejo canónico |
 | Features de señas | `src/lsm/palabras/secuencias.py` | 16 momentos × 126 números: muñecas en el marco de los hombros + forma de cada mano; la red les agrega ángulos de los dedos y distancias entre puntas |
-| Modelo de palabras | `src/lsm/palabras/modelos.py` | ensamble (P9): 6 GRU (3 semillas, hacia adelante y al revés) + 3 TCN + regresión ridge sobre resúmenes en el tiempo, una sola capa softmax; entrenado con UAEMex (3 extracciones de cada seña, que se promedian al probar), ITESO y, desde N16, el CICESE; exportación compacta float16 de 6.37 MB sin cambios top-1 al compararla con el original (`resultados/compresion_modelo.json`; mide fidelidad en datos vistos, no generalización) |
+| Modelo de palabras | `src/lsm/palabras/modelos.py` | ensamble (P9): 6 GRU (3 semillas, hacia adelante y al revés) + 3 TCN + regresión ridge sobre resúmenes en el tiempo, una sola capa softmax; entrenado con UAEMex (3 extracciones de cada seña, que se promedian al probar), ITESO y, desde N16, el CICESE; desde N25, también las sesiones de p1 y p2, los canales A, B y C y p5–p9 (receta A de P18); exportación compacta float16 de 6.37 MB sin cambios top-1 al compararla con el original (`resultados/compresion_modelo.json`; mide fidelidad en datos vistos, no generalización) |
 | En el navegador | `web/secuencias.js`, `web/gru.js`, `web/red.js` | lo mismo que Python; pruebas de paridad a 1e-5 |
 | Cámara | `web/camara.js`, `web/manos.js` | MediaPipe en cada cuadro; si falta una mano cuya muñeca se ve, la busca en 6 recortes (como `extraer.py --recortes`), salvo en reposo con el cuerpo bien detectado (`decisionRecortes`; B7 abajo) |
 | En vivo | `web/segmentador.js`, `web/en_vivo.js`, `web/reproducir.js` | corta de reposo a reposo, «no sé», deletreo solo si se pide; sin cámara, reproduce una sesión de `grabar.html` por el mismo camino |
@@ -287,7 +296,8 @@ medirá con sesiones nuevas sin volver a elegirlo.
   | P5 | calibración y «no sé» | ECE de 0.367 a 0.029 con temperatura 2.47; ningún umbral llega a 90 % respondiendo al menos al 20 %; AUROC conocidas/desconocidas 0.566 |
   | P5, + ITESO al entrenar | calibración del modelo de la página | ECE de 0.433 a 0.017 con temperatura 2.78; AUROC 0.491 |
   | P5, ensamble de P9 + ITESO | el modelo de la página hasta N16 | acierta **0.350** (señas de UAEMex, personas nuevas; la GRU sola con ITESO, 0.110); ECE 0.052 sin calibrar, 0.063 calibrado (temperatura 1.22); con umbral operativo 0.3 responde al 42 % y acierta el 55 % de las respondidas; AUROC 0.519. Es una elección exploratoria, no una garantía en vivo. El 0.350 junta todas las señas; el 0.110 es la media por persona |
-  | N16, P9 + ITESO + CICESE | el modelo de la página desde N16; validación de T5 (p1 y p2, 220 señas, webcam) | top-1 0.177 → **0.427** (el publicado antes contra el nuevo; p1 0.127 → 0.336, p2 0.227 → 0.518); con el «no sé» del P5 corrido también con el CICESE (temperatura 1.22, igual que antes; la regla da umbral 0 y la página usa su 0.3) responde al 85.5 % y acierta el 46.8 % de las respondidas (antes 69.1 % y 18.4 %). La validación ya decidió P14, así que no es una medición independiente; la prueba final sigue pendiente (`resultados/n16_modelo_pagina.json`) |
+  | N16, P9 + ITESO + CICESE | el modelo de la página de N16 a N25; validación de T5 (p1 y p2, 220 señas, webcam) | top-1 0.177 → **0.427** (el publicado antes contra el nuevo; p1 0.127 → 0.336, p2 0.227 → 0.518); con el «no sé» del P5 corrido también con el CICESE (temperatura 1.22, igual que antes; la regla da umbral 0 y la página usa su 0.3) responde al 85.5 % y acierta el 46.8 % de las respondidas (antes 69.1 % y 18.4 %). La validación ya decidió P14, así que no es una medición independiente; la prueba final sigue pendiente (`resultados/n16_modelo_pagina.json`) |
+  | N25, receta A de P18 + p5–p9 | el modelo de la página desde N25; su P5 con la misma receta (UAEMex 01–09, dejando una persona fuera) | acierta **0.366** respondiendo a todo (con la receta de N16, 0.353); temperatura 1.15; la regla operativa ahora sí elige el umbral 0.3: responde al 41.6 % y acierta el 56.7 % de las respondidas; ECE 0.071 sin calibrar y 0.088 calibrado; AUROC 0.521. Ya no queda validación para este modelo (p5–p9 entrenan y el corpus22 ya se usó): lo respalda P18, que midió la receta (0.444 → 0.725), y la cifra limpia será la prueba final (B1). La página y Python dan la misma glosa en las 220 señas de T5 (`resultados/n25_modelo_pagina.json`, `resultados/p5_no_se_pagina_a.json`, `resultados/n25_paridad_pagina.json`) |
   | P6 | diagnóstico con personas conocidas (división al azar) | UAEMex 0.121; ITESO 0.974; ITESO con 7 ejemplos por glosa 0.876 |
   | P7 | umbral de manos de MediaPipe 0.3 → 0.1 en UAEMex | cuadros sin mano de 26.9 % a 15.1 %; GRU de 0.107 a 0.146 (8 de 9 personas mejoran, Wilcoxon p = 0.008) |
   | P8 | mejoras a la GRU, UAEMex, mismas particiones que P1 | ensamble **0.276 ± 0.090 (top-5 0.493)** frente a 0.175 del ensamble base de 3 GRU; frente a la GRU individual de P1 (0.146) mejoran las 9 personas (Wilcoxon p cruda = 0.004). Por partes: geometría de la mano + 3 semillas 0.210; + apagar cuadros 0.230; + cabeza lineal 0.253; con 6 GRU y la cabeza lineal con aumento 0.276. Son comparaciones exploratorias por variantes contra su referencia inmediata: al corregir las 23 pruebas con Holm, ninguna conserva p < 0.05 (`resultados/p8_holm.json`); el p = 0.004 frente a P1 es crudo y tampoco prueba por sí solo una mejora confirmatoria |
