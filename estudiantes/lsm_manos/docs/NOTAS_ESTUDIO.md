@@ -1775,3 +1775,33 @@ página ya no pone el video.
 
 Pregunta: si un cambio sube el porcentaje de cuadros con dos manos, ¿qué hay que contar para saber si de verdad mejoró? ¿Y
 por qué no sirve volver a pasar las mismas reglas de la limpieza para medir lo que queda?
+
+## N16 · El «no sé» con el CICESE (P5 otra vez, 2026-12-08)
+
+`resultados/p5_no_se_pagina_cicese.json`. El modelo de la página ahora entrena también con el CICESE, así que su «no sé»
+(temperatura τ y umbral u) se volvió a calcular con P5 y esa misma receta: los mismos 9 pliegues dejando fuera a una persona
+de UAEMex 01–09, y los 9 de señas desconocidas. Lo corrió Bernardo en su computadora con `docs/P5_CICESE_INSTRUCCIONES.md`
+(3 h 17 min); la regla ya estaba escrita en el código desde antes, así que solo mandó los números.
+
+Curva ya calibrada (cobertura = cuántas señas contesta; exactitud = cuántas de las contestadas acierta):
+
+| u | cobertura sin → con CICESE | exactitud sin → con CICESE |
+|---|---|---|
+| 0 | 1.000 → 1.000 | 0.350 → 0.353 |
+| 0.25 | 0.488 → 0.476 | 0.527 → 0.525 |
+| **0.3** | **0.419 → 0.399** | **0.554 → 0.556** |
+| 0.35 | 0.349 → 0.340 | 0.585 → 0.573 |
+
+τ sale igual (1.22). ECE calibrado 0.063 → 0.077; AUROC conocidas contra desconocidas 0.519 → 0.513 (casi azar en las dos).
+La regla de operación pide el primer u con exactitud ≥ 0.55 y cobertura ≥ 0.40. En 0.3 la cobertura queda en 0.399: le falta
+una décima, ningún otro u cumple, y la regla cae a u = 0. La página trata el 0 como «sin umbral del modelo» y usa su 0.3 de
+respaldo (`web/en_vivo.js`), así que se aplicó tal cual y en la página no cambia nada: en T5 (p1 y p2) responde al 85.5 % y
+acierta el 46.8 % de las respondidas, igual que con el «no sé» de antes. `revisar_modelo_pagina` ahora mide con ese umbral
+efectivo y no con el número del archivo.
+
+Las curvas sin y con CICESE casi no se distinguen: el CICESE subió el top-1 en T5, pero en UAEMex 01–09 la red no quedó ni más
+ni menos segura de sí misma. Como la elección usa las mismas personas 01–09 de siempre, sigue faltando medir cobertura y
+exactitud con personas nuevas.
+
+Pregunta: si el 0.399 hubiera salido 0.401, la regla habría elegido 0.3 y la página haría exactamente lo mismo. ¿Qué te dice
+eso de cuánto pesa una décima de cobertura medida con 9 personas?

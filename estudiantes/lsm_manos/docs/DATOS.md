@@ -134,16 +134,18 @@ Outmane Oubram (UAEM), Bassam Ali (UADY), Noureddine Lakouari (INAOE).
 - Qué entra (`src/lsm/palabras/cicese_glosas.csv`): 17 glosas «exacta», con el mismo nombre que una
   nuestra con datos (entre ellas GRACIAS, POR-FAVOR, NOS-VEMOS, YO, SORDO y BONITO de T5), y 3
   «comprobada» (AYUDA → AYUDAR, CARRO → COCHE, BRAZOS → BRAZO). Para comprobarlas, el modelo de la
-  página pone la glosa candidata en su top-5 en ≥ 92 % de sus videos; las «rechazadas» quedan en
+  página de antes de N16 (sin el CICESE) pone la glosa candidata en su top-5 en ≥ 92 % de sus videos; las «rechazadas» quedan en
   ≤ 8 % (BOMBEROS, COMO, ROSTRO). ESTAR queda como «nueva» porque el modelo no tiene ejemplos, igual
   que HOLA, que viene en el dataset y no está en el vocabulario. `resultados/cicese_revision.json`.
 - Calidad: mediana de 30 cuadros por seña a 15 fps (de 7 a 138), alguna mano en el 90 % de los
-  cuadros y cuerpo en el 100 %. El modelo de la página, que nunca vio a estas personas, acierta
+  cuadros y cuerpo en el 100 %. El modelo de la página de antes de N16 (sin el CICESE, huella `70eae6361b4dde1a`), que nunca vio a estas personas, acierta
   0.123 en las 17 glosas exactas eligiendo entre las 280, y 0.576 eligiendo solo entre ellas.
 - Los videos (se ven las caras) se quedan en `datos/crudos/cicese/videos/` y los puntos en
   `datos/secuencias_cicese.npz`, los dos fuera de Git. Reproducir: bajar el .7z de Zenodo,
   descomprimirlo en `datos/crudos/cicese/videos/` y correr
   `python -m lsm.palabras.extraer cicese datos/crudos/cicese/videos datos/secuencias_cicese.npz`.
+- Desde N16, el modelo de la página entrena también con estos puntos (`exportar modelo ... --cicese`;
+  `resultados/n16_modelo_pagina.json`), así que ya no sirven para medirlo como personas nuevas.
 
 ## P5. Palabras: videos de un canal de enseñanza de LSM (alias B)
 

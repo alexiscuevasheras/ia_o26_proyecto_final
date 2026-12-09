@@ -77,8 +77,9 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
                                              el modelo de la página la usa para entrenar)
     datos/secuencias_iteso.npz      242 MB   puntos de ITESO (los 2,159 videos, umbral 0.1)
     datos/landmarks_d1.csv          350 MB   puntos del alfabeto D1 (solo si vas a tocar letras)
-    modelos/palabras.json          6.4 MB   ensamble de palabras de P9 en float16 (UAEMex con 3 extracciones +
-                                             ITESO, 280 glosas)
+    datos/secuencias_cicese.npz      73 MB   puntos del CICESE (N16; el modelo de la página lo usa)
+    modelos/palabras.json          6.4 MB   ensamble de palabras de P9 en float16 (UAEMex con 3 extracciones,
+                                             ITESO y el CICESE desde N16; 280 glosas)
     modelos/animaciones.json        8.8 MB   clips del avatar (263 glosas + 21 letras)
     modelos/pesos.json              1.0 MB   red de letras
     modelos/hand_landmarker.task    7.5 MB   detector de MediaPipe (también se baja, ver abajo)
@@ -90,7 +91,10 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
     e949f728b2862a7e  datos/secuencias_uaemex.npz     27,266,092 bytes
     834c8fbe137e8883  datos/secuencias_iteso.npz     241,971,066 bytes
     bc670ba68a7fea79  datos/secuencias_uaemex_recortes.npz 33,186,674 bytes
-    70eae6361b4dde1a  modelos/palabras.json            6,371,766 bytes (P9 compacto, umbral 0.3; demo pública)
+    9d7d7ec7a9f5949d  datos/secuencias_cicese.npz     72,946,604 bytes (N16, 2026-12-05)
+    82e90217ee2b7b3c  modelos/palabras.json            6,371,828 bytes (P9 + CICESE, N16, P5 con CICESE: umbral 0, la
+                                                                         página usa su 0.3; demo pública)
+    70eae6361b4dde1a  modelos/palabras.json            6,371,766 bytes (P9 compacto sin CICESE, umbral 0.3; hasta N16)
     33e66becc4242915  modelos/palabras.json            6,371,766 bytes (el mismo con umbral 0.0, antes del 2026-12-02)
     14c39d20441e0ba9  modelos/palabras.json           24,611,714 bytes (P9 original, si se reentrena)
     08413a9dc836f1be  modelos/palabras_solo_uaemex.json 23,318,145 bytes (P9 sin ITESO, 2026-11-29)
@@ -131,15 +135,22 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
     .venv/bin/python -m lsm.palabras.extraer uaemex datos/crudos/uaemex datos/secuencias_uaemex_recortes.npz \
         --recortes
 
+    # CICESE (N16): .7z de 2.67 GB de Zenodo, ver docs/DATOS.md (P4); sus puntos:
+    .venv/bin/python -m lsm.palabras.extraer cicese datos/crudos/cicese/videos datos/secuencias_cicese.npz
+
     # Calibración del ensamble de la página (P5 con ITESO, unas 2–3 h con 5 procesos) → modelo
-    # de la página (entrena 6 GRU, 3 TCN y la cabeza lineal con las 3 extracciones de UAEMex
-    # más ITESO) → animaciones del avatar
+    # de la página (entrena 6 GRU, 3 TCN y la cabeza lineal con las 3 extracciones de UAEMex,
+    # ITESO y el CICESE; la temperatura y el umbral salen del P5 corrido con la misma receta:
+    # N16 en docs/REPARTO.md, y docs/P5_CICESE_INSTRUCCIONES.md para correrlo en otra compu)
+    # → animaciones del avatar
     .venv/bin/python -m lsm.palabras.experimentos.p5_no_se datos/secuencias_uaemex.npz \
         --recortes datos/secuencias_uaemex_recortes.npz --iteso datos/secuencias_iteso.npz \
-        --modelo pagina --salida resultados/p5_no_se_pagina.json --procesos 5
+        --cicese datos/secuencias_cicese.npz --modelo pagina \
+        --salida resultados/p5_no_se_pagina_cicese.json --procesos 5
     .venv/bin/python -m lsm.palabras.exportar modelo modelos/palabras.json \
         --uaemex datos/secuencias_uaemex.npz --recortes datos/secuencias_uaemex_recortes.npz \
-        --iteso datos/secuencias_iteso.npz --no-se resultados/p5_no_se_pagina.json
+        --iteso datos/secuencias_iteso.npz --cicese datos/secuencias_cicese.npz \
+        --no-se resultados/p5_no_se_pagina_cicese.json
     #   (ya sale en float16, docs/FORMATOS.md; uno viejo con los pesos en listas se convierte sin
     #   reentrenar: .venv/bin/python -m lsm.palabras.exportar compactar viejo.json modelos/palabras.json)
     #   (sin ITESO: el mismo comando sin --iteso ni --no-se, a modelos/palabras_solo_uaemex.json;

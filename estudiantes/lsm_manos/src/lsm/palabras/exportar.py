@@ -3,12 +3,17 @@
 Uso:
     python -m lsm.palabras.exportar modelo modelos/palabras.json \
         --uaemex datos/secuencias_uaemex.npz --recortes datos/secuencias_uaemex_recortes.npz \
-        [--iteso datos/secuencias_iteso.npz]
+        [--iteso datos/secuencias_iteso.npz] [--cicese datos/secuencias_cicese.npz]
     python -m lsm.palabras.exportar compactar modelos/palabras_listas.json modelos/palabras.json
     python -m lsm.palabras.exportar paridad web/fixtures/paridad_palabras.json
 
 El modelo final (`modelos.MODELO_PAGINA`) se entrena con todas las personas
 menos las de prueba y con las 3 extracciones de UAEMex (conjunto.EXTRACCIONES).
+El publicado usa UAEMex, ITESO y el CICESE (N16, P14), en ese orden: el orden
+de los archivos es el orden en que la red ve las señas al entrenar.
+La temperatura y el umbral del «no sé» salen de P5 corrido con la misma receta:
+con --cicese, resultados/p5_no_se_pagina_cicese.json; sin él, el P5 de antes
+(resultados/p5_no_se_pagina.json). --no-se elige otro archivo.
 Es un ensamble, y se exporta como lo corre web/gru.js: cada GRU y cada TCN
 sin su capa de salida, la cabeza lineal con su estandarización y una sola
 capa de salida V, c sobre todos los resúmenes puestos uno tras otro (ver
@@ -90,6 +95,13 @@ def calibracion(ruta_p5):
     # página se documenta por separado el punto operativo de la misma curva.
     operativo = p5.get("umbral_operacion", p5["umbral_elegido"])
     return p5["temperatura_final"], operativo["umbral"]
+
+
+def ruta_no_se(no_se, cicese):
+    """El P5 del mismo modelo: con el CICESE en el entrenamiento, el P5 que también lo entrenó."""
+    if no_se is not None:
+        return Path(no_se)
+    return Path("resultados/p5_no_se_pagina_cicese.json" if cicese else "resultados/p5_no_se_pagina.json")
 
 
 def recalibrar_modelo(modelo, ruta_p5):
@@ -229,9 +241,11 @@ def main():
     m.add_argument("--uaemex", type=Path, required=True)
     m.add_argument("--recortes", type=Path, required=True, help="la extracción de UAEMex con recortes")
     m.add_argument("--iteso", type=Path)
+    m.add_argument("--cicese", type=Path, help="el CICESE (N16): el modelo publicado lo usa")
     m.add_argument("--propios", type=Path)
-    m.add_argument("--no-se", type=Path, default=Path("resultados/p5_no_se_pagina.json"),
-                   help="P5 del ensamble de la página: temperatura y umbral del «no sé»")
+    m.add_argument("--no-se", type=Path, default=None,
+                   help="P5 del ensamble de la página: temperatura y umbral del «no sé» "
+                        "(por omisión, el P5 de la misma receta: con --cicese, p5_no_se_pagina_cicese.json)")
     c = sub.add_parser("compactar")
     c.add_argument("entrada", type=Path)
     c.add_argument("salida", type=Path)
@@ -244,9 +258,10 @@ def main():
     args = ap.parse_args()
 
     if args.que == "modelo":
+        args.no_se = ruta_no_se(args.no_se, args.cicese)
         if not args.no_se.is_file():
             ap.error(f"falta la calibración P5 del modelo de la página: {args.no_se}")
-        datos = entrenar_final([args.uaemex] + [r for r in (args.iteso, args.propios) if r], args.recortes)
+        datos = entrenar_final([args.uaemex] + [r for r in (args.iteso, args.cicese, args.propios) if r], args.recortes)
         datos["temperatura"], datos["umbral"] = calibracion(args.no_se)
     elif args.que == "compactar":
         datos = compactar(json.loads(args.entrada.read_text()))
