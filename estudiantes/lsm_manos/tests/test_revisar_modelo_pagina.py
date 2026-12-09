@@ -23,7 +23,8 @@ def test_no_se_como_la_pagina():
     assert r["no_se_cuando_fallaria"] == 0.0  # falla en la 2 y la 3, y responde en las dos
 
 
-def test_el_modelo_publicado_es_el_de_p14_cicese_y_la_pagina_da_lo_mismo():
+def test_el_modelo_de_n16_es_el_de_p14_cicese_y_la_pagina_da_lo_mismo():
+    """El modelo de N16 (publicado hasta N25; desde N25 el publicado es otro, ver test_n25_pagina_a)."""
     n16 = json.loads((RESULTADOS / "n16_modelo_pagina.json").read_text(encoding="utf-8"))
     p14 = json.loads((RESULTADOS / "p14_cicese.json").read_text(encoding="utf-8"))["decision"]["webcam"]
     nuevo = n16["nuevo"]
@@ -31,8 +32,7 @@ def test_el_modelo_publicado_es_el_de_p14_cicese_y_la_pagina_da_lo_mismo():
     assert all(n16["armado"]["mismos_datos_que_entrenar_final"].values())
     assert n16["armado"]["objeto_contra_p14_cicese"]["misma_glosa"] == 1.0
     assert nuevo["paridad_js"]["misma_glosa"] == 1.0 and nuevo["paridad_js"]["max_diferencia"] < 1e-5
-    tamano, prefijo = HUELLAS["palabras.json"]  # lo que verifica make modelos
-    assert nuevo["bytes"] == tamano and nuevo["sha256"].startswith(prefijo)
+    assert nuevo["bytes"] == 6_371_828 and nuevo["sha256"].startswith("82e90217ee2b7b3c")
     assert n16["anterior"]["sha256"].startswith("70eae6361b4dde1a")
 
 

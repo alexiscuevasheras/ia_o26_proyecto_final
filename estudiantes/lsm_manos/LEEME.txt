@@ -105,8 +105,10 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
     834c8fbe137e8883  datos/secuencias_iteso.npz     241,971,066 bytes
     bc670ba68a7fea79  datos/secuencias_uaemex_recortes.npz 33,186,674 bytes
     9d7d7ec7a9f5949d  datos/secuencias_cicese.npz     72,946,604 bytes (N16, 2026-12-05)
+    63bfee09bb5b1e9c  modelos/palabras.json            6,371,969 bytes (N25: receta A de P18 + p5–p9, P5 de esa
+                                                                         receta: umbral 0.3; demo pública)
     82e90217ee2b7b3c  modelos/palabras.json            6,371,828 bytes (P9 + CICESE, N16, P5 con CICESE: umbral 0, la
-                                                                         página usa su 0.3; demo pública)
+                                                                         página usa su 0.3; hasta N25)
     70eae6361b4dde1a  modelos/palabras.json            6,371,766 bytes (P9 compacto sin CICESE, umbral 0.3; hasta N16)
     33e66becc4242915  modelos/palabras.json            6,371,766 bytes (el mismo con umbral 0.0, antes del 2026-12-02)
     14c39d20441e0ba9  modelos/palabras.json           24,611,714 bytes (P9 original, si se reentrena)

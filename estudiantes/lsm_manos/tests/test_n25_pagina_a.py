@@ -92,3 +92,23 @@ def test_correr_de_punta_a_punta_con_datos_falsos(tmp_path):
     n25.correr(tmp_path, tmp_path / "p5.json", tmp_path / "resumen.json", fabrica_modelo=None, fabrica_p5=None,
                paralelo=False, preparados=preparados, revisar_huellas=False)
     assert (tmp_path / "palabras.json").read_bytes() == antes
+
+
+def test_el_modelo_publicado_es_el_de_n25_y_la_pagina_da_lo_mismo():
+    """Lo que verifica make modelos (descargar_modelos.HUELLAS) es el modelo que salió de N25, con la temperatura y el
+    umbral de su P5, y la página (web/gru.js) da lo mismo que Python."""
+    from lsm.descargar_modelos import HUELLAS
+    from lsm.publicar_demo import RAIZ
+    r = json.loads((RAIZ / "resultados" / "n25_modelo_pagina.json").read_text(encoding="utf-8"))
+    p5 = json.loads((RAIZ / "resultados" / "p5_no_se_pagina_a.json").read_text(encoding="utf-8"))
+    paridad = json.loads((RAIZ / "resultados" / "n25_paridad_pagina.json").read_text(encoding="utf-8"))
+    tamano, prefijo = HUELLAS["palabras.json"]
+    assert r["modelo"]["bytes"] == tamano and r["modelo"]["sha256"].startswith(prefijo)
+    assert paridad["modelo_sha256"] == r["modelo"]["sha256"]
+    assert paridad["paridad_js"]["misma_glosa"] == 1.0 and paridad["paridad_js"]["max_diferencia"] < 1e-5
+    assert r["modelo"]["temperatura"] == p5["temperatura_final"]
+    assert r["modelo"]["umbral"] == p5["umbral_operacion"]["umbral"]
+    assert p5["personas_validadas"] == list(n25.PLIEGUES_P5)
+    assert set(r["senas_base_por_dataset"]) == {"uaemex", "iteso", "cicese"}
+    assert set(r["senas_extra_por_persona"]) == set(n25.PERSONAS_EXTRA)
+    assert r["datos_sha256"] == {str(k): v for k, v in n25.HUELLAS.items()}
