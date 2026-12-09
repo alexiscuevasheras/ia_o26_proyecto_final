@@ -49,22 +49,64 @@ export function dibujarEscena(canvas, cuadro, conexionesMano, dominante) {
 }
 
 /**
- * Pinta una matriz como mapa de color: una columna por momento t, una fila por
- * número. Cada fila se escala a su propio rango para que se vea el cambio en el tiempo.
+ * Pinta una matriz como mapa de color: una columna por momento t, una fila por número. Cada fila se
+ * escala a su propio rango para que se vea cómo cambia en el tiempo. `grupos` etiqueta bloques de filas
+ * a la izquierda ([{nombre, filas, partes: [{nombre, filas}]}]) y separa los bloques con una línea.
  */
-export function pintarMatriz(canvas, columnas, alto = 2) {
+export function pintarMatriz(canvas, columnas, { grupos = [], alto = 3 } = {}) {
   const T = columnas.length;
   const filas = columnas[0].length;
-  canvas.width = T * 8;
-  canvas.height = filas * alto;
+  const ancho = 34, margenIzq = grupos.length ? 190 : 12, margenSup = 34, margenInf = 12;
+  canvas.width = margenIzq + T * ancho + 12;
+  canvas.height = margenSup + filas * alto + margenInf;
   const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
   for (let i = 0; i < filas; i++) {
     const fila = columnas.map((c) => c[i]);
     const min = Math.min(...fila);
-    const rango = Math.max(...fila) - min || 1;
+    const rango = Math.max(...fila) - min;
     fila.forEach((v, t) => {
-      ctx.fillStyle = `hsl(220 80% ${10 + 70 * ((v - min) / rango)}%)`;
-      ctx.fillRect(t * 8, i * alto, 8, alto);
+      ctx.fillStyle = rango < 1e-9 ? "#dfe3ea" : colorDe((v - min) / rango); // gris: no cambia en toda la seña
+      ctx.fillRect(margenIzq + t * ancho, margenSup + i * alto, ancho - 1, alto);
     });
   }
+  ctx.font = "12px system-ui, sans-serif";
+  ctx.fillStyle = "#333";
+  ctx.textAlign = "center";
+  for (let t = 0; t < T; t++) ctx.fillText(String(t + 1), margenIzq + t * ancho + ancho / 2, margenSup - 8);
+  ctx.textAlign = "left";
+  ctx.fillText("inicio", margenIzq, 12);
+  ctx.textAlign = "right";
+  ctx.fillText("fin  →", margenIzq + T * ancho, 12);
+  let fila = 0;
+  grupos.forEach((g, k) => {
+    const y0 = margenSup + fila * alto, y1 = y0 + g.filas * alto;
+    if (k > 0) {
+      ctx.fillStyle = "#e4572e";
+      ctx.fillRect(margenIzq - 6, y0 - 1, T * ancho + 12, 2);
+    }
+    ctx.fillStyle = "#14213d";
+    ctx.textAlign = "left";
+    ctx.font = "bold 13px system-ui, sans-serif";
+    ctx.fillText(g.nombre, 8, y0 + 14);
+    ctx.font = "12px system-ui, sans-serif";
+    let sub = fila;
+    for (const parte of g.partes ?? []) {
+      const ys = margenSup + sub * alto;
+      ctx.fillStyle = "#555";
+      ctx.fillText(parte.nombre, 22, Math.min(Math.max(ys + (parte.filas * alto) / 2 + 4, y0 + 30), y1 - 2));
+      sub += parte.filas;
+    }
+    fila += g.filas;
+  });
+}
+
+/** De 0 a 1: azul oscuro → verde azulado → amarillo (más claro, valor más alto). */
+function colorDe(v) {
+  const paradas = [[11, 29, 81], [42, 157, 143], [249, 199, 79]];
+  const x = Math.min(Math.max(v, 0), 1) * (paradas.length - 1);
+  const i = Math.min(Math.floor(x), paradas.length - 2), f = x - i;
+  const c = paradas[i].map((a, k) => Math.round(a + f * (paradas[i + 1][k] - a)));
+  return `rgb(${c[0]} ${c[1]} ${c[2]})`;
 }

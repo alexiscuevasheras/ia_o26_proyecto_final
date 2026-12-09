@@ -110,10 +110,17 @@ function olvidar() {
   mostrarAdaptacion();
 }
 
+// Cómo están ordenados los 126 números de entrada (secuencias.js): por mano, muñeca, forma y presencia.
+const PARTES_MANO = [{ nombre: "muñeca (2)", filas: 2 }, { nombre: "forma de la mano (60)", filas: 60 }, { nombre: "¿se ve? (1)", filas: 1 }];
+const GRUPOS_ENTRADA = [
+  { nombre: "Mano dominante", filas: 63, partes: PARTES_MANO },
+  { nombre: "Otra mano", filas: 63, partes: PARTES_MANO },
+];
+
 function atenderEvento(evento) {
   if (evento.tipo !== "letra") {
-    pintarMatriz($("entrada"), evento.x, 2);
-    pintarMatriz($("estados"), evento.estados, 2);
+    pintarMatriz($("entrada"), evento.x, { grupos: GRUPOS_ENTRADA });
+    pintarMatriz($("estados"), evento.estados, { grupos: [{ nombre: "128 neuronas de la GRU", filas: evento.estados[0].length }] });
   }
   if (practicando) {
     practica.recibir(evento);
