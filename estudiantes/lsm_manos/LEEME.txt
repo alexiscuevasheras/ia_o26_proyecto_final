@@ -5,6 +5,23 @@ Escrito el 2026-11-25. Si eres un agente (Claude Code u otro): lee este archivo 
 tocar nada; aquí está todo el contexto que no se deduce del código. Si algo de aquí contradice el
 README del repo del curso (../../README.md) o herramientas/revisar.py, manda el repo del curso.
 
+Avance Bernardo 2026-12-09 — B6 y B3 (no cerradas):
+  - B6: web/b6.html permite a un observador marcar inicio y fin de cada seña.
+    Guarda tiempos con el reloj de los puntos y conserva las marcas anuladas.
+    herramientas/revisar_captura_b6.mjs revisa márgenes, reloj y colas sin
+    palabras.json. Ver docs/B6_OBSERVADOR.md; falta realizar la prueba observada.
+  - B6: candidato experimental de máximo de cinco segundos en lugar de 150 cuadros.
+    En la captura existente conserva 20 extras individuales y 0/20 secuencias exactas;
+    no se activa en la página. El veto con Pose tampoco mejora los conteos.
+    Esperar 200 ms de ausencia reduce extras 20→9 y parejas incorrectas 4→2,
+    pero deja 4 intentos abiertos frente a 3: falla la regla y no se adopta.
+    Evidencia y limitaciones en docs/B6_CAMARA.md.
+  - B3: el formulario admite versión declarada del modelo y adaptación previa;
+    el analizador conserva intentos fallidos, registra huellas y avisa por datos
+    desconocidos o fases incompletas. El piloto p1 da 0/15 top-1, cobertura 10/15
+    y exactitud respondida 0/10, sin fase después ni modelo identificado.
+    Falta N4 completo; ver docs/B3_TRAZABILIDAD.md. No se modifica el umbral.
+
 --------------------------------------------------------------------------
 0. QUÉ ES ESTO, EN UNA FRASE
 --------------------------------------------------------------------------
@@ -15,16 +32,17 @@ en el navegador.
 
   - Señas → texto (web/index.html): cámara → MediaPipe (puntos del cuerpo y las manos) → un
     ensamble de GRU y redes convolucionales temporales, escritas desde cero en NumPy (y con
-    inferencia equivalente en JavaScript), reconoce palabras de 280 glosas; si
-    la persona deletrea, la red densa de letras (unidad 10 del curso) reconoce el alfabeto.
+    inferencia equivalente en JavaScript), reconoce palabras de 280 glosas; con
+    la casilla «Deletrear» marcada, la red densa de letras (unidad 10 del curso) reconoce el
+    alfabeto (apagada por omisión: resultados/letras_falsas_webcam.json).
     Subtítulos, voz, «no sé» con sus 3 mejores opciones y adaptación a quien la usa (al corregir
     una palabra se reentrena la capa de salida en el navegador).
   - Voz → señas (web/voz.html): micrófono o texto → glosas → avatar 3D (three.js) que seña con
     movimientos tomados de grabaciones reales; lo que no está en el vocabulario lo deletrea.
   - Grabar datos (web/grabar.html): grabador de nuestro propio dataset (solo puntos, nunca video).
 
-Historia: empezó como «solo el alfabeto»; el profesor dijo que eso era muy fácil («ya lo hicieron
-en 3 horas») y pidió palabras completas y un traductor de verdad, bidireccional. De ahí el alcance
+Historia: empezó como «solo el alfabeto»; al revisar el tema se amplió a palabras completas y a un
+traductor bidireccional. De ahí el alcance
 actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por falta de tiempo.
 
 --------------------------------------------------------------------------
@@ -43,7 +61,7 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
      avisa). Nada de «Co-Authored-By» de herramientas ni «Generated with ...» en commits o PRs.
   5. Nunca se suben datos/ ni modelos/ (están en .gitignore), ni fotos, ni caras, ni datos
      personales. Ningún archivo de más de 5 MB y la carpeta completa, máximo 50 MB (lo revisa
-     herramientas/revisar.py). Hoy lo versionado pesa ~1.6 MB.
+     herramientas/revisar.py). Hoy lo versionado pesa ~4.8 MB.
   6. Commits pequeños, en español, que digan qué y por qué. Código limpio, sin código muerto.
   7. Las decisiones de producto son del equipo, no del agente (por ejemplo, si se sube pesos.json).
 
@@ -62,7 +80,7 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
     make entorno        # .venv con numpy, pytest, torch (solo para comprobar gradientes),
                         # mediapipe 1.2.3 y scikit-learn (baselines). Pesa bastante.
     make pruebas        # ejecuta las pruebas de Python y JavaScript
-    node --test tests/web/*.test.mjs   # 53 pruebas de JS deben pasar
+    node --test tests/web/*.test.mjs   # todas las pruebas de JS deben pasar
 
   Todos los comandos de Python se corren desde estudiantes/lsm_manos con:
     export PYTHONPATH=src
@@ -76,9 +94,10 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
                                              el modelo de la página la usa para entrenar)
     datos/secuencias_iteso.npz      242 MB   puntos de ITESO (los 2,159 videos, umbral 0.1)
     datos/landmarks_d1.csv          350 MB   puntos del alfabeto D1 (solo si vas a tocar letras)
-    modelos/palabras.json          6.4 MB   ensamble de palabras de P9 en float16 (UAEMex con 3 extracciones +
-                                             ITESO, 280 glosas)
-    modelos/animaciones.json        8.8 MB   clips del avatar (263 glosas + 21 letras)
+    datos/secuencias_cicese.npz      73 MB   puntos del CICESE (N16; el modelo de la página lo usa)
+    modelos/palabras.json          6.4 MB   ensamble de palabras de P9 en float16 (UAEMex con 3 extracciones,
+                                             ITESO y el CICESE desde N16; 280 glosas)
+    modelos/animaciones.json        8.5 MB   clips del avatar (280 glosas + 21 letras)
     modelos/pesos.json              1.0 MB   red de letras
     modelos/hand_landmarker.task    7.5 MB   detector de MediaPipe (también se baja, ver abajo)
     modelos/pose_landmarker_full.task 9.0 MB detector de MediaPipe (también se baja, ver abajo)
@@ -89,10 +108,17 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
     e949f728b2862a7e  datos/secuencias_uaemex.npz     27,266,092 bytes
     834c8fbe137e8883  datos/secuencias_iteso.npz     241,971,066 bytes
     bc670ba68a7fea79  datos/secuencias_uaemex_recortes.npz 33,186,674 bytes
-    70eae6361b4dde1a  modelos/palabras.json            6,371,766 bytes (P9 compacto, umbral 0.3; demo pública)
+    9d7d7ec7a9f5949d  datos/secuencias_cicese.npz     72,946,604 bytes (N16, 2026-12-05)
+    63bfee09bb5b1e9c  modelos/palabras.json            6,371,969 bytes (N25: receta A de P18 + p5–p9, P5 de esa
+                                                                         receta: umbral 0.3; demo pública)
+    82e90217ee2b7b3c  modelos/palabras.json            6,371,828 bytes (P9 + CICESE, N16, P5 con CICESE: umbral 0, la
+                                                                         página usa su 0.3; hasta N25)
+    70eae6361b4dde1a  modelos/palabras.json            6,371,766 bytes (P9 compacto sin CICESE, umbral 0.3; hasta N16)
     33e66becc4242915  modelos/palabras.json            6,371,766 bytes (el mismo con umbral 0.0, antes del 2026-12-02)
     14c39d20441e0ba9  modelos/palabras.json           24,611,714 bytes (P9 original, si se reentrena)
     08413a9dc836f1be  modelos/palabras_solo_uaemex.json 23,318,145 bytes (P9 sin ITESO, 2026-11-29)
+    c4a974f601c9e81d  modelos/animaciones.json         8,483,806 bytes (canales B–F, propias y p5–p9, prioridad nueva,
+                                                                         2026-12-09; ver resultados/animaciones_2026-12-09_origenes.json)
     d081e13767e4d78e  modelos/animaciones.json         8,655,669 bytes (grabaciones propias y slerp, 2026-12-03)
     57f7a5d79c761933  modelos/animaciones.json         8,765,359 bytes (la anterior, 2026-11-28)
     b04b3006304726b0  modelos/pesos.json               1,045,360 bytes
@@ -130,23 +156,30 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
     .venv/bin/python -m lsm.palabras.extraer uaemex datos/crudos/uaemex datos/secuencias_uaemex_recortes.npz \
         --recortes
 
+    # CICESE (N16): .7z de 2.67 GB de Zenodo, ver docs/DATOS.md (P4); sus puntos:
+    .venv/bin/python -m lsm.palabras.extraer cicese datos/crudos/cicese/videos datos/secuencias_cicese.npz
+
     # Calibración del ensamble de la página (P5 con ITESO, unas 2–3 h con 5 procesos) → modelo
-    # de la página (entrena 6 GRU, 3 TCN y la cabeza lineal con las 3 extracciones de UAEMex
-    # más ITESO) → animaciones del avatar
+    # de la página (entrena 6 GRU, 3 TCN y la cabeza lineal con las 3 extracciones de UAEMex,
+    # ITESO y el CICESE; la temperatura y el umbral salen del P5 corrido con la misma receta:
+    # N16 en docs/REPARTO.md, y docs/P5_CICESE_INSTRUCCIONES.md para correrlo en otra compu)
+    # → animaciones del avatar
     .venv/bin/python -m lsm.palabras.experimentos.p5_no_se datos/secuencias_uaemex.npz \
         --recortes datos/secuencias_uaemex_recortes.npz --iteso datos/secuencias_iteso.npz \
-        --modelo pagina --salida resultados/p5_no_se_pagina.json --procesos 5
+        --cicese datos/secuencias_cicese.npz --modelo pagina \
+        --salida resultados/p5_no_se_pagina_cicese.json --procesos 5
     .venv/bin/python -m lsm.palabras.exportar modelo modelos/palabras.json \
         --uaemex datos/secuencias_uaemex.npz --recortes datos/secuencias_uaemex_recortes.npz \
-        --iteso datos/secuencias_iteso.npz --no-se resultados/p5_no_se_pagina.json
+        --iteso datos/secuencias_iteso.npz --cicese datos/secuencias_cicese.npz \
+        --no-se resultados/p5_no_se_pagina_cicese.json
     #   (ya sale en float16, docs/FORMATOS.md; uno viejo con los pesos en listas se convierte sin
     #   reentrenar: .venv/bin/python -m lsm.palabras.exportar compactar viejo.json modelos/palabras.json)
     #   (sin ITESO: el mismo comando sin --iteso ni --no-se, a modelos/palabras_solo_uaemex.json;
     #   su temperatura sale entonces de resultados/p5_no_se.json, la de la GRU sola: la página
     #   no usa ese archivo)
-    .venv/bin/python -m lsm.palabras.animaciones modelos/animaciones.json \
-        --secuencias datos/secuencias_uaemex.npz datos/secuencias_iteso.npz \
-        --letras datos/landmarks_d1.csv
+    #   (animaciones.json: el comando completo, con las grabaciones propias y
+    #   --min-glosas-propias, está en el README, «Cómo correrlo»; sin ellas el avatar
+    #   pierde los clips propios)
 
     # Letras (D1): 7z de 4.8 GB en Zenodo (registro 10067509, md5 en docs/DATOS.md). Zenodo va
     # a ~0.6 MB/s: más de 2 horas; usar caffeinate y corriente.
@@ -205,7 +238,8 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
 
   Docker: make docker (modelos verificados + docker compose up --build) → http://localhost:8000.
   Imagen estática (~200 MB, sin
-  modelos) que sirve la página; modelos/ se monta de solo lectura. Probado el 2026-11-25 con
+  modelos) que sirve la página; modelos/ se monta como volumen y main.py baja al arrancar los
+  modelos públicos que falten. Probado el 2026-11-25 con
   Docker 29.1.3: el 2026-11-30 se probó desde una copia sin datos ni modelos: make modelos bajó
   los cinco archivos públicos, Compose construyó y sirvió la demo, el grabador, los dos
   formularios y los modelos por HTTP. El contenedor temporal se retiró al terminar.
@@ -300,10 +334,12 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
                                    ensamble completo, GRU y TCN, sobre las 3 extracciones
                                    (formato en docs/FORMATOS.md)
   web/camara.js                    MediaPipe por cuadro; si falta una mano cuya muñeca se ve, la
-                                   busca en 6 recortes (como extraer.py --recortes)
+                                   busca en 6 recortes (como extraer.py --recortes), salvo en
+                                   reposo con el cuerpo bien visto (decisionRecortes, B7)
   web/manos.js                     manos → brazos y búsqueda en recortes (como extraer.py); aparte
                                    de en_vivo.js para que grabar.html no cargue la red
-  web/segmentador.js, en_vivo.js   corta de reposo a reposo; letra vs palabra; «no sé»
+  web/segmentador.js, en_vivo.js   corta de reposo a reposo; «no sé»; deletreo solo con la casilla
+  web/reproducir.js                pasa una sesión de grabar.html por el traductor, sin cámara
   web/avatar.js, cinematica.js     avatar three.js 0.170.0; cinematica.js reconstruye cada mano con
                                    falanges y límites anatómicos y elige el codo (puro, con pruebas)
   web/practicar.js, practica.js    pestaña «Practicar con guía» de index.html; descripcion_sena.js
@@ -392,7 +428,9 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
        buscaba en toda foto con menos de dos manos; en vivo solo cuando a un brazo le falta la
        mano y el detector de cuerpo ve esa muñeca dentro de la imagen (en reposo las manos
        quedan fuera de cuadro y buscar costaría 6 detecciones más por cuadro sin nada que
-       hallar). La simulación histórica ya midió rendimiento y acierto (resultados/simulacion_vivo.json); falta repetirla tras los cambios recientes.
+       hallar). La simulación con la página actual está en resultados/simulacion_vivo_vocabulario_t5.json
+       (UAEMex 07–09: 0.212 en «cuadros» y 0.158 simulando cámara, contra 0.309 con los puntos de
+       Python); la histórica, en resultados/simulacion_vivo.json.
 
   Lectura (la importante para la tesis): la red y las features funcionan con personas conocidas
   en ITESO (top-1 0.974 en resultados/p6_personas_conocidas.json). En
@@ -417,11 +455,21 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
   1. GRABAR EL DATASET PROPIO — es la palanca principal y necesita a Nadia y Bernardo.
      Estado (2026-11-29): p1 (Bernardo) y p2 (Nadia) grabaron solo YO, ADIOS, COMER y DORMIR
      × 10; P1 y P4 con esas sesiones están en resultados/ (sus aciertos están inflados porque
-     las dos personas grabaron las mismas 4 glosas). Falta grabar las 50.
+     las dos personas grabaron las mismas 4 glosas). Desde el 2026-12-03 la lista es la de T5
+     (39 glosas, web/grabar.js); ver docs/REPARTO.md.
      Aporte de Bernardo del viernes 2026-11-27: grabó con la cámara su sesión p1 de esas cuatro
      glosas y añadió ese JSON al conjunto de datos propios compartido en Drive. Los archivos de
      datos/ están ignorados por Git y la sesión se compartió por Drive, así que el archivo grabado
      y esa aportación al material de entrenamiento no aparecen como archivos en sus commits.
+     Avance del 2026-12-07: Bernardo tiene siete sesiones p1 (380 repeticiones de 38 glosas).
+     Sus dos tandas del 5 de diciembre suman 110 repeticiones de 11 glosas, pasaron
+     `revisar_sesion` sin cortes por tiempo y ya están en el Drive con SHA-256 idéntico al local.
+     Con las cinco sesiones p2 que están locales (270), `datos/secuencias_propias.npz` se
+     regeneró con 650 repeticiones de dos personas, sin p4. El NPZ anterior, que contenía
+     una sesión p4 reservada y alias viejos `p3t*`, se apartó en `datos/no_usar/`.
+     La revisión reproducible y las huellas están en `resultados/revision_propios_p1_dic05.json`.
+     El modelo publicado todavía no usa este NPZ. A Bernardo solo le falta COMO-PREGUNTA
+     de la lista T5 de 39 glosas.
      Los resultados versionados de P1 y P4 muestran el piloto hecho después con p1 y p2; Nadia
      registró que corrió esos experimentos con el modelo de P8. No atribuir a este piloto una
      evaluación del modelo final de P9 ni una mejora sobre las 280 glosas.
@@ -445,7 +493,8 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
        .venv/bin/python -m lsm.palabras.revisar_sesion datos/propios/*.json
        #   resume por glosa grabadas/válidas, cortes, cuadros sin mano y duración estimada;
        #   dice qué sesiones NO USAR (p. ej. muchas repeticiones cortadas por tiempo): moverlas
-       #   a datos/propios_descartadas/ para que el siguiente comando no las tome
+       #   a datos/propios_descartadas/ para que el siguiente comando no las tome; las p4 (prueba
+       #   final, B1) van en datos/propios_prueba_final/: importar_propios las rechaza (FORMATOS.md)
        .venv/bin/python -m lsm.palabras.importar_propios datos/propios/*.json \
            --salida datos/secuencias_propias.npz
        .venv/bin/python -m lsm.palabras.experimentos.p1_reconocimiento datos/secuencias_uaemex.npz \
@@ -460,9 +509,8 @@ actual. El objetivo del equipo: calidad «de tesis», sin dejar cosas fuera por 
   5. Preguntas pendientes al profesor: ¿equipo de 3 permitido?, ¿modelos dentro de Docker o
      montados?, fecha de entrega.
   6. Evaluación humana del avatar con señantes (protocolo en docs/EVALUACION_HUMANA.md).
-  7. BITACORA.md ya tiene registros de Nadia y una fila de Bernardo sobre la grabación p1.
-     Esta fila usa evidencia pública indirecta (PR #2);
-     falta reemplazarla o complementarla con un enlace directo verificable del Drive privado.
+  7. BITACORA.md tiene filas de los tres. Dos de Bernardo usan evidencia indirecta (PR #2 y #12);
+     falta complementarlas con evidencia directa.
   8. Decidir si se borra la carpeta vieja Redes/lsm_manos/ (fuera del repo, en la compu de Alexis).
 
   Ideas técnicas que siguen, por si sobra tiempo:

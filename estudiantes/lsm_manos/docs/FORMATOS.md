@@ -4,15 +4,18 @@ Python genera estos archivos y la página web los lee. Los que van en `modelos/`
 
 ## `modelos/animaciones.json`: de las glosas a las manos del avatar
 
-Python (`lsm.palabras.animaciones`) elige, para cada glosa, la repetición más representativa: el medoide, es decir, la grabación más parecida en promedio a las demás de esa glosa. En UAEMex (fotos sueltas, donde MediaPipe a veces voltea la mano) se elige, entre el medoide y las repeticiones casi igual de típicas que sí se mueven, la más creíble: la de menos giros bruscos, muñeca doblada más de 70° y mano ausente (`mas_plausible`, N12). No se promedian grabaciones porque el promedio emborrona la seña. Primero se busca en nuestras grabaciones de webcam (`propio`, pasadas de 30 a 15 fps), luego en los videos de ITESO y al final en las fotos de UAEMex, que se estiran a 30 cuadros; al estirarlas, el giro de la mano se interpola con slerp y la forma en su propio marco, para que la mano no se encoja.
+Python (`lsm.palabras.animaciones`) elige, para cada glosa, la repetición más representativa: el medoide, es decir, la grabación más parecida en promedio a las demás de esa glosa. En UAEMex (fotos sueltas, donde MediaPipe a veces voltea la mano) se elige, entre el medoide y las repeticiones casi igual de típicas que sí se mueven, la más creíble: la de menos giros bruscos, muñeca doblada más de 70° y mano ausente (`mas_plausible`, N12). No se promedian grabaciones porque el promedio emborrona la seña. El orden de los orígenes es una sola tabla, `animaciones.PRIORIDAD`: el canal C, nuestras grabaciones de webcam (`propio`, pasadas de 30 a 15 fps), el canal B, los videos de ITESO y CONADIS (y el corpus22) y al final las fotos de UAEMex, que se estiran a 30 cuadros (detalles en `docs/DATOS.md`, «Prioridad de los clips del avatar»); al estirarlas, el giro de la mano se interpola con slerp y la forma en su propio marco, para que la mano no se encoja.
 
 `revisar_animaciones.py` reporta `clips_por_origen` y
-`duracion_mediana_cuadros_por_origen` en su JSON y en la terminal. Tras generar
-el avatar con sesiones propias, comprueba que `clips_por_origen.propio` sea
-positivo y corresponda a las glosas disponibles: un archivo antiguo puede
-seguir conteniendo solo `uaemex` e `iteso` aunque el código ya dé prioridad a
-`propio`. La duración propia conserva la variación de las grabaciones al pasar
-de 30 a 15 fps; solo UAEMex usa 30 cuadros fijos.
+`duracion_mediana_cuadros_por_origen` en su JSON y en la terminal. Que se
+pasaron las sesiones propias no se comprueba con `clips_por_origen.propio`:
+desde la prioridad del 2026-12-08 el canal C va antes que lo propio y, con los
+`.npz` de los canales, solo BUENAS-TARDES y POR-FAVOR (de p4) eligen un clip
+propio; sin las sesiones p4, ninguna. Lo comprueba `--min-glosas-propias` del
+generador, que cuenta las glosas con grabación propia entre las candidatas
+aunque gane otro clip (el canal C o `CLIP_FIJO`). La duración propia conserva
+la variación de las grabaciones al pasar de 30 a 15 fps; solo UAEMex usa 30
+cuadros fijos.
 
 La regeneración local con once sesiones está documentada en
 `resultados/b12_sesiones_595.json` (nombres, alias, recuentos y huellas, sin
@@ -22,8 +25,17 @@ publicada anteriormente usa 485 repeticiones y tiene otra huella; para publicar
 la nueva hay que distribuir su `animaciones.json` y actualizar la huella de
 `lsm.descargar_modelos` en el mismo cambio.
 `resultados/b12_p4_11_glosas.json` confirma que las 11 glosas de la sesión p4
-eligen clips propios en el modelo nuevo.
-La demo pública se comprobó con la huella `d081e13767e4d78e`: aún usa la
+eligen clips propios en el modelo nuevo (con la prioridad de entonces). Con la
+del 2026-12-08 ya no: de esas 11, ADIOS, BUENAS-NOCHES, BUENOS-DIAS, EL, ELLA,
+GRACIAS, NOS-VEMOS, TU y YO salen del canal C, y solo BUENAS-TARDES y
+POR-FAVOR siguen propias.
+**Animación nueva del 2026-12-09** (huella `c4a974f601c9e81d`, 280 glosas): es la vista previa que revisó la
+integrante con el código de la ronda 5 de N18 (prioridad canal C > propias > canal B > datasets, clips fijados
+a mano, canales B–F y p5–p9). No sale idéntica del generador: el origen de cada glosa y las diferencias están en
+`resultados/animaciones_2026-12-09_origenes.json`. Para publicarla, Alexis pone el archivo en `modelos/` y corre
+`lsm.publicar_demo`; la huella de `lsm.descargar_modelos` ya es la nueva.
+
+Antes, la demo pública se comprobó con la huella `d081e13767e4d78e`: aún usa la
 versión de 485 repeticiones, pero ya tiene 36 glosas propias y las 11 de p4.
 El modelo local de 595 repeticiones lleva la huella `9056b0d56920f681`.
 
@@ -158,6 +170,18 @@ alguno), así que `t` da el ritmo real de la seña; sirve, por ejemplo, para que
 grabación propia a su velocidad verdadera en vez de suponer 30 fps. Las sesiones anteriores no lo
 traen, y `importar_propios.py` no lo usa.
 
+**Sesiones de la prueba final (B1, desde el 2026-12-07).** Las sesiones con alias p4, o cuyo archivo
+empieza con `sesion_p4_`, están reservadas (la lista está en `src/lsm/palabras/reservados.py`).
+`importar_propios.py` las rechaza si vienen con las demás, porque `datos/secuencias_propias.npz` es de
+entrenamiento. Se guardan en otra carpeta (por ejemplo `datos/propios_prueba_final/`) y se convierten
+aparte, solas:
+`importar_propios datos/propios_prueba_final/*.json --prueba-final`, que escribe
+`datos/secuencias_prueba_final.npz` (con `--salida`, el nombre tiene que decir `prueba_final`, y sin
+`--prueba-final` ese nombre se rechaza, para no pisar el archivo de las p4). Ese
+archivo sirve para correr la prueba final una vez y para los clips del avatar (`animaciones --secuencias`
+lo acepta junto a los demás; el avatar no entrena la red). `exportar modelo` falla antes de entrenar si
+le llega algo reservado.
+
 ## Calibración y diagnóstico de cámara (2026-12-01)
 
 `exportar recalibrar entrada salida --no-se resultados/p5_no_se_pagina.json` actualiza
@@ -167,10 +191,37 @@ ni las huellas de descarga: su publicación debe coordinarse con Alexis.
 
 La simulación del navegador agrega `decisionesRecortes`, un mapa por motivo con
 `cuadros` y `busquedas`. Permite distinguir el reposo de una mano ausente durante
-la seña. El segmentador inicia con dos cuadros por encima de la línea 1.1 o uno
-por encima de 0.5; termina tras cuatro cuadros bajo 1.25. Todas las alturas son
+la seña. El segmentador publicado inicia con dos cuadros por encima de la línea 1.1 o uno
+por encima de 0.6; termina tras cinco cuadros bajo 1.15. Todas las alturas son
 relativas al marco corporal. `cuadrosFuertes` permite comparar persistencia del inicio.
 
 `segmentador_seleccion_validacion.json` contiene un diagnóstico con puntos extraídos
 y marco fijo. 01–04 elige y 05–06 comprueba; estas últimas ya se usaron antes, por lo
 que no constituye una evaluación independiente ni mide exactitud en cámara.
+
+### Captura B6 con observador (extensión aditiva de versión 1)
+
+La sesión mantiene `version: 1`, `tipo: "captura_b6"`, `alias`, `inicio`,
+`errores` e `intentos`. Cada intento conserva `esperadas`, `aspecto` y `cuadros`.
+Si se declara observador presencial, agrega:
+
+```json
+{
+  "observacion": {"tipo": "observador_presencial", "alias": "obs1"},
+  "marcasObservador": [
+    {"indice": 0, "glosa": "COMER", "tipo": "inicio", "t": 2100},
+    {"indice": 0, "glosa": "COMER", "tipo": "fin", "t": 3100}
+  ],
+  "marcasAnuladas": []
+}
+```
+
+`indice` empieza en cero y sigue `esperadas`; inicio y fin se alternan. `t` usa
+el mismo reloj monotónico en ms que `cuadros[].t`, no la hora UTC. La lista de
+anuladas guarda `{marca, anuladaEn}` con la marca original y el tiempo de anulación.
+Si se graba sin observador estos campos no se añaden. Los archivos anteriores
+siguen siendo legibles y se avisa que no tienen límites observados.
+Las marcas aceptadas deben tener tiempos crecientes dentro del intervalo capturado.
+Son declaraciones humanas con latencia, no salidas del segmentador.
+`revisar_captura_b6.mjs` genera la auditoría sin `palabras.json`; no entrena ni
+descarta intentos. Flujo y límites en `B6_OBSERVADOR.md`.

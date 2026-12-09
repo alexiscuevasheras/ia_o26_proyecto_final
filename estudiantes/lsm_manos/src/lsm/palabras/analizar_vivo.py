@@ -6,7 +6,10 @@ El archivo de salida es opcional; sin él se imprime el resumen y no se escribe 
 """
 
 import argparse
+import hashlib
 import json
+import re
+from collections import Counter
 from collections import defaultdict
 from pathlib import Path
 
@@ -31,6 +34,8 @@ def validar(registro, origen):
     opciones = registro.get("opciones")
     if not isinstance(alias, str) or not alias or not isinstance(esperada, str) or not esperada:
         raise ValueError(f"{origen}: falta alias o glosa esperada")
+    if alias.lower().startswith(("p4", "propio-p4")) or alias.lower() in ("uaemex-10", "uaemex-11"):
+        raise ValueError(f"{origen}: persona reservada para la prueba final")
     if fase not in ("antes", "despues") or not isinstance(no_se, bool):
         raise ValueError(f"{origen}: fase o indicador «no sé» inválido")
     if not isinstance(opciones, list) or not all(isinstance(g, str) for g in opciones):
@@ -45,13 +50,44 @@ def validar(registro, origen):
 
 def analizar(archivos):
     por_grupo = defaultdict(list)
+    referencias = defaultdict(Counter)
+    procedencia, avisos, versiones, vistos = [], [], set(), set()
     for ruta in archivos:
-        datos = json.loads(Path(ruta).read_text(encoding="utf-8"))
+        contenido = Path(ruta).read_bytes()
+        huella = hashlib.sha256(contenido).hexdigest()
+        if huella in vistos:
+            raise ValueError(f"{ruta}: archivo duplicado por SHA-256; no contar dos veces")
+        vistos.add(huella)
+        datos = json.loads(contenido)
         if datos.get("tipo") != "evaluacion_en_vivo_manual" or datos.get("version") != 1:
             raise ValueError(f"{ruta}: no es una exportación de web/evaluar.html")
         for numero, registro in enumerate(datos.get("registros", []), 1):
             r = validar(registro, f"{ruta}, intento {numero}")
             por_grupo[(r["alias"], r["fase"])].append(r)
+            referencias[(r["alias"], r["fase"])][registro["esperada"]] += 1
+            modelo = registro.get("modelo", datos.get("modelo"))
+            if modelo is not None:
+                if not isinstance(modelo, dict) or not re.fullmatch(r"[0-9a-fA-F]{64}", str(modelo.get("sha256", ""))):
+                    raise ValueError(f"{ruta}, intento {numero}: huella del modelo inválida")
+                u = modelo.get("umbral_efectivo")
+                if isinstance(u, bool) or not isinstance(u, (int, float)) or not 0 <= u <= 1:
+                    raise ValueError(f"{ruta}, intento {numero}: umbral efectivo inválido")
+                versiones.add((modelo["sha256"].lower(), u))
+            else:
+                avisos.append({"fuente": str(ruta), "intento": numero, "tipo": "modelo_no_identificado"})
+            adaptada = registro.get("adaptacionPrevia")
+            if adaptada is not None and not isinstance(adaptada, bool):
+                raise ValueError(f"{ruta}, intento {numero}: adaptación previa inválida")
+            if adaptada is None:
+                avisos.append({"fuente": str(ruta), "intento": numero, "tipo": "adaptacion_no_declarada"})
+            if r["fase"] == "antes" and adaptada is True:
+                avisos.append({"fuente": str(ruta), "intento": numero, "tipo": "antes_con_adaptacion"})
+            nota = str(registro.get("nota", "")).lower()
+            if r["fase"] == "antes" and any(t in nota for t in ("adaptación previa", "adaptacion previa")):
+                avisos.append({"fuente": str(ruta), "intento": numero, "tipo": "revisar_nota_adaptacion"})
+        procedencia.append({"archivo": str(ruta), "sha256": huella, "registros": len(datos.get("registros", []))})
+    if len(versiones) > 1:
+        raise ValueError("versiones o umbrales de modelo distintos: analizar cada versión por separado")
     if not por_grupo:
         raise ValueError("no hay intentos en los archivos")
     personas = {}
@@ -81,7 +117,19 @@ def analizar(archivos):
                            sum(g["exactitud_respondidas"] is not None for g in grupos)
                            if any(g["exactitud_respondidas"] is not None for g in grupos) else None}
     pareadas = sorted(a for a, p in personas.items() if "antes" in p and "despues" in p)
+    cobertura_protocolo = {}
+    for alias in personas:
+        antes, despues = referencias[(alias, "antes")], referencias[(alias, "despues")]
+        completa = len(antes) >= 30 and antes == despues
+        cobertura_protocolo[alias] = {"glosas_antes": len(antes), "glosas_despues": len(despues),
+                                      "mismas_glosas_y_repeticiones": bool(antes) and antes == despues,
+                                      "cumple_minimos_de_cantidad": completa}
     return {"tipo": "resumen_evaluacion_en_vivo", "fuentes": [str(p) for p in archivos],
+            "procedencia": procedencia,
+            "versiones_declaradas": [{"sha256": h, "umbral_efectivo": u} for h, u in sorted(versiones)],
+            "auditoria": {"advertencias": avisos, "por_persona": cobertura_protocolo,
+                          "personas_con_minimos_completos": sum(p["cumple_minimos_de_cantidad"] for p in cobertura_protocolo.values()),
+                          "nota": "No se excluyen registros. Los metadatos son declaraciones, no prueba de qué modelo corrió. Los mínimos no certifican independencia ni cierran B3."},
             "nota": "Top-1 incluye «no sé» como fallo; top-3 cuenta opciones. Wilson por intento es descriptivo: las señas de una persona pueden estar correlacionadas.",
             "por_persona": personas, "por_fase": fases, "personas_con_ambas_fases": pareadas}
 

@@ -34,3 +34,27 @@ def test_informa_pagina_ausente():
 
     with pytest.raises(ValueError, match="web/grabar.html: HTTP Error 404"):
         revisar("https://demo/", ["web/grabar.html"], {}, abrir)
+
+
+def test_informe_conserva_huellas_y_errores_sin_dar_por_buena_la_demo():
+    def abrir(url, timeout):
+        return BytesIO(b"modelo viejo")
+    r = revisar("https://demo/", [], {"palabras.json": (2, "abcd")}, abrir, estricto=False)
+    assert r["correcto"] is False
+    assert r["archivos"] == []
+    assert r["errores"][0]["bytes"] == len(b"modelo viejo")
+    assert r["errores"][0]["sha256"] == hashlib.sha256(b"modelo viejo").hexdigest()
+    assert r["errores"][0]["esperado"] == (2, "abcd")
+
+
+def test_cli_guarda_informe_y_sale_con_error(tmp_path, monkeypatch):
+    import json
+    import lsm.revisar_demo as modulo
+    ruta = tmp_path / "informe.json"
+    monkeypatch.setattr("sys.argv", ["revisar_demo", "--salida", str(ruta)])
+    monkeypatch.setattr(modulo, "revisar", lambda **kwargs: {
+        "correcto": False, "errores": [{"ruta": "modelos/palabras.json", "error": "huella distinta"}]})
+    with pytest.raises(SystemExit) as e:
+        modulo.main()
+    assert e.value.code == 1
+    assert json.loads(ruta.read_text())["correcto"] is False

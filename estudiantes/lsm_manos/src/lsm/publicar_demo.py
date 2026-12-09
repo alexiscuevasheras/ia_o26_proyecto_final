@@ -60,7 +60,7 @@ de Introducción a la IA (ITAM). Código, experimentos y documentación: {REPO_C
 
 - Código de la página: licencia MIT, ver `LICENSE`.
 - `modelos/palabras.json` y `modelos/animaciones.json` los entrenamos y extrajimos nosotros a
-  partir de estos datasets, ambos con licencia CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/):
+  partir de estos datasets, con licencia CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/):
   - Espejel, J.; Domínguez, L. Y.; Cervantes, J.; Cervantes, J. (2023). *Mexican sign language
     dataset*. Mendeley Data, V1. doi:10.17632/6rj76z6y3n.1. Universidad Autónoma del Estado de
     México (UAEMex).
@@ -68,6 +68,9 @@ de Introducción a la IA (ITAM). Código, experimentos y documentación: {REPO_C
     doi:10.17632/g45jkzys4f.1. ITESO. Artículo: «Exploring a Novel Mexican Sign Language Lexicon
     Video Dataset», *Multimodal Technologies and Interaction* 7(8):83 (2023),
     doi:10.3390/mti7080083.
+  - Navarrete López, J. A.; Sainos-Vizuett, M.; Lopez-Nava, I. H. (2026). *Mexican Sign Language
+    Glosses (Dynamic Signs)*. Zenodo. doi:10.5281/zenodo.18330565. Centro de Investigación
+    Científica y de Educación Superior de Ensenada (CICESE). Solo en `modelos/palabras.json`.
 - `modelos/pesos.json` (red de letras) y las 21 formas de letras de `modelos/animaciones.json`
   salen de «Mexican Sign Language Alphabet (static signs only)», Ricardo Morfín, Zenodo,
   doi:10.5281/zenodo.10067508, CC BY 4.0.
@@ -85,6 +88,11 @@ def armar_sitio(destino: Path, raiz: Path = RAIZ) -> list[Path]:
     faltan = [m for m in MODELOS if not (raiz / "modelos" / m).is_file()]
     if faltan:
         raise FileNotFoundError(f"Faltan modelos en {raiz / 'modelos'}: {', '.join(faltan)}")
+    # Importación local: descargar_modelos usa MODELOS de este módulo.
+    # Revisar antes de borrar el destino o realizar cualquier publicación.
+    from .descargar_modelos import verificar
+    for modelo in MODELOS:
+        verificar(raiz / "modelos" / modelo, modelo)
     if destino.exists():
         shutil.rmtree(destino)
     shutil.copytree(raiz / "web", destino / "web", ignore=shutil.ignore_patterns("package.json"))

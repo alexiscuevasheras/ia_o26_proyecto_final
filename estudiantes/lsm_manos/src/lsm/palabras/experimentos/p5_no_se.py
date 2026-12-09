@@ -28,6 +28,9 @@ casi siempre dice «no sé», con una exactitud estimada sobre 15 señas.
 Con --iteso o --propios esos datos entran al entrenamiento de cada pliegue
 (se valida igual, con las personas de UAEMex y las del dataset propio): así
 se calibra el modelo de la página con los mismos datos con que se entrena.
+Con --cicese (N16) el CICESE también entra al entrenamiento de cada pliegue, pero sus
+personas no se validan: los pliegues son los mismos de sin --cicese (UAEMex y propios),
+para que la regla elija con las mismas personas que eligió el umbral anterior.
 
 --modelo elige el clasificador de modelos.MODELOS (la GRU sola por omisión;
 «pagina» es el ensamble de P9 que usa la página, que necesita --recortes: se
@@ -40,6 +43,9 @@ Uso:
     python -m lsm.palabras.experimentos.p5_no_se datos/secuencias_uaemex.npz \\
         --recortes datos/secuencias_uaemex_recortes.npz --iteso datos/secuencias_iteso.npz \\
         --modelo pagina --salida resultados/p5_no_se_pagina.json
+    python -m lsm.palabras.experimentos.p5_no_se datos/secuencias_uaemex.npz \\
+        --recortes datos/secuencias_uaemex_recortes.npz --iteso datos/secuencias_iteso.npz \\
+        --cicese datos/secuencias_cicese.npz --modelo pagina --salida resultados/p5_no_se_pagina_cicese.json
 """
 
 import argparse
@@ -51,7 +57,8 @@ import numpy as np
 
 from ...experimentos.comun import entorno
 from ..modelos import MODELOS
-from .comun import dejando_una_persona_fuera, personas_de_validacion, preparar
+from ..reservados import rechazar_reservadas
+from .comun import _pliegue, dejando_una_persona_fuera, personas_de_validacion, preparar
 
 UMBRALES = np.round(np.arange(0.0, 1.0, 0.05), 2)
 EXACTITUD_OBJETIVO = 0.9
@@ -135,19 +142,36 @@ def _pliegue_abierto(tarea):
     return modelo.probabilidades(X[conocidas_val]), modelo.probabilidades(X[desconocidas_val])
 
 
-def senas_desconocidas(fabrica, datos, y, K, procesos):
+def por_pliegue(cache, nombre, calcular):
+    """Lee un pliegue de la caché o lo calcula y lo guarda. Sirve para retomar una corrida
+    interrumpida: cada pliegue es independiente y determinista, así que no cambia nada."""
+    ruta = Path(cache) / f"{nombre}.npz"
+    if not ruta.exists():
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        temporal = ruta.with_name(f"{nombre}.tmp.npz")
+        np.savez(temporal, *calcular())
+        temporal.replace(ruta)
+    z = np.load(ruta)
+    return tuple(z[f"arr_{i}"] for i in range(len(z.files)))
+
+
+def senas_desconocidas(fabrica, datos, y, K, procesos, personas=None, cache=None):
     rng = np.random.default_rng(0)
     desconocidas = rng.choice(K, int(FRACCION_DESCONOCIDAS * K), replace=False)
     conocida = ~np.isin(y, desconocidas)
     restantes = np.unique(y[conocida])
     y_nueva = np.searchsorted(restantes, y)  # índices 0..K'−1 para las conocidas
     tareas = []
-    for p in personas_de_validacion(datos):
+    pliegues = personas_de_validacion(datos) if personas is None else personas
+    for p in pliegues:
         suyas = datos.persona == p
         tareas.append((fabrica, datos.X, y_nueva, datos.persona, (datos.persona != p) & conocida, suyas & conocida, suyas & ~conocida,
                        len(restantes)))
-    with ProcessPoolExecutor(procesos) as ejecutor:
-        pares = list(ejecutor.map(_pliegue_abierto, tareas))
+    if cache is None:
+        with ProcessPoolExecutor(procesos) as ejecutor:
+            pares = list(ejecutor.map(_pliegue_abierto, tareas))
+    else:  # un pliegue a la vez, en este proceso, guardando cada uno
+        pares = [por_pliegue(cache, f"abierto_{p}", lambda t=t: _pliegue_abierto(t)) for p, t in zip(pliegues, tareas)]
     return np.concatenate([a for a, _ in pares]), np.concatenate([b for _, b in pares]), desconocidas
 
 
@@ -157,18 +181,49 @@ def main():
     ap.add_argument("--recortes", type=Path, help="extracción de UAEMex con recortes (la pide --modelo pagina)")
     ap.add_argument("--iteso", type=Path)
     ap.add_argument("--propios", type=Path)
+    ap.add_argument("--cicese", type=Path, help="el CICESE entra a entrenar en cada pliegue; sus personas no se validan")
     ap.add_argument("--modelo", choices=list(MODELOS), default="gru")
     ap.add_argument("--salida", type=Path, default=Path("resultados/p5_no_se.json"))
     ap.add_argument("--procesos", type=int, default=6)
+    ap.add_argument("--cache", type=Path, help="carpeta (una por corrida) donde se guarda cada pliegue para poder "
+                    "retomar; corre un pliegue a la vez en este proceso y no cambia los resultados")
     args = ap.parse_args()
 
     if args.modelo == "pagina" and not args.recortes:
         ap.error("--modelo pagina se entrena con las 3 extracciones: falta --recortes")
-    rutas = [args.uaemex] + [r for r in (args.iteso, args.propios) if r]
+    rutas = [args.uaemex] + [r for r in (args.iteso, args.cicese, args.propios) if r]
     datos, y, glosas, _ = preparar(rutas, recortes=args.recortes)
+    pliegues = None  # sin --cicese: personas_de_validacion, como siempre
+    if args.cicese:
+        pliegues = [p for p in personas_de_validacion(datos) if not p.startswith("cicese-")]
+    resultado = calcular(MODELOS[args.modelo], datos, y, glosas, pliegues, args.procesos, args.cache)
+
+    args.salida.parent.mkdir(parents=True, exist_ok=True)
+    args.salida.write_text(json.dumps({
+        "experimento": "P5 «no sé»: cobertura contra exactitud, calibración y señas desconocidas",
+        "datos": [str(r) for r in rutas] + ([f"recortes: {args.recortes}"] if args.recortes else []),
+        "modelo": args.modelo,
+        **resultado,
+        "entorno": entorno(),
+    }, indent=2, ensure_ascii=False))
+    print(f"escrito {args.salida}")
+
+
+def calcular(fabrica, datos, y, glosas, pliegues=None, procesos=6, cache=None):
+    """Todo P5 con datos ya preparados: validación dejando una persona fuera (solo las de `pliegues`, o
+    personas_de_validacion), calibración, umbrales y señas desconocidas. Con `cache`, un pliegue a la vez,
+    guardando cada uno. Devuelve las claves del json de resultados (sin «experimento», «datos», «modelo» ni
+    «entorno»). Lo usan main y N25 (el modelo de la página con la receta A de P18)."""
     K = len(glosas)
-    fabrica = MODELOS[args.modelo]
-    _, salidas = dejando_una_persona_fuera(fabrica, datos, datos.X, y, K, args.procesos)
+    if cache:  # lo mismo que dejando_una_persona_fuera, un pliegue a la vez
+        rechazar_reservadas(datos)
+        salidas = {}
+        for p in pliegues or personas_de_validacion(datos):
+            m = datos.persona == p
+            salidas[p] = (por_pliegue(cache, f"pliegue_{p}",
+                                      lambda: (_pliegue((fabrica, datos.X, y, datos.persona, m, K)),))[0], y[m])
+    else:
+        _, salidas = dejando_una_persona_fuera(fabrica, datos, datos.X, y, K, procesos, personas=pliegues)
     P = np.concatenate([s[0] for s in salidas.values()])
     yv = np.concatenate([s[1] for s in salidas.values()])
     sin_calibrar = resumen_de_confianza(P, yv)
@@ -181,7 +236,7 @@ def main():
                       and p["exactitud"] >= EXACTITUD_OPERACION
                       and p["cobertura"] >= COBERTURA_OPERACION), elegido)
 
-    P_conocidas, P_desconocidas, desconocidas = senas_desconocidas(fabrica, datos, y, K, args.procesos)
+    P_conocidas, P_desconocidas, desconocidas = senas_desconocidas(fabrica, datos, y, K, procesos, pliegues, cache)
     confianza_conocidas = calibrar(np.log(np.clip(P_conocidas, 1e-12, None)), tau_final).max(axis=1)
     confianza_desconocidas = calibrar(np.log(np.clip(P_desconocidas, 1e-12, None)), tau_final).max(axis=1)
     u = elegido["umbral"]
@@ -193,12 +248,7 @@ def main():
         "rechazo_conocidas": float(np.mean(confianza_conocidas < u)),
     }
     print(abierto, flush=True)
-
-    args.salida.parent.mkdir(parents=True, exist_ok=True)
-    args.salida.write_text(json.dumps({
-        "experimento": "P5 «no sé»: cobertura contra exactitud, calibración y señas desconocidas",
-        "datos": [str(r) for r in rutas] + ([f"recortes: {args.recortes}"] if args.recortes else []),
-        "modelo": args.modelo,
+    return {
         "sin_calibrar": sin_calibrar,
         "calibrado": {**calibrado, "temperatura_por_persona": taus},
         "temperatura_final": tau_final,
@@ -209,9 +259,8 @@ def main():
                     f"{COBERTURA_MINIMA}; si ninguno, "
                     "el que maximiza exactitud × cobertura (curva calibrada)",
         "senas_desconocidas": abierto,
-        "entorno": entorno(),
-    }, indent=2, ensure_ascii=False))
-    print(f"escrito {args.salida}")
+        **({"personas_validadas": pliegues} if pliegues is not None else {}),
+    }
 
 
 if __name__ == "__main__":

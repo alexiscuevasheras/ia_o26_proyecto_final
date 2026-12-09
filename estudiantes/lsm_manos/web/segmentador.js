@@ -22,15 +22,25 @@ export function alturas(cuadro, marco) {
 }
 
 export class Segmentador {
+  /** Punto de extensión para ensayos de reposo; producción usa solo las manos. */
+  enReposo(cuadro, marco, ys) {
+    return ys.every((y) => y > this.regla.bajar);
+  }
+
   constructor({ subir = SUBIR, subirEnUnCuadro = 0.6, cuadrosFuertes = 1, bajar = BAJAR, cuadrosParaEmpezar = CUADROS_PARA_EMPEZAR,
-    cuadrosParaTerminar = CUADROS_PARA_TERMINAR, margen = MARGEN } = {}) {
+    cuadrosParaTerminar = CUADROS_PARA_TERMINAR, margen = MARGEN, maximoMs = null } = {}) {
+    if (maximoMs !== null && (!Number.isFinite(maximoMs) || maximoMs <= 0)) throw new Error("maximoMs debe ser positivo");
     this.regla = { subir, subirEnUnCuadro, cuadrosFuertes, bajar, cuadrosParaEmpezar, cuadrosParaTerminar, margen };
+    this.maximoMs = maximoMs; // null conserva la regla de producción de 150 cuadros
+    this.ultimoTiempo = null;
+    this.inicioTiempo = null;
     this.previos = [];
     this.actual = null;
     this.arriba = 0;
     this.fuertes = [];
     this.abajo = 0;
     this.cortadaPorTiempo = false; // ¿la última seña se cortó por MAXIMO y no por reposo?
+    this.esperarReposo = false; // tras MAXIMO, la cola no puede empezar otra seña
   }
 
   /**
@@ -39,10 +49,26 @@ export class Segmentador {
    * ya corregidas por la proporción, igual que las manos del cuadro).
    */
   agregar(cuadro, marco) {
+    if (this.maximoMs !== null) {
+      if (!Number.isFinite(cuadro.t) || (this.ultimoTiempo !== null && cuadro.t <= this.ultimoTiempo)) {
+        throw new Error("El modo temporal requiere tiempos finitos y estrictamente crecientes");
+      }
+      this.ultimoTiempo = cuadro.t;
+    }
     const ys = alturas(cuadro, marco);
     const { subir, subirEnUnCuadro, cuadrosFuertes, bajar, cuadrosParaEmpezar, cuadrosParaTerminar, margen } = this.regla;
     const algunaArriba = ys.some((y) => y < subir);
-    const todasAbajo = ys.every((y) => y > bajar);
+    const todasAbajo = this.enReposo(cuadro, marco, ys);
+
+    if (this.esperarReposo) {
+      this.abajo = todasAbajo ? this.abajo + 1 : 0;
+      this.previos = todasAbajo ? [...this.previos, cuadro].slice(-margen - cuadrosParaEmpezar) : [];
+      if (this.abajo >= cuadrosParaTerminar) {
+        this.esperarReposo = false;
+        this.abajo = 0;
+      }
+      return null;
+    }
 
     if (!this.actual) {
       this.previos = [...this.previos, cuadro].slice(-margen - cuadrosParaEmpezar);
@@ -52,6 +78,7 @@ export class Segmentador {
       const ascensoFuerte = this.fuertes.filter(Boolean).length >= cuadrosFuertes;
       if (this.arriba >= cuadrosParaEmpezar || ascensoFuerte) {
         this.actual = this.previos;
+        this.inicioTiempo = cuadro.t;
         this.abajo = 0;
         this.fuertes = [];
       }
@@ -59,13 +86,17 @@ export class Segmentador {
     }
     this.actual.push(cuadro);
     this.abajo = todasAbajo ? this.abajo + 1 : 0;
-    if (this.abajo >= cuadrosParaTerminar || this.actual.length >= MAXIMO) {
+    const excedeMaximo = this.maximoMs === null ? this.actual.length >= MAXIMO
+      : cuadro.t - this.inicioTiempo >= this.maximoMs;
+    if (this.abajo >= cuadrosParaTerminar || excedeMaximo) {
       this.cortadaPorTiempo = this.abajo < cuadrosParaTerminar;
+      this.esperarReposo = this.cortadaPorTiempo;
       const sena = this.actual.slice(0, this.actual.length - Math.max(0, this.abajo - margen));
       this.actual = null;
       this.previos = [];
       this.arriba = 0;
       this.fuertes = [];
+      this.abajo = 0;
       return sena;
     }
     return null;

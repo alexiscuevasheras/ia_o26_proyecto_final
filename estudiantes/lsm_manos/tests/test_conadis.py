@@ -76,4 +76,15 @@ def test_se_quita_la_mano_puesta_en_el_brazo_ajeno_y_se_quedan_dos_manos_juntas(
 
 
 def test_buenas_tardes_usa_la_repeticion_de_uaemex_mas_parecida_a_la_sena():
-    assert REPETICION_FIJA == {"BUENAS-TARDES": "uaemex-06/06002"}
+    assert REPETICION_FIJA["BUENAS-TARDES"] == "uaemex-06/06002"
+
+
+def test_la_repeticion_fijada_solo_decide_dentro_de_su_dataset():
+    """BUENAS-TARDES fija una repetición de UAEMex: las otras de UAEMex se descartan, las de otros datasets no (una
+    grabación propia sigue ganando). PAPA y CARPINTERO pasaron a CLIP_FIJO (test_animaciones.py)."""
+    from lsm.palabras.animaciones import no_es_la_fijada
+    assert set(REPETICION_FIJA) == {"BUENAS-TARDES"}
+    assert no_es_la_fijada("BUENAS-TARDES", "uaemex", "uaemex-10/10002")
+    assert not no_es_la_fijada("BUENAS-TARDES", "uaemex", "uaemex-06/06002")
+    assert not no_es_la_fijada("BUENAS-TARDES", "propio", "propio-p4/sesion_p4_2026-12-03-19-02/0012")
+    assert not no_es_la_fijada("MAMA", "propio", "propio-p1/x/0001")

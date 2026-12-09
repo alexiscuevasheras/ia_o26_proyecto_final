@@ -53,6 +53,13 @@
 
 button.secundario { background: var(--borde); color: var(--tinta); }
 
+.camara > .botones { margin-top: 12px; }
+/* Al reproducir una grabación no hay video: el lienzo de los puntos ocupa su lugar, sobre fondo oscuro. */
+.marco.grabacion video { display: none; }
+.marco.grabacion canvas { position: static; height: auto; background: #1d1d1f; }
+/* El archivo se elige con un <label> (el <input type=file> va oculto), con aspecto de botón. */
+.boton-archivo { padding: 8px 16px; border-radius: 8px; background: var(--borde); color: var(--tinta); cursor: pointer; }
+
 .activaciones h3 { font-size: 0.85rem; font-weight: 600; margin: 12px 0 4px; color: var(--suave); }
 
 .matriz {
