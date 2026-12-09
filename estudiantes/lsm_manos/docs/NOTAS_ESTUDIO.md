@@ -2703,3 +2703,51 @@ final (B1: sesiones p4, UAEMex 10 y 11, D1 18 y 20), una sola vez y al final.
 Pregunta: si mañana grabáramos a 3 personas nuevas con la página, ¿podríamos usarlas para medir este modelo? ¿Y para
 elegir entre dos recetas nuevas?
 
+## N9 · ¿Cuántas palabras dichas salen con seña? (voz → señas, 2026-12-09)
+
+**Qué es.** La mitad «voz → señas» del traductor no tenía ningún número. El navegador convierte la voz en texto y
+`web/texto_a_glosas.js` busca cada palabra en el vocabulario: si la encuentra, el avatar hace la seña; si no, la
+deletrea. Aquí se mide cuántas palabras salen con seña, con la transcripción perfecta (no se mide el reconocimiento
+de voz).
+
+**Cómo se midió sin hacer trampa.** Se escribieron 60 frases cotidianas antes de mirar el vocabulario y antes de
+medir nada (`tests/web/fixtures/frases_voz.json`, commit `1bb7dc6`):
+- **40 de desarrollo:** con estas se buscaron los huecos y se corrigieron. Su cifra de después sale optimista.
+- **20 reservadas:** lo que debería salir de cada una se escribió a mano antes de correrlas (commit `4a9fecc`), y
+  se midieron una sola vez, con el código ya congelado (commit `2e64a14`). Esa es la cifra que se reporta.
+
+Es la misma idea que la validación y la prueba de la red: con lo que se usa para corregir no se puede medir.
+
+**Los 3 huecos de lematización** (en las frases de desarrollo, 7 palabras que se deletreaban teniendo seña):
+1. **Plurales** y el posesivo plural: «papás», «tíos», «hermanos», «mis».
+2. **Verbos conjugados:** «comimos», y «juegan», donde además la raíz cambia (jueg- → jug-).
+3. **Pronombre pegado al verbo:** «ayudarte», «ayudándome» (no salió en las frases, pero es la misma regla).
+
+La regla solo se aplica si la palabra no está tal cual en el vocabulario y solo acepta la forma base si es un sinónimo
+que ya existe. Hubo que protegerla: sin una lista de palabras funcionales, «para» salía como PARAR, «entre» como ENTRAR
+y «esto» como ESTAR. Las terminaciones cortas se buscan con su acento, para no confundir «calle» con «callé» (CALLAR).
+
+**Resultado** (`resultados/cobertura_voz.json`; «con seña correcta» = la glosa esperada, sobre las palabras que se
+señan o deletrean, sin contar artículos ni palabras vacías):
+
+| | desarrollo antes | desarrollo después | **reservadas antes** | **reservadas después** |
+|---|---|---|---|---|
+| palabras con su seña correcta | 68 / 148 (45.9 %) | 75 / 148 (50.7 %) | 36 / 81 (44.4 %) | **42 / 81 (51.9 %)** |
+| tokens iguales a lo esperado | 93.7 % | 98.6 % | 88.5 % | **94.9 %** |
+| frases exactas | 33 / 40 | 38 / 40 | 13 / 20 | **16 / 20** |
+
+En las reservadas se arreglaron los 6 huecos de lematización («domingos», «mis», «primos», «estaba», «llorando»,
+«comiste») y apareció **1 error nuevo**: «¿A qué hora sales…?» da SAL, porque «sales» también es el plural de sal.
+Ese caso ya estaba anotado como riesgo al escribir lo esperado; no se corrigió para no ajustar el código con las reservadas.
+
+**Lo que falta, y no es de lematización:**
+- **Ambigüedades:** «quiero» de desear sale AMAR (el de cariño), «hace frío» sale HACER y «cocina» el verbo sale COCINA
+  (el cuarto). Palabra por palabra no se pueden resolver: haría falta mirar la frase entera.
+- **Palabras sin seña en el vocabulario:** después de N9 quedan 106 palabras deletreadas en las 60 frases, y casi todas
+  son de este tipo: «me», «mucho», «vamos», «hoy», «no», «qué», «dónde», «tengo», «hola»… Lo que más ayudaría es tener
+  señas para las palabras más frecuentes del habla, no más reglas.
+- **De antes de N9:** escrito sin acento, «esta» (demostrativo) sale ESTAR. La voz del navegador sí pone el acento.
+
+Pregunta: si después de ver el error de «sales» lo arregláramos y volviéramos a medir las 20 reservadas, ¿la cifra
+de 51.9 % seguiría siendo una medición limpia? ¿Qué haríamos para volver a tener una?
+
