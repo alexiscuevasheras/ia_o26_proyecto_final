@@ -5,6 +5,16 @@ Escrito el 2026-11-25. Si eres un agente (Claude Code u otro): lee este archivo 
 tocar nada; aquí está todo el contexto que no se deduce del código. Si algo de aquí contradice el
 README del repo del curso (../../README.md) o herramientas/revisar.py, manda el repo del curso.
 
+Avance Bernardo 2026-12-09 — B6 y B3 (no cerradas):
+  - B6: candidato experimental de máximo de cinco segundos en lugar de 150 cuadros.
+    En la captura existente conserva 20 extras individuales y 0/20 secuencias exactas;
+    no se activa en la página. Evidencia y limitaciones en docs/B6_CAMARA.md.
+  - B3: el formulario admite versión declarada del modelo y adaptación previa;
+    el analizador conserva intentos fallidos, registra huellas y avisa por datos
+    desconocidos o fases incompletas. El piloto p1 da 0/15 top-1, cobertura 10/15
+    y exactitud respondida 0/10, sin fase después ni modelo identificado.
+    Falta N4 completo; ver docs/B3_TRAZABILIDAD.md. No se modifica el umbral.
+
 --------------------------------------------------------------------------
 0. QUÉ ES ESTO, EN UNA FRASE
 --------------------------------------------------------------------------
