@@ -13,7 +13,8 @@ const SENALAR_DE_AQUI = new URL("../web/senalar.js", import.meta.url).href;
 // N18 (cruces): calcularBrazo, fijarCodos, contextoCruces, resolverTransicion… solo existen desde la parte de cruces.
 // (girarConAntebrazo solo existió antes de la revisión de N18: se copia si está, para medir esa versión)
 const NUEVAS_N18 = ["resolverClip", "calcularBrazo", "girarConAntebrazo", "actualizarBrazosAntes", "fijarCodos", "contextoCruces", "resolverTransicion", "conPlanDeTransicion",
-  "transicionGuardada", "alfaEn", "rampasDe", "mezclarEscalonado", "brazosSencillos", "choqueEnCamino", "brazoQueCruza", "escalonDeTransicion", "reglaAlDibujar", "resolverTransicionCon"];
+  "transicionGuardada", "alfaEn", "rampasDe", "mezclarEscalonado", "brazosSencillos", "choqueEnCamino", "brazoQueCruza", "escalonDeTransicion", "reglaAlDibujar", "resolverTransicionCon",
+  "orientarSinRuido"]; // (ronda 5)
 const OPCIONALES = new Set(["promedioMovilManos", "RADIO_ANTEBRAZO", "mezclarManos", "prepararClips", "RADIOS_MUESTRAS", "FINO", "planearSiFalta", "planearClip",
   "MUESTRAS_TRANSICION", "MOVIMIENTO_PARA_MEDIO", "VARIACION_DE_LARGO", "TRANSICIONES", "MUESTRAS_LETRA", "RETRASOS", "CHOQUE_EN_CAMINO", "MUESTRAS_ESCALON", "AREA_PARA_ESCALONAR", "CONTEXTOS", "REGLA_AL_DIBUJAR", ...NUEVAS_N18]);
 const FUNCS = ["mediana", "mezclarManos", "mezclarPoses", "copiarPose", "orientarMano", "codoIK", "puntoDeTrazo", "crearEsqueleto",
