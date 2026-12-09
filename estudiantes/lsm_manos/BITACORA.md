@@ -7,6 +7,7 @@ No subas caras ni datos personales: el repo es público.
 
 | fecha | login | qué hice | evidencia |
 |---|---|---|---|
+| 2026-12-09 | Berny-mk | B6: añadí marcas de inicio y fin para un observador y conservé las anulaciones. Preparé un revisor sin modelo para avisar de márgenes cortos, reloj irregular y segmentos abiertos, sin descartar datos. La captura p1 antigua sigue sin límites observados; falta la prueba nueva. | docs/B6_OBSERVADOR.md |
 | 2026-12-09 | Berny-mk | B6: revisé las cinco parejas cuadro por cuadro. En el intento 20 el segundo segmento sí cierra; una detección de mano de un cuadro abre un tercero y el archivo acaba con dos de cinco cuadros de reposo contados. No forcé el cierre ni lo declaré falso positivo sin video. El candidato sigue rechazado. | docs/B6_INTENTO20.md |
 | 2026-12-09 | Berny-mk | B6: fijé y comparé dos ensayos de reposo. El veto de Pose no mejora; esperar 200 ms sin ambas manos baja extras de 20 a 9 y parejas incorrectas de 4 a 2, pero aumenta abiertos de 3 a 4 y no pasa la regla previa. Conservé producción y registré reportes, huellas y pruebas. | resultados/b6_ensayos_p1_20261209.json |
 | 2026-12-09 | Berny-mk | B6: ensayé un máximo de cinco segundos independiente de la frecuencia de cuadros y conservé B11. Las pruebas a 15, 30 y 60 cuadros/s pasan, pero la captura p1 sigue con 20 extras y 0/20 secuencias exactas. El candidato queda experimental; la página conserva su regla de producción. | resultados/b6_p1_tiempo_experimental_20261209.json |
