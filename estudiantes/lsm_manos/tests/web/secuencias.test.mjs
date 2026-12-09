@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { extraccionesDeSena, manosFiltradas, secuencia } from "../../web/secuencias.js";
+import { ASIGNACION, extraccionesDeSena, manosFiltradas, secuencia } from "../../web/secuencias.js";
 import { adelanteExtracciones, adelanteGRU } from "../../web/gru.js";
 
 const TOL = 1e-5;
@@ -21,10 +21,26 @@ function cerca(obtenido, esperado, que) {
 
 test("secuencias: misma entrada que Python", () => {
   paridad.casos.forEach((caso, n) => {
-    const x = secuencia(caso.cuadros, caso.aspecto, caso.dominante, undefined, caso.respaldo);
+    const x = secuencia(caso.cuadros, caso.aspecto, caso.dominante, undefined, caso.respaldo, caso.asignacion);
     assert.equal(x.length, caso.x.length);
     x.forEach((fila, t) => cerca(fila, caso.x[t], `caso ${n}, t=${t}`));
   });
+});
+
+test("asignación (N14): la paridad cubre la híbrida con hombros y sin ellos", () => {
+  const hibridas = paridad.casos.filter((caso) => caso.asignacion === "hibrida");
+  assert.equal(hibridas.length, 2);
+  const [conHombros, sinHombros] = hibridas.map((caso) => secuencia(caso.cuadros, caso.aspecto, null, undefined, null, "continuidad"));
+  // Con hombros la copia se quita y la entrada cambia; sin hombros la híbrida es la continuidad.
+  assert.ok(conHombros.flat().some((v, i) => Math.abs(v - hibridas[0].x.flat()[i]) > 1e-3));
+  sinHombros.forEach((fila, t) => cerca(fila, hibridas[1].x[t], `sin hombros, t=${t}`));
+});
+
+test("asignación (N14): por omisión la continuidad de siempre, y una desconocida falla", () => {
+  assert.equal(ASIGNACION, "continuidad");
+  const caso = paridad.casos.find((c) => c.asignacion === "hibrida");
+  assert.deepEqual(secuencia(caso.cuadros, caso.aspecto), secuencia(caso.cuadros, caso.aspecto, null, undefined, null, "continuidad"));
+  assert.throws(() => secuencia(caso.cuadros, caso.aspecto, null, undefined, null, "otra"), /asignación desconocida/);
 });
 
 test("gru: mismas probabilidades que Python", () => {

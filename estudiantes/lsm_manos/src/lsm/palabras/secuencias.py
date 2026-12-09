@@ -21,6 +21,12 @@ La demo (web/secuencias.js) hace exactamente lo mismo; una prueba los compara.
    brazo izquierdo de la persona a la derecha de la imagen; después cada mano
    detectada va al brazo cuya última posición conocida queda más cerca (así
    aguanta cuando las manos se cruzan). Ver `seguir_manos`.
+   N14 (en prueba, apagado: ASIGNACION = "continuidad"): MediaPipe a veces detecta dos veces la
+   misma mano y el seguimiento hereda la copia, así que los brazos quedan intercambiados el resto
+   de la seña. Con ASIGNACION = "hibrida", si la seña tiene hombros plausibles se deja cada mano en
+   el brazo de la muñeca de la pose que le dio extraer.py y se quita la mano puesta en el brazo
+   ajeno (`sin_mano_ajena`); sin hombros plausibles (UAEMex con ropa negra) sigue la continuidad.
+   Cambia la entrada de la red: solo se enciende reentrenando (ver N14 en docs/REPARTO.md).
 4. Mano dominante: es un rasgo de la persona, no de la seña, así que se
    decide por mayoría entre todas sus señas (en cada una, la mano que más se
    mueve). En la demo se va decidiendo con las señas que lleva la persona. Si
@@ -47,6 +53,7 @@ from ..features import normalizar
 T = 16
 NARIZ = 0
 HOMBRO_IZQ, HOMBRO_DER = 11, 12
+MUNECA_IZQ, MUNECA_DER = 15, 16
 POR_MANO = 2 + 60 + 1
 D = 2 * POR_MANO
 CANALES_NARIZ = 3  # N15: la nariz (x, y, creíble), al final de x cuando se pide (secuencia(..., nariz=True))
@@ -127,6 +134,46 @@ def seguir_manos(manos, centro, escala):
     return origen
 
 
+# N14: cómo se decide qué mano es de qué brazo. "continuidad" es lo de siempre (seguir_manos);
+# "hibrida" usa la pose cuando hay hombros plausibles. Debe coincidir con web/secuencias.js y con
+# el modelo exportado: no se cambia sin reentrenar.
+ASIGNACION = "continuidad"
+AJENA_FACTOR = 2.0  # la muñeca de la pose del propio brazo queda más de 2 veces más lejos que la del otro…
+AJENA_MINIMO = 0.4  # …y a más de 0.4 anchos de hombro de la mano
+
+
+def sin_mano_ajena(cuerpo, manos, escala, factor=AJENA_FACTOR, minimo=AJENA_MINIMO):
+    """Copia de `manos` (F, 2, 21, k) sin las manos puestas en el brazo que no les toca según la
+    pose: su muñeca queda mucho más cerca de la muñeca del OTRO brazo. Es la copia de una mano
+    detectada dos veces, que extraer.py mandó al brazo libre. Dos manos juntas de verdad tienen
+    cerca las dos muñecas de la pose y se quedan."""
+    manos = manos.copy()
+    for f in range(len(manos)):
+        munecas = cuerpo[f, [MUNECA_IZQ, MUNECA_DER], :2]
+        if not np.isfinite(munecas).all():
+            continue
+        for k in (0, 1):
+            if not np.isfinite(manos[f, k, 0, 0]):
+                continue
+            w = manos[f, k, 0, :2]
+            propia, ajena = np.linalg.norm(w - munecas[k]), np.linalg.norm(w - munecas[1 - k])
+            if propia > factor * ajena and propia > minimo * escala:
+                manos[f, k] = np.nan
+    return manos
+
+
+def asignar_manos(cuerpo, manos, centro, escala, asignacion=None):
+    """(manos sin copias, origen) según ASIGNACION (ver el paso 3 del docstring)."""
+    asignacion = asignacion or ASIGNACION
+    if asignacion == "hibrida" and centro_de_hombros(cuerpo, escala) is not None:
+        manos = sin_mano_ajena(cuerpo, manos, escala)
+        origen = np.where(np.isfinite(manos[:, :, 0, 0]), np.arange(2)[None], -1)
+        return manos, origen
+    if asignacion not in ("continuidad", "hibrida"):
+        raise ValueError(f"asignación desconocida: {asignacion}")
+    return manos, seguir_manos(manos, centro, escala)
+
+
 def reordenar(manos, origen):
     """Aplica la asignación de `seguir_manos` a cualquier arreglo (F, 2, …) de manos."""
     salida = np.full_like(manos, np.nan)
@@ -136,11 +183,11 @@ def reordenar(manos, origen):
     return salida
 
 
-def preparar_sena(cuerpo, manos, aspecto, centro_respaldo=None):
-    """Proporción corregida, marco y manos seguidas: (manos, centro, escala, origen)."""
+def preparar_sena(cuerpo, manos, aspecto, centro_respaldo=None, asignacion=None):
+    """Proporción corregida, marco y manos asignadas a su brazo: (manos, centro, escala, origen)."""
     cuerpo, manos = corregir_aspecto(cuerpo, manos, aspecto)
     centro, escala = marco_del_cuerpo(cuerpo, manos, centro_respaldo)
-    origen = seguir_manos(manos, centro, escala)
+    manos, origen = asignar_manos(cuerpo, manos, centro, escala, asignacion)
     return reordenar(manos, origen), centro, escala, origen
 
 
@@ -197,14 +244,15 @@ def posicion_de_la_nariz(cuerpo, centro, escala, espejo):
     return np.array([*posicion, 1.0])
 
 
-def cuadros(cuerpo, manos, aspecto, dominante=None, centro_respaldo=None, nariz=False):
+def cuadros(cuerpo, manos, aspecto, dominante=None, centro_respaldo=None, asignacion=None, nariz=False):
     """(F, D) sin remuestrear, más el lado dominante usado (0 izquierda, 1 derecha).
     Sin `dominante`, se usa la mano que más se mueve en esta seña.
     `centro_respaldo` va en coordenadas ya corregidas por la proporción.
+    `asignacion`: "continuidad" o "hibrida"; sin ella, ASIGNACION (N14).
     Con `nariz` (N15), tres columnas más al final: la posición de la nariz y si es creíble
     (posicion_de_la_nariz), iguales en todos los cuadros."""
     cuerpo_corregido = corregir_aspecto(cuerpo, manos, aspecto)[0]
-    manos, centro, escala, _ = preparar_sena(cuerpo, manos, aspecto, centro_respaldo)
+    manos, centro, escala, _ = preparar_sena(cuerpo, manos, aspecto, centro_respaldo, asignacion)
     if dominante is None:
         dominante = mano_que_mas_se_mueve(manos)
     espejo = dominante == 0
@@ -242,9 +290,9 @@ def remuestrear(x, t=T):
     return np.stack([np.interp(nuevo, viejo, x[:, j]) for j in range(x.shape[1])], axis=1)
 
 
-def secuencia(cuerpo, manos, aspecto, dominante=None, t=T, centro_respaldo=None, nariz=False):
+def secuencia(cuerpo, manos, aspecto, dominante=None, t=T, centro_respaldo=None, asignacion=None, nariz=False):
     """La entrada de la red para una seña: (t, D), o (t, D + CANALES_NARIZ) con `nariz`."""
-    return remuestrear(cuadros(cuerpo, manos, aspecto, dominante, centro_respaldo, nariz)[0], t)
+    return remuestrear(cuadros(cuerpo, manos, aspecto, dominante, centro_respaldo, asignacion=asignacion, nariz=nariz)[0], t)
 
 
 def con_cara_y_movimiento(x):
