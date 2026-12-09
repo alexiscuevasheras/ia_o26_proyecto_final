@@ -6,9 +6,11 @@ en las pruebas manuales; el piloto disponible sigue incompleto
 de cinco segundos y un veto de reposo con Pose: no mejoraron los conteos.
 Esperar 200 ms de ausencia baja los extras de 20 a 9, pero aumenta los
 intentos abiertos de 3 a 4; tampoco pasa la regla y queda experimental
-([evidencia](docs/B6_CAMARA.md)). Ambas tareas siguen abiertas.
-La [captura observada de B6](docs/B6_OBSERVADOR.md) permite registrar inicio y
-fin de cada seña y revisar la calidad del archivo sin el modelo de palabras.
+([evidencia](docs/B6_CAMARA.md)). B3 sigue abierta. B6 se cerró como mejora
+parcial: queda la regla del 2 de diciembre con B11 y no hay límites observados
+por una persona, ni otras personas, ni la corrida de cámara falsa de Chrome
+([cierre y límites](docs/B6_CAMARA.md#cierre-de-b6-como-mejora-parcial-2026-12-09)).
+La [captura observada de B6](docs/B6_OBSERVADOR.md) queda lista para quien la retome.
 
 Un traductor bidireccional entre la Lengua de Señas Mexicana (LSM) y el español que corre
 completo en el navegador:
@@ -383,6 +385,8 @@ ser ≤5 por cada 100 señas y el error mediano de bordes ≤3 cuadros. Se fija 
 la simulación de puntos; por eso la corrida de cámara verifica la integración y no cuenta como
 confirmación independiente. La nueva regla pasa el criterio de cortes sobre puntos,
 pero aún falta la corrida de Chrome y comprobar el efecto en el reconocimiento.
+B6 se cerró el 2026-12-09 como mejora parcial sin esa corrida: este criterio no se
+cumplió y así se declara en [el cierre](docs/B6_CAMARA.md#cierre-de-b6-como-mejora-parcial-2026-12-09).
 
 ### Comparación con trabajos publicados
 

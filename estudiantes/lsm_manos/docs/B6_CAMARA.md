@@ -314,3 +314,42 @@ Para la siguiente captura, `web/b6.html` ya permite marcas humanas de inicio y
 fin por otra persona y conserva las anulaciones. `B6_OBSERVADOR.md` describe
 el flujo y el revisor de calidad sin modelo. No se añaden marcas retrospectivas
 a las capturas existentes ni se cierra B6 con esta herramienta.
+
+## Cierre de B6 como mejora parcial (2026-12-09)
+
+Por tiempo, la captura observada de `B6_OBSERVADOR.md` no se hará antes de la
+entrega. B6 se **cierra como mejora parcial**: lo que hay se reporta tal como
+está, sin convertirlo en una confirmación que no se hizo.
+
+**Lo que queda adoptado.** La regla del 2026-12-02 (`subir: 1.1`, inicio fuerte
+0.6, `bajar: 1.15` y cierre de cinco cuadros), elegida con UAEMex 01–04 y
+comprobada sin reajuste en 05–06: el costo estructural bajó 180 → 154 y 105 → 88,
+y las fusiones 30 → 28 y 8 → 6. Además, B11: tras un corte por máximo hay que
+esperar el reposo antes de aceptar otra seña. Ambas están en `web/segmentador.js`.
+En la captura p1 del 7 de diciembre, la regla actual bajó el costo de conteos
+35 → 32 frente a la anterior. Las dos reglas dieron 0/20 secuencias exactas.
+
+**Lo que se probó y no se adopta.** Cada idea se fijó antes de medirla y
+ninguna pasó su regla previa: el máximo temporal de cinco segundos, el veto de
+reposo con Pose y la ausencia sostenida de 200 ms. Esta última bajó los extras
+de 20 a 9, pero dejó un intento abierto más. Sus módulos no se cargan en la página.
+
+**Lo que no se comprobó (límites que hay que declarar).**
+
+- No hay límites de inicio y fin observados por una persona en ninguna captura
+  con cámara. Por eso no se puede separar una omisión de una fusión, ni decir si
+  la detección de un cuadro del intento 20 fue un gesto real o un falso positivo.
+- La única captura con cámara es de una persona (p1), ya usada para desarrollar.
+  No hay otras personas ni confirmación independiente.
+- No se hizo la corrida de cámara falsa de Chrome con la regla actual sobre
+  01–06 que pedía el criterio del README, ni se midió el efecto de la regla
+  actual en el reconocimiento con cámara. La simulación en vivo
+  (`resultados/simulacion_vivo.json`) es de antes de esta regla.
+- Las comparaciones con cámara usaron el modelo P9. No se repitieron con N25:
+  el segmentador no depende de los pesos, pero las predicciones sí.
+
+**Qué significa para el resto.** La página no cambia: sigue con la regla actual
+y B11. B6 ya no bloquea congelar el modelo ni la prueba final (B1). Su
+resultado no se usa para elegir el modelo ni el umbral. Si alguien retoma el
+trabajo, el siguiente paso es el de `B6_OBSERVADOR.md`: una captura con
+observador, otras personas y el modelo congelado, con la regla fijada antes.
