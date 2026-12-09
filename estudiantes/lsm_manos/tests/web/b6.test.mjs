@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { comparar } from "../../herramientas/comparar_b6.mjs";
+import { comparar, resumir } from "../../herramientas/comparar_b6.mjs";
 import { Segmentador } from "../../web/segmentador.js";
 const { modelo } = JSON.parse(readFileSync(new URL("../../web/fixtures/paridad_palabras.json", import.meta.url)));
 test("B6 reproduce el mismo clip y conserva las referencias sin modificarlo", () => {
@@ -37,4 +37,20 @@ test("el comparador ejecuta la clase de la revisión elegida para ambas reglas",
   assert.equal(reglas[0].cuadrosParaTerminar, 4);
   assert.deepEqual(reglas[1], {});
   assert.deepEqual(r.actual.salidas, []);
+});
+
+test("el resumen penaliza omisiones, extras y abiertas sin confundir cantidad con acierto", () => {
+  const uno = { salidas: [{ glosa: "COMER" }], pendiente_al_terminar: false };
+  const cero = { salidas: [], pendiente_al_terminar: true };
+  const dos = { salidas: [{ glosa: "COMER" }, { glosa: null }], pendiente_al_terminar: false };
+  const r = resumir([
+    { esperadas: ["COMER"], anterior: uno, actual: cero },
+    { esperadas: ["DORMIR"], anterior: uno, actual: dos },
+    { esperadas: ["COMER", "DORMIR"], anterior: dos, actual: uno },
+  ]);
+  assert.equal(r.anterior.secuencias_exactas, 1);
+  assert.equal(r.anterior.costo_conteos, 0);
+  assert.equal(r.actual.secuencias_exactas, 0);
+  assert.equal(r.actual.costo_conteos, 4);
+  assert.equal(r.actual.salidas_totales, 3);
 });

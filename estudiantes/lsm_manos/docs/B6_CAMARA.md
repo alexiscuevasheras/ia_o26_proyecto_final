@@ -177,3 +177,53 @@ de inicio/fin independientes de los cortes automáticos. Evaluar también otras
 personas y mantener fuera p4 y UAEMex-10/11, reservadas para B1. Las referencias
 no deben obtenerse copiando los cortes del algoritmo. La fecha UTC del nombre
 de la captura no cambia la fecha local de realización (7 de diciembre).
+
+## Revisión B6 del 9 de diciembre con main y receta CICESE
+
+La referencia se volvió a ejecutar sobre la misma captura y con el segmentador
+de `main` en `0ffd746`, que ya incluye B11. Está en
+`resultados/b6_p1_p9_actual_20261209.json`; el resumen ahora se calcula en el
+comparador y el reporte guarda las huellas de `en_vivo.js`, `secuencias.js` y
+`gru.js`, además del modelo, el segmentador y los puntos de entrada.
+
+La revisión B9 detectó que el modelo público sigue siendo el P9 anterior,
+aunque `main` espera N16. En el Drive consultado tampoco se encontró el nuevo
+archivo. Por ello se reconstruyó la receta N16 con el exportador, los cuatro
+NPZ oficiales verificados y la calibración P5 con CICESE. No se añadió
+`--propios` ni se ejecutó la prueba final. El exportador excluye las personas
+reservadas antes de entrenar.
+
+**La reconstrucción no reproduce el artefacto N16 esperado.** Tiene SHA-256
+`a8ba0aec917c61d078e1d014e36aed3addaff80f0f9471f6554c2368c56fefb5`
+y 6,371,783 bytes; la referencia de Nadia tiene `82e90217ee2b7b3c…` y
+6,371,828 bytes. No se ha determinado la causa ni demostrado equivalencia
+numérica. Su procedencia está en `resultados/b6_reconstruccion_cicese_20261209.json`.
+Se conserva fuera de Git en `datos/b6_receta_cicese/palabras.json` y no se puso
+en `modelos/palabras.json` ni se publicó.
+
+La comparación exploratoria de esta reconstrucción está en
+`resultados/b6_p1_cicese_reconstruido_20261209.json`. No es una verificación del
+archivo N16 que se espera publicar, ni debe citarse como su resultado oficial.
+
+| Medida, parámetros actuales con B11 | P9 anterior | Receta CICESE reconstruida |
+|---|---:|---:|
+| Individuales sin salida | 0 | 0 |
+| Salidas extra individuales | 20 | 20 |
+| Parejas con cantidad incorrecta | 4/5 | 4/5 |
+| Intentos con seña abierta al terminar | 3 | 3 |
+| Costo de conteos | 27 | 27 |
+| Secuencias totalmente correctas | 0/20 | 0/20 |
+| Total de salidas | 51 | 51 |
+
+Los tiempos y cantidades de corte no cambian al cambiar los pesos del
+clasificador, porque la segmentación depende de los puntos y de su regla.
+Las palabras predichas sí cambian, pero no aparece una secuencia completa
+correcta. El umbral efectivo en la página es 0.3 en ambas corridas: N16 guarda
+0 en el archivo y `TraductorEnVivo` usa el respaldo 0.3.
+
+**B6 sigue abierta.** Para completar la comparación del artefacto N16 se
+necesita el archivo de Nadia con la huella correcta o una comprobación que
+explique la diferencia de reconstrucción. Después faltan la evaluación de
+límites temporales independientes, la integración de cámara y otras personas.
+Esta captura ya es diagnóstico de desarrollo; no volver a llamarla confirmación
+independiente ni cambiar el umbral para mejorar sus resultados.
