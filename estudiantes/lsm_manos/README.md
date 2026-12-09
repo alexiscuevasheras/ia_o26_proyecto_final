@@ -27,6 +27,10 @@ completo en el navegador:
 Este sistema trabaja palabra por palabra (glosas) con un vocabulario limitado; no es una
 traducción gramatical completa, y la página lo dice.
 
+**Tarjeta del modelo:** [`docs/TARJETA_MODELO.md`](docs/TARJETA_MODELO.md) junta en un solo lugar para qué sirve y
+para qué no, con qué datos y licencias se entrenó, cuántas personas, cada métrica con su json, sus límites y la
+privacidad.
+
 Además de reconocer, el sistema ataca el problema de fondo que medimos: **la exactitud cae con
 personas que el modelo no vio.**
 1. **Se adapta a quien lo usa.** Cuando la persona corrige una palabra, la página reentrena en
