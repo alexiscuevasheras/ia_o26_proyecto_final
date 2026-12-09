@@ -41,3 +41,16 @@ test("B11 no se rearma por manos perdidas con Pose arriba y admite la siguiente 
   const nueva = Array.from({ length: 5 }, () => seg.agregar(cuadro(1.5, 1.5), marco)).filter(Boolean);
   assert.equal(nueva.length, 1);
 });
+
+test("el veto usa ambos brazos, descarta muñecas fuera de imagen y respeta una mano vista", () => {
+  const seg = new Segmentador();
+  const c = cuadro(null, 1.5);
+  c.cuerpo[15] = [0.5, 0.3, 0, 1];
+  assert.equal(seg.enReposo(c, marco, [Infinity, Infinity]), false);
+  c.cuerpo[15][0] = 1.1;
+  assert.equal(seg.enReposo(c, marco, [Infinity, Infinity]), true);
+  c.cuerpo[15] = [0.5, 0.3, 0, NaN];
+  assert.equal(seg.enReposo(c, marco, [Infinity, Infinity]), true);
+  const vista = cuadro(1.5, 0.2);
+  assert.equal(seg.enReposo(vista, marco, [Infinity, 1.5]), true);
+});
