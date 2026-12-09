@@ -814,7 +814,7 @@ test("con los datos de verdad, ADULTO: de dos manos que se tocan de lado, la que
   assert.ok(quieta <= 0.015, `la mano derecha, casi quieta, se aparta ${mm(quieta)} mm (ronda 2: 35)`);
 });
 
-test("con los datos de verdad, el puño sobre la palma de AYUDAR (ITESO) queda apoyado: se toca en lo más alto de la subida", { ...conDatos, todo: "N18, revisión de la ronda 3: AYUDAR de la publicada queda como en la ronda 2 (la muñeca se aparta 171 mm y se tocan en 13 de 78 cuadros). Con la dirección nueva (el puño se separa hacia arriba) se tocaban en 22, pero lo que la regla mueve la muñeca cambiaba a 1.8 m/s y el puño quedaba flotando 5 cm sobre la palma en lo más alto: hace falta una regla que acerque, no solo una que separe" }, (t) => {
+test("con los datos de verdad, el puño sobre la palma de AYUDAR (ITESO) queda apoyado: se toca en lo más alto de la subida", { ...conDatos, todo: "N18, ronda 4: con la regla que acerca (ACERCAR) el puño de AYUDAR de la publicada se toca en 34 de 78 cuadros (rondas 2 y 3: 13) y la muñeca se sigue apartando 171 mm, pero no llega al 80 %: la regla resuelve con la mano gruesa, que en las orillas de la palma sobra hasta 15 mm, y acerca a lo más 4 cm (ver NOTAS_ESTUDIO, N18, Parte 6)" }, (t) => {
   const datos = JSON.parse(readFileSync(RUTA_REAL, "utf8"));
   if (!RONDA2[`AYUDAR ${datos.glosas.AYUDAR?.origen}`]) { t.skip(`AYUDAR viene de otro clip (${datos.glosas.AYUDAR?.origen ?? "ninguno"})`); return; }
   const r = desviacionYContacto(datos, "AYUDAR");

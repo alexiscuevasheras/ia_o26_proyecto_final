@@ -499,7 +499,21 @@ export function primitivasManoGruesa(anatomica, esIzquierda, palma) {
 // `activo: false`: como antes de N18 (largos de los datos y empujes por cuadro dibujado). `soloLargos: true`: largos
 // fijos pero sin la regla (para medir qué hace cada parte). `escalonar: false`: sin escalonar los brazos en las
 // transiciones con cruce (avatar.js, construirLinea).
-export const OPCIONES_CRUCES = { activo: true, codos: true, soloLargos: false, escalonar: true, alDibujar: true, replanear: true };
+// (ronda 4: `acercar`, la regla que acerca las manos que en el clip se apoyan una en otra; `delante`, que donde CEDE no puede
+// pasar por detrás, el que se mueve pase por delante. Con las dos en false, y OPCIONES_MANO.formaEstable y
+// orientacionCoherente en false, el avatar dibuja exactamente como en la ronda 3: tests/web/fixtures/huella_ronda3.json.
+// `delante` está hecho pero APAGADO (revisión de la ronda 4): no ayuda en METRO (ahí sí se puede pasar por detrás) y su único
+// efecto medido es AYUDAR de la animación publicada, que estaba aprobada y cambiaba 18 cm; ver NOTAS_ESTUDIO, N18, Parte 6)
+export const OPCIONES_CRUCES = { activo: true, codos: true, soloLargos: false, escalonar: true, alDibujar: true, replanear: true, acercar: true, delante: false };
+/**
+ * (Ronda 4) Las manos que en el clip se apoyan una en otra se tocan también en lo dibujado (acercarManos). `casi` y `toca`:
+ * un episodio del clip son las poses seguidas en que las manos (o una mano y el otro antebrazo) quedan a `casi` o menos, con
+ * `tocaMinimo` segundos o más a `toca` o menos (a 15 cuadros/s, dos cuadros: así nunca se pegan manos que en el clip no llegan a
+ * tocarse, ni las que solo se rozan un instante); `relativa`: solo donde en el clip una mano casi no se mueve respecto a la otra
+ * (se apoyan, cepillan o cortan despacio; dos manos que pasan una junto a la otra, como en ACTOR, no); `maximo`: lo más que se
+ * acerca una muñeca por esto.
+ */
+export const ACERCAR = { casi: 0.02, toca: 0.003, tocaMinimo: 0.1, relativa: 0.3, maximo: 0.04 };
 export const HOLGURA_CRUCES = 0.0015; // m entre dos piezas al acomodarlas: se tocan sin atravesarse
 export const TOLERANCIA_CRUCES = 0.003; // m: lo que se acepta al medir (las piezas para resolver son más gruesas)
 export const VELOCIDAD_CORRECCION = 0.6; // m/s: lo más rápido que aparece o se quita lo que la regla mueve la muñeca
@@ -1660,7 +1674,9 @@ function resolverCrucesCon(poses0, tiempos0, ctx, { inicio = null, fin = null, r
       let [F, u, dirs] = [g.frente, g.u, g.dirs];
       if (fijas[f][F] && !fijas[f][1 - F]) [F, u, dirs] = [1 - F, escalar(u, -1), null];
       // (Parte 5: `cede` se decide abajo, después de ver lo que pasa si se aparta el de adelante; se guarda en el grupo)
-      const cede = Boolean(grupoDe[f]?.cedeFija?.has(f)) && !g.lateral && !fijas[f][1 - F];
+      // (ronda 4: o, si así no se pudo, el que se mueve pasa por delante del quieto, `delanteFija`)
+      if (grupoDe[f]?.delanteFija?.has(f) && !g.lateral && !fijas[f][1 - F]) [F, u, dirs] = [1 - F, [0, 0, 1], null];
+      const cede = Boolean(grupoDe[f]?.cedeFija?.has(f)) && !g.lateral && !fijas[f][1 - F] && !grupoDe[f]?.delanteFija?.has(f);
       return { F, u, dirs, lateral: g.lateral && !fijas[f][0] && !fijas[f][1], normal: g.normal, cede };
     });
     if (!orden.some(Boolean)) return S;
@@ -1682,8 +1698,10 @@ function resolverCrucesCon(poses0, tiempos0, ctx, { inicio = null, fin = null, r
     // si no, como antes. Se decide con lo último que se resolvió; si se queda, se vuelve a planear la mano y se revisa otra
     // vez (abajo), y al final resolverCruces compara toda la seña con como antes (peorEnClip).
     const nuevos = [];
+    const marcadosDe = new Map(); // (ronda 4: los instantes de cada grupo, por si pasar por detrás no se puede)
     for (const g of grupos) {
       g.cedeEn = new Set();
+      g.delanteEn = new Set();
       if (g.lateral || (transicion && (g.primero === 0 || g.ultimo === n - 1))) continue;
       const marcados = [];
       for (let f = 0; f < n; f++) {
@@ -1697,6 +1715,7 @@ function resolverCrucesCon(poses0, tiempos0, ctx, { inicio = null, fin = null, r
       }
       if (!marcados.length) continue;
       for (let f = 0; f < n; f++) if (grupoDe[f] === g && marcados.some((t) => Math.abs(tiempos[f] - t) <= CEDE.alrededor)) g.cedeEn.add(f);
+      marcadosDe.set(g, new Set(g.cedeEn));
       nuevos.push(g);
     }
     if (!nuevos.length) return null;
@@ -1712,7 +1731,38 @@ function resolverCrucesCon(poses0, tiempos0, ctx, { inicio = null, fin = null, r
     _interno.depurarCede?.(nuevos.map((g) => ({ primero: g.primero, ultimo: g.ultimo, antes: comoQueda(S4, g), despues: comoQueda(S4b, g), quietoAntes: quieto(S4, g), quietoDespues: quieto(S4b, g), n: g.cedeEn.size })));
     for (const g of rechazados) g.cedeEn = new Set();
     marcar();
-    if (rechazados.length === nuevos.length) return null;
+    // (ronda 4) Donde pasar por detrás no se pudo (el de atrás choca con el cuerpo o queda peor), el que se mueve pasa POR
+    // DELANTE del quieto, hacia adelante, en esos mismos instantes: también así el quieto no se mueve, y el que se mueve no tiene
+    // que torcer el antebrazo para meterse entre el cuerpo y el otro brazo. En METRO, con la mano derecha pasando por detrás
+    // de la izquierda, el antebrazo derecho se torcía y la mano giraba hasta 350 °/s más que en el clip (se volteaba).
+    const delante = [];
+    for (const g of OPCIONES_CRUCES.delante ? rechazados : []) {
+      g.delanteEn = new Set([...(marcadosDe.get(g) ?? [])]);
+      if (g.delanteEn.size) delante.push(g);
+    }
+    let S4c = null;
+    if (delante.length) {
+      const quietoDe = new Map();
+      const conDelante = orden.map((o, f) => {
+        const g = grupoDe[f];
+        if (!o || !g?.delanteEn?.has(f) || o.lateral || fijas[f][1 - o.F]) return o;
+        quietoDe.set(f, o.F);
+        return { ...o, F: 1 - o.F, u: [0, 0, 1], dirs: null, cede: false };
+      });
+      S4c = conOrden(S, conDelante);
+      const quietoC = (Sx, g) => masMovido(Sx, g, (f) => (g.delanteEn.has(f) && quietoDe.has(f) ? [quietoDe.get(f)] : []));
+      // (como con CEDE, salvo el contacto: la mano que pasa por delante deja de tocar el antebrazo que, como antes, empujaba)
+      const sinContacto = (x, y) => peorQue({ ...x, toca: y.toca }, y);
+      const malos = delante.filter((g) => quietoC(S4c, g) > CEDE.ganancia * quietoC(S4, g) || sinContacto(comoQueda(S4c, g), comoQueda(S4, g)));
+      _interno.depurarCede?.({ delante: delante.map((g) => ({ primero: g.primero, ultimo: g.ultimo, antes: comoQueda(S4, g), despues: comoQueda(S4c, g), quietoAntes: quietoC(S4, g), quietoDespues: quietoC(S4c, g), malo: malos.includes(g) })) });
+      for (const g of malos) g.delanteEn = new Set();
+      if (malos.length === delante.length) S4c = null;
+      else {
+        for (let f = 0; f < n; f++) if (conDelante[f] !== orden[f] && grupoDe[f]?.delanteEn?.has(f)) orden[f] = conDelante[f];
+        if (malos.length) S4c = conOrden(S, orden);
+      }
+    }
+    if (rechazados.length === nuevos.length) return S4c;
     return rechazados.length ? conOrden(S, orden) : S4b;
   };
   /**
@@ -1971,9 +2021,9 @@ function resolverCrucesCon(poses0, tiempos0, ctx, { inicio = null, fin = null, r
   const conCede = ultimo ? probarCede(ultimo) : null;
   if (conCede) {
     antesDeCede.plan = ctx.guardarPlan?.() ?? null; // (probarCede no vuelve a planear la mano: el plan es el de antes)
-    const cediendo = grupos.filter((g) => g.cedeEn?.size);
+    const cediendo = grupos.filter((g) => g.cedeEn?.size || g.delanteEn?.size);
     const sinCede = cediendo.map((g) => comoQueda(antesDeCede.sol, g));
-    for (const g of grupos) g.cedeFija = g.cedeEn;
+    for (const g of grupos) [g.cedeFija, g.delanteFija] = [g.cedeEn, g.delanteEn];
     sol = conCede;
     usoNuevo = true;
     if (ctx.replanear) {
@@ -2003,9 +2053,11 @@ function resolverCrucesCon(poses0, tiempos0, ctx, { inicio = null, fin = null, r
   const giro = poses.map((_, f) => [0, 1].map((i) => sol[i][f]?.delta ?? 0));
   // La regla con lo que de verdad se dibuja: la mano se vuelve a limitar con el codo nuevo y puede quedar un poco
   // distinta de la que se usó al resolver; donde así algo entra, se resuelve esa pose otra vez desde lo dibujado.
-  const realDe = (f, i) => {
+  // (ronda 4: `dibujo`, con los dedos que se dibujan, con la forma estable; si no, con los que resuelve la regla. Lo que se repara,
+  // los codos, lo que se acerca y lo que se afina va con los dibujados; cómo quedó la seña, para elegir, con los de la regla)
+  const realDe = (f, i, dibujo = true) => {
     const a = alfa0[f][i] ?? des[f][i]?.alfa;
-    const b = ctx.brazo(poses[f], i, a != null ? { correccion: sumar(base[f][i], delta[f][i]), alfa: a + giro[f][i] } : { correccion: sumar(base[f][i], delta[f][i]), buscar: true });
+    const b = ctx.brazo(poses[f], i, a != null ? { correccion: sumar(base[f][i], delta[f][i]), alfa: a + giro[f][i], dibujo } : { correccion: sumar(base[f][i], delta[f][i]), buscar: true, dibujo });
     if (b?.mano) b.piezas = piezasDeEstado(b, ctx.palma);
     return b?.mano ? b : null;
   };
@@ -2014,8 +2066,110 @@ function resolverCrucesCon(poses0, tiempos0, ctx, { inicio = null, fin = null, r
     if (!g) return null;
     let o = { F: g.frente, u: g.u, dirs: g.dirs, cede: Boolean(g.cedeEn?.has(f)) && !g.lateral && !fijas[f][1 - g.frente] };
     if (fijas[f][o.F] && !fijas[f][1 - o.F]) o = { F: 1 - o.F, u: escalar(o.u, -1), dirs: null, cede: false };
+    else if (g.delanteFija?.has(f) && !g.lateral && !fijas[f][1 - o.F]) o = { F: 1 - o.F, u: [0, 0, 1], dirs: null, cede: false }; // (ronda 4)
     return o;
   });
+  /**
+   * (Ronda 4) Acerca las manos que en el clip se apoyan una en otra (ACERCAR): en cada episodio del clip (las poses seguidas en
+   * que las manos, o una mano y el otro antebrazo, quedan a ACERCAR.casi o menos, con al menos una tocándose) y donde una mano
+   * casi no se mueve respecto a la otra, si lo resuelto las deja separadas más de ACERCAR.toca, se acercan por la normal del
+   * contacto hasta quedar a HOLGURA_CRUCES (las dos la mitad; si una se mueve en el clip y la otra casi no, la que se mueve
+   * CEDE.parte), sin pasar de ACERCAR.maximo y solo si así nada entra en nada (si no, menos). Lo que se acercan aparece y se
+   * quita a lo más a VELOCIDAD_CORRECCION (achicando, nunca extendiéndolo a poses que no lo piden). Cambia `delta` y devuelve en
+   * qué poses acercó.
+   */
+  const acercarManos = () => {
+    const separacion = (I, D) => {
+      let mejor = null;
+      for (const [a, b] of [["mano", "mano"], ["mano", "antebrazo"], ["antebrazo", "mano"]]) {
+        if (!I[a] || !D[b]) continue;
+        const c = contactoPiezas(I[a], D[b]);
+        if (c.normal && (!mejor || c.prof > mejor.prof)) mejor = c;
+      }
+      return mejor; // (prof > 0: se hunden; −prof es lo que las separa)
+    };
+    // el clip: con la mano fina (como se dibuja y como se mide)
+    const fina = (b) => ({ ...b.piezas, mano: piezaDeMano(b.mano, b.izquierda, ctx.palma) });
+    const enClip = poses.map((_, f) => {
+      if (!des[f][0]?.mano || !des[f][1]?.mano || fijas[f][0] || fijas[f][1]) return null;
+      const c = separacion(fina(des[f][0]), fina(des[f][1]));
+      return c ? -c.prof : null;
+    });
+    const quiere = new Array(n).fill(false);
+    const esCuadro = new Set(deCuadro);
+    const pasoCuadro = tiempos0.length > 1 ? (tiempos0[tiempos0.length - 1] - tiempos0[0]) / (tiempos0.length - 1) : 0;
+    for (let f = 0; f < n; f++) {
+      if (quiere[f] || enClip[f] == null || enClip[f] > ACERCAR.casi) continue;
+      let g = f;
+      while (g + 1 < n && enClip[g + 1] != null && enClip[g + 1] <= ACERCAR.casi) g++;
+      // (tocándose en cuadros del clip que suman al menos ACERCAR.tocaMinimo segundos: con un roce de un cuadro, una mano que pasa
+      // despacio junto a la otra quedaba pegada a ella todo el episodio. Solo cuentan los cuadros del clip, no los instantes de en
+      // medio que se agregan para resolver)
+      let toca = 0;
+      for (let k = f; k <= g; k++) if (enClip[k] <= ACERCAR.toca && esCuadro.has(k)) toca += pasoCuadro;
+      if (toca >= ACERCAR.tocaMinimo - 1e-9) for (let k = f; k <= g; k++) quiere[k] = true;
+      f = g;
+    }
+    _interno.depurarAcercar?.({ enClip, quiere, esCuadro, tiempos });
+    if (!quiere.some(Boolean)) return null;
+    // (una mano respecto a la otra en el clip, m/s)
+    const relativa = (f) => {
+      const [a, b] = [Math.max(f - 1, 0), Math.min(f + 1, n - 1)];
+      if (b === a || !des[a][0]?.mano || !des[b][0]?.mano || !des[a][1]?.mano || !des[b][1]?.mano) return 0;
+      const r = restar(restar(des[b][1].muneca, des[b][0].muneca), restar(des[a][1].muneca, des[a][0].muneca));
+      return norma(r) / Math.max(tiempos[b] - tiempos[a], 1e-6);
+    };
+    const reales = (f, extra = null) => [0, 1].map((i) => {
+      const r = realDe(f, i);
+      if (!r || !extra) return r;
+      const e = ponerBrazo(r, sumar(r.muneca, extra[i]), r.alfa);
+      return { ...r, muneca: e.muneca, codo: e.codo, alfa: e.alfa, piezas: e.piezas };
+    });
+    // (y con la mano fina, como se dibuja y se mide: la gruesa con que se resuelve puede quedarse corta hasta 4 mm en algún
+    // punto, y al acercar a 1.5 mm la dibujada llegaba a hundirse 4–5 mm en el otro antebrazo: ORDENAR, TAXI)
+    const finas = (b) => ({ ...b.piezas, mano: piezaDeMano({ ...b.mano, puntos: b.mano.puntos.map((q) => sumar(q, restar(b.muneca, b.mano.puntos[0]))) }, b.izquierda, ctx.palma) });
+    const libre = (brazos, f) => {
+      if (honduraDePose(brazos, cuerpos[f], fijas[f]) > FACTIBLE) return false;
+      const [I, D] = brazos.map(finas);
+      return honduraEntre(I, D, ["mano", "antebrazo"], ["mano", "antebrazo"]) <= FACTIBLE;
+    };
+    const acerca = poses.map(() => [CERO, CERO]);
+    for (let f = 0; f < n; f++) {
+      if (!quiere[f] || extremo(f) || relativa(f) > ACERCAR.relativa) continue;
+      const real = reales(f);
+      if (!real[0] || !real[1]) continue;
+      const c = separacion(real[0].piezas, real[1].piezas);
+      if (!c || -c.prof <= ACERCAR.toca) continue;
+      const falta = Math.min(-c.prof - HOLGURA_CRUCES, ACERCAR.maximo);
+      const [vI, vD] = [rapidez[f][0], rapidez[f][1]];
+      const partes = vD >= CEDE.razon * vI + CEDE.margen ? [1 - CEDE.parte, CEDE.parte] : vI >= CEDE.razon * vD + CEDE.margen ? [CEDE.parte, 1 - CEDE.parte] : [0.5, 0.5];
+      // (la normal va de la pieza derecha a la izquierda: la izquierda se acerca por −normal y la derecha por +normal)
+      for (const k of [1, 0.75, 0.5, 0.25]) {
+        const mover = [escalar(c.normal, -falta * k * partes[0]), escalar(c.normal, falta * k * partes[1])];
+        if (libre(reales(f, mover), f)) { acerca[f] = mover; break; }
+      }
+    }
+    // (que aparezca y se quite a lo más a VELOCIDAD_CORRECCION: de dos poses vecinas que difieren de más, la que pide más se
+    // achica; así nunca se acerca una pose que no lo pidió) y otra vez que nada entre (si no, a la mitad, o nada)
+    const suaves = [0, 1].map((i) => limitarVectoresHaciaAbajo(acerca.map((x) => x[i]), tiempos, VELOCIDAD_CORRECCION));
+    const usadas = [];
+    for (let f = 0; f < n; f++) {
+      let mover = [suaves[0][f], suaves[1][f]];
+      if (norma(mover[0]) + norma(mover[1]) < 1e-6) continue;
+      if (!libre(reales(f, mover), f)) mover = mover.map((v) => escalar(v, 0.5));
+      if (!libre(reales(f, mover), f)) continue;
+      // (y con lo que de verdad se dibuja: con el codo nuevo la mano se vuelve a limitar y puede girar un poco; si así algo entra,
+      // a la mitad, y si no, nada)
+      let puesto = false;
+      for (const k of [1, 0.5]) {
+        for (const i of [0, 1]) delta[f][i] = sumar(delta[f][i], escalar(mover[i], k));
+        if (libre([realDe(f, 0), realDe(f, 1)], f)) { puesto = true; break; }
+        for (const i of [0, 1]) delta[f][i] = restar(delta[f][i], escalar(mover[i], k));
+      }
+      if (puesto) usadas.push(f);
+    }
+    return usadas;
+  };
   const VUELTAS_REPARAR = 4;
   for (let vuelta = 0; vuelta < VUELTAS_REPARAR; vuelta++) {
     let reparo = false;
@@ -2057,7 +2211,10 @@ function resolverCrucesCon(poses0, tiempos0, ctx, { inicio = null, fin = null, r
       }
     }
   }
-  _interno.depurar?.({ tiempos, sol, des, delta, giro, transicion });
+  // (ronda 4) Y las manos que en el clip se apoyan una en otra, que se toquen (acercarManos): hoy la regla solo separa, y lo que
+  // separó (o el freno con que se quita) dejaba las manos a centímetros donde el clip las tiene juntas.
+  const acercadas = !transicion && OPCIONES_CRUCES.acercar ? acercarManos() : null;
+  _interno.depurar?.({ tiempos, sol, des, delta, giro, transicion, acercadas });
   // Lo que queda: las correcciones y los codos que se dibujan.
   const correcciones = poses.map((_, f) => [0, 1].map((i) => sumar(base[f][i], delta[f][i])));
   const codos = poses.map((p, f) => [0, 1].map((i) => {
@@ -2080,7 +2237,7 @@ function resolverCrucesCon(poses0, tiempos0, ctx, { inicio = null, fin = null, r
       const cs = cuerposDe(pose);
       const real = [0, 1].map((i) => {
         if (!a.codos[i] || !b.codos[i]) return null;
-        const r = ctx.brazo(pose, i, { correccion: mezclar(a.correcciones[i], b.correcciones[i], 0.5), codoEntre: [a.codos[i], b.codos[i], 0.5] });
+        const r = ctx.brazo(pose, i, { correccion: mezclar(a.correcciones[i], b.correcciones[i], 0.5), codoEntre: [a.codos[i], b.codos[i], 0.5], dibujo: true });
         if (r?.mano) r.piezas = piezasDeEstado(r, ctx.palma);
         return r?.mano ? r : null;
       });
@@ -2165,7 +2322,7 @@ function resolverCrucesCon(poses0, tiempos0, ctx, { inicio = null, fin = null, r
     calidad = { quieto: [0, 0], mueve: [0, 0], toca: 0, codo: 0, muneca: 0, mano: 0, imposibles: imposibles.length };
     const fina = (b) => ({ antebrazo: b.piezas.antebrazo, mano: piezaDeMano(b.mano, b.izquierda, ctx.palma) });
     const PARES = [["mano", "mano"], ["mano", "antebrazo"], ["antebrazo", "mano"]];
-    const reales = poses.map((_, f) => [0, 1].map((i) => (des[f][i]?.mano ? realDe(f, i) : null)));
+    const reales = poses.map((_, f) => [0, 1].map((i) => (des[f][i]?.mano ? realDe(f, i, false) : null)));
     for (let f = 0; f < n; f++) {
       const real = reales[f];
       for (const i of [0, 1]) {
@@ -2220,6 +2377,31 @@ function limitarVectores(serie, tiempos, vmax, fijas) {
     let [mover, ancla] = norma(s[g]) <= norma(s[f]) ? [g, f] : [f, g];
     if (fijas[mover]) [mover, ancla] = [ancla, mover];
     if (fijas[mover]) return false;
+    s[mover] = sumar(s[ancla], escalar(restar(s[mover], s[ancla]), max / nd));
+    return true;
+  };
+  for (let vuelta = 0; vuelta < 2 * n + 4; vuelta++) {
+    let cambio = false;
+    for (let f = 1; f < n; f++) cambio = acercar(f - 1, f) || cambio;
+    for (let f = n - 2; f >= 0; f--) cambio = acercar(f + 1, f) || cambio;
+    if (!cambio) break;
+  }
+  return s;
+}
+
+/**
+ * (Ronda 4) Como limitarVectores, pero de dos muestras vecinas que se alejan de más, la que pide MÁS se acerca a la otra: lo
+ * que pide cada muestra solo se achica, nunca se extiende a las vecinas (para lo que acerca dos manos: acercarManos).
+ */
+function limitarVectoresHaciaAbajo(serie, tiempos, vmax) {
+  const s = serie.map((v) => [...v]);
+  const n = s.length;
+  const acercar = (f, g) => {
+    const d = restar(s[g], s[f]);
+    const max = vmax * Math.abs(tiempos[g] - tiempos[f]) + 1e-9;
+    const nd = norma(d);
+    if (nd <= max) return false;
+    const [mover, ancla] = norma(s[g]) >= norma(s[f]) ? [g, f] : [f, g];
     s[mover] = sumar(s[ancla], escalar(restar(s[mover], s[ancla]), max / nd));
     return true;
   };

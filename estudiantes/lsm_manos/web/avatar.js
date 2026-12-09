@@ -16,8 +16,8 @@ import {
   ARREGLO_AL_DIBUJAR, OPCIONES_CRUCES, arregloChico, capsulasDeBrazos, cuerpoFijo, cuerposDeRegla, honduraDeCapsulas, honduraDePose, piezasDeEstado, resolverCruces,
 } from "./colision.js";
 import {
-  OPCIONES_MANO, colocarEnTransicion, excesoDeMano, extremoDeTransicion, guiaDePose, limitarMano, marcoDeReferencia, mezclarPlan, planearDedos, planearMano,
-  referenciasDelClip, replanearMano, topesConPeso,
+  OPCIONES_MANO, coherenciaDeOrientacion, colocarEnTransicion, excesoDeMano, extremoDeTransicion, guiaDePose, limitarMano, marcoDeReferencia, mezclarPlan, planearDedos,
+  planearMano, referenciasDelClip, replanearMano, topesConPeso,
 } from "./limites.js";
 import {
   OPCIONES_SENALAR, acercarAlAlcance, apuntaEnElAire, corregirClip, entradaDeTabla, fueraDePiezas, marcoCabeza, piezasEnMundo, radiosDeMuestras,
@@ -118,7 +118,7 @@ function mezclarPoses(a, b, t) {
 function copiarPose(pose) {
   const copia = { cuerpo: pose.cuerpo.map((p) => [...p]), manos: pose.manos.map((m) => m && m.map((p) => [...p])) };
   if (pose.desplazamientos) copia.desplazamientos = [...pose.desplazamientos];
-  for (const campo of ["antebrazos", "dedos", "guias", "limites", "limitesGiro", "marcosRef", "correcciones", "codos", "codosTabla"]) if (pose[campo]) copia[campo] = [...pose[campo]]; // N18
+  for (const campo of ["antebrazos", "dedos", "dedosRegla", "guias", "limites", "limitesGiro", "marcosRef", "correcciones", "codos", "codosTabla"]) if (pose[campo]) copia[campo] = [...pose[campo]]; // N18
   if (pose.codosEntre) copia.codosEntre = pose.codosEntre;
   return copia;
 }
@@ -325,7 +325,11 @@ function prepararClip(glosa, esqueleto, relajada, entrada = null, opciones = {})
   }
   // N18 (limites.js): todo una vez por clip, la primera vez que se usa (planearSiFalta), también las de la tabla
   // para señalar: planearlas al cargar hacía tardar la carga 2.8 s en un teléfono lento (CPU frenada 4×).
-  clip.pendiente = () => planearClip(clip, esqueleto, visibles, { fps, codo }, corregir);
+  // (ronda 4: qué tan confiable es la orientación de cada mano por lo que salta, en los datos tal como salieron de MediaPipe)
+  clip.pendiente = () => {
+    clip.coherencia = [0, 1].map((m) => coherenciaDeOrientacion(glosa.cuadros.map((c) => c.manos[m] ?? null), fps));
+    planearClip(clip, esqueleto, visibles, { fps, codo }, corregir);
+  };
   return clip;
 }
 
@@ -346,7 +350,7 @@ function planearSiFalta(clip) {
  */
 function planearClip(clip, esqueleto, visibles, { fps, codo }, corregir) {
   const visto = [0, 1].map((m) => visibles.map((v) => v[m]));
-  clip.giros = planearMano(clip, esqueleto.brazos, visto, { fps, codo });
+  clip.giros = planearMano(clip, esqueleto.brazos, visto, { fps, codo, coherencia: clip.coherencia });
   corregir();
   const plan = clip.plan;
   // Donde la tabla toca o apunta, la mano queda con el cono de antes (la tabla ya la dejó ahí tocando o
@@ -361,7 +365,12 @@ function planearClip(clip, esqueleto, visibles, { fps, codo }, corregir) {
     c.limitesGiro[plan.mano] = 1 - pesoTabla(i, plan.fases.filter((f) => !apuntaEnElAire(f.entrada)));
   });
   const fijos = [0, 1].map((m) => clip.map((c, i) => Boolean(plan && plan.mano === m && (pesoTabla(i) > 0 || c.desplazamientos?.[m]))));
-  clip.confianzaDedos = planearDedos(clip, { fps, fijos });
+  // (ronda 4) Los dedos con la forma estable se dibujan; la regla del cuerpo (colision.js) resuelve con los de sin ella
+  // (`dedosRegla`, en las manos en que la forma estable cambió algo): con los dedos estables, cambios chicos de la mano hacían que
+  // la regla eligiera otra cosa (TAXI de la publicada brincaba 16 cm; AÑO cambiaba 5.5 cm). Lo que la forma estable cambia lo
+  // cuidan el final de la regla (lo que repara, acerca y afina va con los dedos que se dibujan: realDe de colision.js) y la red al
+  // dibujar (reglaAlDibujar).
+  clip.confianzaDedos = planearDedos(clip, { fps, fijos, vistos: visto, estable: OPCIONES_MANO.formaEstable !== false, regla: true });
   referenciasDelClip(clip, esqueleto.brazos, { fps, codo });
   // N18 (colision.js): que nada se atraviese en el clip, con largos de hueso fijos. Se guarda, por cuadro, lo
   // que se mueve cada muñeca y el codo; al dibujar solo se interpola (como la tabla y el giro).
@@ -385,7 +394,7 @@ function resolverClip(clip, esqueleto, fps, { visto, fijos }) {
       codos[br.mano][f] = b ? b.codo : null;
       munecas[br.mano][f] = b ? b.muneca : null;
     }));
-    replanearMano(clip, esqueleto.brazos, visto, { fps, codos, munecas, fijos });
+    replanearMano(clip, esqueleto.brazos, visto, { fps, codos, munecas, fijos, coherencia: clip.coherencia });
   };
   // (revisión de la ronda 3) el plan de la mano tal como está, para volver a él exactamente: replanear parte de la mano que
   // ya está planeada, así que planear otra vez con el mismo antebrazo no regresa a la misma mano (CARPINTERO cambiaba)
@@ -431,7 +440,8 @@ function contextoCruces(esqueleto) {
   const lados = Object.entries(esqueleto.brazos);
   return {
     palma: PALMA_AVATAR,
-    brazo: (pose, i, opciones) => calcularBrazo(pose, esqueleto, lados[i][0], lados[i][1], opciones),
+    // (ronda 4: con los dedos sin la forma estable, salvo `dibujo`: lo que se revisa como se dibuja)
+    brazo: (pose, i, opciones) => calcularBrazo(pose, esqueleto, lados[i][0], lados[i][1], { ...opciones, paraRegla: !opciones?.dibujo }),
     fijo: (pose) => {
       const p = (mp) => esqueleto.p(pose, mp);
       return cuerpoFijo(p, marcoCabeza(p));
@@ -596,7 +606,7 @@ function mezclarEscalonado(a, b, t, dur, escalon, esqueleto) {
   const br = Object.values(esqueleto.brazos).find((x) => x.mano === m);
   pose.cuerpo[br.codo] = otra.cuerpo[br.codo];
   pose.cuerpo[br.muneca] = otra.cuerpo[br.muneca];
-  for (const campo of ["manos", "dedos", "guias", "marcosRef", "limites", "limitesGiro", "correcciones", "desplazamientos", "antebrazos", "codosTabla"]) { // (ronda 3: también el antebrazo del plan y el codo de la tabla, que limitan la mano: sin ellos, al terminar la rampa del primero la mano del otro daba un giro)
+  for (const campo of ["manos", "dedos", "dedosRegla", "guias", "marcosRef", "limites", "limitesGiro", "correcciones", "desplazamientos", "antebrazos", "codosTabla"]) { // (ronda 3: también el antebrazo del plan y el codo de la tabla, que limitan la mano: sin ellos, al terminar la rampa del primero la mano del otro daba un giro)
     if (!pose[campo] && !otra[campo]) continue;
     pose[campo] = [...(pose[campo] ?? [null, null])];
     pose[campo][m] = otra[campo]?.[m] ?? null;
@@ -934,7 +944,8 @@ function calcularBrazo(pose, esqueleto, lado, br, opciones = {}) {
   const [hombro, codoDatos, munecaDatos] = [br.hombro, br.codo, br.muneca].map((j) => pose.cuerpo[j]);
   // (los fijos del esqueleto o, si los datos no vienen de un esqueleto de largos fijos, los de esta pose)
   const largos = esqueleto.largos[lado] ?? { brazo: norma(restar(codoDatos, hombro)), antebrazo: norma(restar(munecaDatos, codoDatos)) };
-  const dedos = pose.dedos?.[br.mano];
+  // (ronda 4: la regla del cuerpo resuelve con los dedos sin la forma estable, `paraRegla`; se dibujan los estables)
+  const dedos = (opciones.paraRegla ? pose.dedosRegla?.[br.mano] : null) ?? pose.dedos?.[br.mano];
   let mano = pose.manos[br.mano] && (dedos ? manoConAngulos(pose.manos[br.mano], { derecha: lado === "der", palma: PALMA_AVATAR }, dedos)
     : anatomizar(pose.manos[br.mano], { derecha: lado === "der", palma: PALMA_AVATAR }));
   const base = { lado, br, hombro, hombros, k, largos, izquierda: lado === "izq", polo: POLO_CODO[lado] };
@@ -1257,6 +1268,7 @@ export function crearAvatar(canvas, datos, eventos) {
     pose.antebrazos = [...(pose.antebrazos ?? [null, null])];
     pose.antebrazos[br.mano] = { hombro, codo, muneca };
     if (pose.dedos) pose.dedos[br.mano] = null;
+    if (pose.dedosRegla) pose.dedosRegla[br.mano] = null; // (ronda 4)
     if (pose.marcosRef) pose.marcosRef[br.mano] = null;
     if (pose.guias) pose.guias[br.mano] = null;
     // N18: la letra no tiene plan de codo (se busca al dibujar, como antes) y su mano no se separa

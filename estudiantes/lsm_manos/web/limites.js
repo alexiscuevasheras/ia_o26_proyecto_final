@@ -33,8 +33,13 @@ const acotar = (v, bajo, alto) => Math.min(Math.max(v, bajo), alto);
 const envolver = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const suave = (t) => { const u = acotar(t, 0, 1); return u * u * (3 - 2 * u); };
 
-/** Con `activo: false` el avatar dibuja como antes de N18 (para comparar y para las pruebas). */
-export const OPCIONES_MANO = { activo: true };
+/**
+ * Con `activo: false` el avatar dibuja como antes de N18 (para comparar y para las pruebas). Ronda 4: con `formaEstable:
+ * false`, los dedos como en la ronda 3 (sin FORMA_ESTABLE: solo cambia lecturas cortas que van y regresan; en la vista previa,
+ * 7 brazos de 6 glosas); `orientacionCoherente` (COHERENCIA) está hecho pero APAGADO: con él,
+ * lo medido como volteo en METRO no bajaba y aparecían brincos nuevos en CONSTRUIR y TAMAULIPAS (ver NOTAS_ESTUDIO, N18, Parte 6).
+ */
+export const OPCIONES_MANO = { activo: true, formaEstable: true, orientacionCoherente: false };
 
 // Topes humanos (radianes). Pronación–supinación ~85° + 90° (unos 175° en total); la muñeca se dobla
 // ~75° hacia la palma, ~65° hacia el dorso, ~20° hacia el pulgar y ~30° hacia el meñique.
@@ -348,6 +353,39 @@ function rellenar(valores, pesos, sigma, extra = null, w0 = 0) {
   });
 }
 
+// (ronda 4) Una lectura de la orientación que va y regresa más rápido de lo que gira una mano no es confiable: MediaPipe la lee
+// mal (en METRO, mientras la mano derecha pasa frente a la izquierda, la palma de los datos salta 50–120° por cuadro, hacia un
+// lado y de regreso, y el plan, que la seguía, la volteaba de ida y vuelta). Se mide en los datos tal como salen de MediaPipe
+// (con el promedio móvil de 3 cuadros de avatar.js esos saltos se ven como un giro rápido pero creíble), sin contar el volteo de
+// palma por dorso de MediaPipe (que el plan ya resuelve): en cada cuadro, lo que la mano gira de ida y de vuelta con sus dos
+// vecinos (el camino menos lo que queda girada). Un giro rápido que sigue de largo no cuenta (puede ser de la seña); uno que va y
+// regresa en `ventana` segundos (de cada lado; a 15 cuadros/s, un cuadro), por encima de `desde` grados, baja la confianza de la
+// orientación, hasta 0 en `hasta`. Esos cuadros toman el giro y el doblez de los confiables cercanos (planearBrazo).
+export const COHERENCIA = { desde: grados(60), hasta: grados(120), ventana: 1 / 15 };
+
+/**
+ * La confianza (0–1) de la orientación de una mano en cada cuadro por lo que va y regresa con sus vecinos (ver COHERENCIA).
+ * `manos[f]`: los 21 puntos de los datos tal como salieron de MediaPipe, o null donde no se vio (ahí 1: la confianza de esos
+ * cuadros ya es 0 por no verse).
+ */
+export function coherenciaDeOrientacion(manos, fps) {
+  if (OPCIONES_MANO.orientacionCoherente === false) return manos.map(() => 1);
+  const H = manos.map((m) => (m ? marcoMano(m) : null));
+  const volteada = (A) => [escalar(A[0], -1), A[1], escalar(A[2], -1)];
+  const entre = (A, B) => Math.acos(acotar((punto(A[0], B[0]) + punto(A[1], B[1]) + punto(A[2], B[2]) - 1) / 2, -1, 1));
+  // (de dos lecturas seguidas, la del vecino como venga o volteada, la que más se le parece: así un volteo no cuenta)
+  const alinear = (A, B) => (entre(A, volteada(B)) < entre(A, B) ? volteada(B) : B);
+  // (los vecinos a `ventana` segundos: así «va y regresa» es la misma rapidez con datos a 15 o a 30 cuadros/s)
+  const k = Math.max(1, Math.round(COHERENCIA.ventana * fps));
+  return H.map((h, f) => {
+    if (!h || !H[f - k] || !H[f + k]) return 1;
+    const a = alinear(h, H[f - k]);
+    const b = alinear(h, H[f + k]);
+    const vaYRegresa = entre(a, h) + entre(h, b) - entre(a, b);
+    return 1 - suave((vaYRegresa - COHERENCIA.desde) / (COHERENCIA.hasta - COHERENCIA.desde));
+  });
+}
+
 // Cuánto cuesta escoger la palma volteada (grados², como un error de 40°) y el gusto por el giro
 // neutro: con pocos datos, la mano no se queda en un tope.
 const COSTO_VOLTEO = 40 ** 2;
@@ -379,7 +417,8 @@ function codosDelClip(clip, br, lado, ejeDe, munecaDe, { fps, codo: params }, ex
 /**
  * Planea la orientación de las manos de un clip (cuadros ya suavizados, con las dos manos rellenas) y
  * gira cada mano del clip a la planeada. `brazos`: los del esqueleto; `vistos[m][f]`: si la mano m se vio
- * en el cuadro f (las copias de rellenarManos no son dato); `opciones`: {fps, codo: {polo, torso}}.
+ * en el cuadro f (las copias de rellenarManos no son dato); `opciones`: {fps, codo: {polo, torso}, coherencia} (ronda 4:
+ * `coherencia[m][f]`, coherenciaDeOrientacion de los datos tal como salieron de MediaPipe).
  * Guarda en cada cuadro `guias` (el plan, en radianes) y devuelve, por mano, el giro planeado (grados).
  *
  * Por cuadro: la confianza (solo para planear) es 0 en las copias, baja con el codo casi recto y cuando
@@ -407,7 +446,7 @@ export function planearMano(clip, brazos, vistos, opciones) {
       const manosAhora = previo ? previo.manos : datos;
       const excesoDe = previo ? (f, hombro) => excesoDeMano(previo.manos[f], hombro, clip[f].cuerpo[br.muneca], derecha, previo.guias[f]) : null;
       const codos = codosDelClip(clip, br, lado, (f) => unitario(restar(manosAhora[f][9], manosAhora[f][0])), (f) => clip[f].cuerpo[br.muneca], opciones, excesoDe);
-      resultado = planearBrazo(clip, br, derecha, datos, codos, vistos[m], nunca, fps);
+      resultado = planearBrazo(clip, br, derecha, datos, codos, vistos[m], nunca, fps, { coherencia: opciones.coherencia?.[m] ?? null });
     }
     resultado.manos.forEach((mano, f) => { clip[f].manos[m] = mano; clip[f].guias[m] = resultado.guias[f]; });
     planes[m] = resultado.giros;
@@ -420,7 +459,7 @@ export function planearMano(clip, brazos, vistos, opciones) {
  * muñecas de cada cuadro (si no, las de los datos) y los cuadros cuya mano no se toca (la tabla para señalar):
  * ahí el plan sigue el giro que ya tiene la mano, para llegar a él sin brincos.
  */
-function planearBrazo(clip, br, derecha, datos, codos, visto, nunca, fps, { munecas = null, fijos = null } = {}) {
+function planearBrazo(clip, br, derecha, datos, codos, visto, nunca, fps, { munecas = null, fijos = null, coherencia = null } = {}) {
   const n = clip.length;
   const G = 180 / Math.PI;
   const R = (v) => (derecha ? v : espejo(v));
@@ -435,7 +474,7 @@ function planearBrazo(clip, br, derecha, datos, codos, visto, nunca, fps, { mune
     if (!nunca && !visto[f]) return 0;
     const doblez = Math.acos(acotar(m[1][1], -1, 1)); // entre el antebrazo y los dedos
     const codo = 0.25 + 0.75 * suave((flex[f] - grados(5)) / grados(10));
-    return codo * (1 - 0.8 * suave((doblez - grados(110)) / grados(40)));
+    return codo * (1 - 0.8 * suave((doblez - grados(110)) / grados(40))) * (coherencia?.[f] ?? 1);
   });
 
   const costoDe = (f, s) => {
@@ -494,14 +533,14 @@ function planearBrazo(clip, br, derecha, datos, codos, visto, nunca, fps, { mune
  * = el dibujado (con él se mezcla y se limita) y `guias[m]`. (Planear desde las manos de los datos, sin la primera
  * pasada, giraba más la mano y dejaba más brincos: 7 glosas contra 4 en el rescate.)
  */
-export function replanearMano(clip, brazos, vistos, { fps, codos, munecas, fijos }) {
+export function replanearMano(clip, brazos, vistos, { fps, codos, munecas, fijos, coherencia = null }) {
   for (const [lado, br] of Object.entries(brazos)) {
     const m = br.mano;
     if (!clip.every((c, f) => c.manos[m] && codos[m]?.[f] && munecas[m]?.[f])) continue;
     const derecha = lado === "der";
     const datos = clip.map((c) => c.manos[m]);
     const nunca = !vistos[m].some(Boolean);
-    const r = planearBrazo(clip, br, derecha, datos, codos[m], vistos[m], nunca, fps, { munecas: munecas[m], fijos: fijos[m] });
+    const r = planearBrazo(clip, br, derecha, datos, codos[m], vistos[m], nunca, fps, { munecas: munecas[m], fijos: fijos[m], coherencia: coherencia?.[m] ?? null });
     // (en los cuadros de la tabla quedan la mano, la guía y el antebrazo de antes: ahí la mano puede ir doblada
     // cerca de 90°, donde el giro y el doblez de lado casi no se distinguen, y medirla con otro antebrazo cambiaba
     // cómo se mezcla entre dos cuadros)
@@ -641,18 +680,180 @@ function acotarVelocidad(series, paso, fijosDe) {
   }
 }
 
+// ---------- Forma estable (ronda 4) ----------
+//
+// La idea de la integrante: «en todas las señas, como se empieza la configuración de los dedos, se termina; si la lee bien al
+// inicio, que se quede con esa mientras hace los movimientos (excepto algo femenino, porque ahí cambia)». MediaPipe lee mal los
+// dedos a media seña (la mano de canto, encima de la otra, movida): LIMPIAR perdía la L 0.7 s y la recuperaba; TÍA abría el
+// índice un instante. Con la confianza de arriba no bastaba: esos cuadros salen «bien vistos».
+//
+// (Revisión de la ronda 4) La primera versión dejaba la forma de los primeros 0.2 s y solo aceptaba otra si duraba 1 s cuando
+// después volvía: borraba formas reales a media seña (37 glosas en la vista previa: el puño de TLAXCALA, la mano plana de
+// CONSTRUIR, el índice de PRIMO), porque al principio la mano todavía se está formando (casi siempre relajada) y al final se
+// relaja otra vez. Ahora solo se cambia una LECTURA QUE VA Y REGRESA, con todo esto:
+//   - un hueco corto (FORMA_ESTABLE.corto o menos, por tiempo) entre dos tramos de la misma forma (`parecida`), cada uno de al
+//     menos FORMA_ESTABLE.estable y entre los dos más largos que el hueco; esa forma no es la mano relajada (la de entrar y salir);
+//   - la forma del hueco no aparece en ningún otro momento de la seña (una que se repite es de la seña: el índice de TÍA que se
+//     dobla y se estira, la mano que se cierra al final de AYUDAR);
+//   - y en el hueco hay cuadros poco confiables (`dudosos`): la confianza ya vio que ahí algo anda mal. Un hueco todo bien visto
+//     es una forma de la seña (el puño de CLASE o de MECANICO).
+// Todo lo demás queda exactamente como en la ronda 3: la forma que se forma al principio, un cambio que se queda hasta el final
+// (algo femenino), una forma real entre la entrada y la salida, una que se repite o una que dura más de `corto`.
+//
+// En el hueco, cada cuadro que muestra otra forma toma la que va de un lado al otro (la del último cuadro antes y la del
+// primero después, mezcladas en el tiempo: así no hay escalón ni la mano queda congelada); uno que se le parece queda tal cual.
+export const FORMA_ESTABLE = {
+  confiable: 0.5, // confianza de la forma desde la que un cuadro cuenta para decidir
+  estable: 0.2, // s: lo menos que dura (por tiempo) la forma a cada lado de la lectura que va y regresa
+  corto: 0.8, // s: lo más que dura (por tiempo) la lectura que va y regresa (LIMPIAR: 0.73 s)
+  dudosos: 0.25, // lo menos de los cuadros vistos de esa lectura que son poco confiables
+  parecida: 0.6, // (en umbrales) lo más que se apartan la forma de antes y la de después para ser «la misma»
+  doblado: grados(60), // un dedo que se dobla o se estira más que esto (suma de sus tres ángulos) es otra forma
+  pulgar: grados(60), // lo mismo para el pulgar (sus dos ángulos, o la dirección de su metacarpiano)
+  abierto: grados(30), // y lo abierto entre dos dedos vecinos
+  lejania: [0.8, 1], // un cuadro que se aparta de la forma que se queda hasta lejania[0] (en umbrales) queda tal cual; desde [1], toma esa
+};
+
+/** Lo que distingue una configuración (lista de aLista y dirección del metacarpiano del pulgar): ver formaDistinta. */
+function rasgos(v, pulgar) {
+  return {
+    doblado: [0, 1, 2, 3].map((k) => v[4 * k] + v[4 * k + 2] + v[4 * k + 3]),
+    abierto: [0, 1, 2].map((k) => v[4 * k + 1] - v[4 * k + 5]),
+    pulgar: v[16] + v[17],
+    metacarpiano: pulgar,
+  };
+}
+const RASGOS_RELAJADA = rasgos(RELAJADA_LISTA, RELAJADA.pulgar);
+
+/** Cuánto se parecen dos configuraciones (rasgos): lo que más difieren, entre su umbral (1 o más: son distintas). */
+function lejaniaDeForma(a, b, umbral = FORMA_ESTABLE) {
+  return Math.max(
+    ...a.doblado.map((x, k) => Math.abs(x - b.doblado[k]) / umbral.doblado),
+    ...a.abierto.map((x, k) => Math.abs(x - b.abierto[k]) / umbral.abierto),
+    Math.abs(a.pulgar - b.pulgar) / umbral.pulgar,
+    Math.acos(acotar(punto(a.metacarpiano, b.metacarpiano), -1, 1)) / umbral.pulgar,
+  );
+}
+
+/** Si dos configuraciones (rasgos) son distintas. */
+const formaDistinta = (a, b, umbral = FORMA_ESTABLE) => lejaniaDeForma(a, b, umbral) > 1;
+
+/** La mediana de cada componente (números o vectores) de una lista de rasgos. */
+function rasgosMedianos(lista) {
+  const med = (xs) => { const o = [...xs].sort((a, b) => a - b); return o[Math.floor(o.length / 2)]; };
+  return {
+    doblado: [0, 1, 2, 3].map((k) => med(lista.map((r) => r.doblado[k]))),
+    abierto: [0, 1, 2].map((k) => med(lista.map((r) => r.abierto[k]))),
+    pulgar: med(lista.map((r) => r.pulgar)),
+    metacarpiano: unitario([0, 1, 2].map((k) => med(lista.map((r) => r.metacarpiano[k])))),
+  };
+}
+
+/**
+ * Las lecturas que van y regresan de una mano (ver arriba). `rasgosDe[f]`: los rasgos del cuadro f, o null si no es confiable
+ * (no decide); `dudoso[f]`: si el cuadro se vio y es poco confiable (null si no se vio). Devuelve una lista de {antes, despues}:
+ * el último cuadro de la forma que se queda antes del hueco y el primero después; los cuadros de en medio (confiables o no) son
+ * la lectura que va y regresa. Exportada para las pruebas.
+ */
+export function lecturasQueRegresan(rasgosDe, fps, opciones = FORMA_ESTABLE, dudoso = rasgosDe.map((r) => !r)) {
+  // 1. Corridas: cuadros confiables seguidos con la misma forma (respecto a la mediana de la corrida).
+  const corridas = [];
+  let actual = null;
+  rasgosDe.forEach((r, f) => {
+    if (!r) return;
+    if (actual && !formaDistinta(r, rasgosMedianos(actual.cuadros.map((g) => rasgosDe[g])), opciones)) actual.cuadros.push(f);
+    else corridas.push((actual = { cuadros: [f] }));
+  });
+  for (const c of corridas) [c.desde, c.hasta, c.forma] = [c.cuadros[0], c.cuadros.at(-1), rasgosMedianos(c.cuadros.map((g) => rasgosDe[g]))];
+  const dura = (desde, hasta) => (hasta - desde + 1) / fps; // por tiempo, contando los cuadros poco confiables de en medio
+  const lecturas = [];
+  // 2. Desde cada corrida que no es la mano relajada, las siguientes de su misma forma mientras el hueco entre ellas dure
+  //    `corto` o menos; cada hueco con al menos `estable` de esa forma antes y después es una lectura que va y regresa.
+  let cubierto = -1; // (hasta dónde llega el último hueco: un grupo que empieza dentro de él no cuenta)
+  for (let k = 0; k < corridas.length; k++) {
+    const forma = corridas[k].forma;
+    if (corridas[k].desde < cubierto || !formaDistinta(forma, RASGOS_RELAJADA, opciones)) continue;
+    const grupo = [k];
+    for (let j = k + 1; j < corridas.length; j++) {
+      if (dura(corridas[grupo.at(-1)].hasta + 1, corridas[j].desde - 1) > opciones.corto + 1e-9) break;
+      if (lejaniaDeForma(corridas[j].forma, forma, opciones) <= opciones.parecida) grupo.push(j);
+    }
+    if (grupo.length < 2) continue;
+    const [primero, ultimo] = [corridas[grupo[0]].desde, corridas[grupo.at(-1)].hasta];
+    for (let q = 1; q < grupo.length; q++) {
+      const [a, b] = [corridas[grupo[q - 1]], corridas[grupo[q]]];
+      if (b.desde - a.hasta < 2 || grupo[q] === grupo[q - 1] + 1) continue; // (sin nada distinto en medio: ya es la misma forma)
+      // (con al menos `estable` de esa forma de cada lado, y más de ella que del hueco: si no, la que se queda es la del hueco)
+      const [previa, siguiente, hueco] = [dura(primero, a.hasta), dura(b.desde, ultimo), dura(a.hasta + 1, b.desde - 1)];
+      if (previa < opciones.estable - 1e-9 || siguiente < opciones.estable - 1e-9 || previa + siguiente < hueco) continue;
+      // (y la forma del hueco, la que más se aparta de la que se queda, no aparece en ningún otro momento de la seña, en dos
+      // cuadros confiables o más)
+      const enHueco = corridas.slice(grupo[q - 1] + 1, grupo[q]);
+      const peor = enHueco.reduce((x, c) => (lejaniaDeForma(c.forma, forma, opciones) > lejaniaDeForma(x.forma, forma, opciones) ? c : x));
+      const fuera = rasgosDe.filter((r, f) => r && (f <= a.hasta || f >= b.desde) && !formaDistinta(r, peor.forma, opciones)).length;
+      if (fuera >= 2) continue;
+      // (y en el hueco hay cuadros poco confiables, al menos `dudosos` de los que se vieron: los que no se vieron son copias del
+      // último visto y no dicen nada)
+      let [pocos, vistos] = [0, 0];
+      for (let f = a.hasta + 1; f < b.desde; f++) if (dudoso[f] != null) { vistos++; if (dudoso[f]) pocos++; }
+      if (!vistos || pocos < opciones.dudosos * vistos - 1e-9) continue;
+      lecturas.push({ antes: a.hasta, despues: b.desde });
+      cubierto = Math.max(cubierto, b.desde);
+    }
+  }
+  return lecturas;
+}
+
+/** (Para las pruebas y las herramientas) `depurar({lecturas, rasgosDe})`, si se pone, recibe lo que encontró estabilizarForma. */
+export const _formaInterno = { depurar: null };
+
+/**
+ * Deja la forma de una mano estable (ver arriba). `series[j][f]`: cada ángulo (aLista) ya con la confianza; `pulgar[f]`: la
+ * dirección del metacarpiano del pulgar (unitaria); `listas` y `pulgares`: los de los datos; `confianza[f]`; `visto[f]` (opcional):
+ * si la mano se vio en ese cuadro. Cambia `series` y `pulgar` en su lugar y devuelve cuántos cuadros cambió.
+ */
+function estabilizarForma(series, pulgar, listas, pulgares, confianza, fps, visto = null) {
+  // (los cuadros en que la mano no se vio son copias del último visto: no deciden nada)
+  const rasgosDe = listas.map((v, f) => (confianza[f] >= FORMA_ESTABLE.confiable && (!visto || visto[f]) ? rasgos(v, pulgares[f]) : null));
+  // (poco confiable: se vio y la confianza es baja; null: no se vio)
+  const dudoso = listas.map((_, f) => (!visto || visto[f] ? confianza[f] < FORMA_ESTABLE.confiable : null));
+  const lecturas = lecturasQueRegresan(rasgosDe, fps, FORMA_ESTABLE, dudoso);
+  _formaInterno.depurar?.({ lecturas, rasgosDe });
+  const J = series.length;
+  let cambiados = 0;
+  for (const { antes, despues } of lecturas) {
+    const [a, b] = [series.map((s) => s[antes]), series.map((s) => s[despues])];
+    for (let f = antes + 1; f < despues; f++) {
+      const u = (f - antes) / (despues - antes);
+      const objetivo = { angulos: a.map((x, k) => x + (b[k] - x) * u), pulgar: unitario(mezclar(pulgar[antes], pulgar[despues], u)) };
+      // (un cuadro que se parece a la forma que se queda, lejania[0] o menos, queda tal cual; uno que muestra otra, la toma; en
+      // medio, poco a poco)
+      const lejania = lejaniaDeForma(rasgos(series.map((s) => s[f]), pulgar[f]), rasgos(objetivo.angulos, objetivo.pulgar));
+      const deja = 1 - suave((lejania - FORMA_ESTABLE.lejania[0]) / (FORMA_ESTABLE.lejania[1] - FORMA_ESTABLE.lejania[0]));
+      if (deja >= 1) continue;
+      cambiados++;
+      for (let k = 0; k < J; k++) series[k][f] = objetivo.angulos[k] + deja * (series[k][f] - objetivo.angulos[k]);
+      pulgar[f] = unitario(mezclar(objetivo.pulgar, pulgar[f], deja));
+    }
+  }
+  return cambiados;
+}
+
 /**
  * Planea los dedos de cada mano del clip y deja en cada cuadro `dedos[m]` ({angulos, pulgar} de
  * angulosDeMano): rangos por articulación (los de anatomizar), velocidad máxima VELOCIDAD_DEDOS en el
  * tiempo del clip, y en los cuadros poco confiables, la forma de los vecinos confiables (o la relajada si
  * no hay). `fijos[m][f]`: cuadros cuya forma no se toca (los que corrige la tabla para señalar): ahí solo se acota la
- * velocidad de los dedos que no son el índice.
+ * velocidad de los dedos que no son el índice. Ronda 4: `estable` (por omisión, OPCIONES_MANO.formaEstable): con la forma
+ * estable (estabilizarForma); `vistos[m][f]` (opcional): si la mano m se vio en el cuadro f (para la forma estable); `regla`:
+ * deja además `dedosRegla[m]` = los dedos sin la forma estable (con ellos resuelve la regla del cuerpo, colision.js) en las
+ * manos en que la forma estable cambió algo (en las demás, null: son los mismos). Todo se planea una sola vez.
  * Devuelve, por mano, la confianza de cada cuadro.
  */
-export function planearDedos(clip, { fps, fijos = [[], []] }) {
+export function planearDedos(clip, { fps, fijos = [[], []], vistos = null, estable = OPCIONES_MANO.formaEstable !== false, regla = false }) {
   const n = clip.length;
   const confianzas = [null, null];
-  clip.forEach((pose) => { pose.dedos = [null, null]; });
+  clip.forEach((pose) => { pose.dedos = [null, null]; if (regla) pose.dedosRegla = [null, null]; });
   for (const m of [0, 1]) {
     if (!clip.every((c) => c.manos[m])) continue;
     const derecha = m === 1;
@@ -686,28 +887,40 @@ export function planearDedos(clip, { fps, fijos = [[], []] }) {
       const relleno = rellenar(serie, confianza, sigma, RELAJADA.pulgar[k], PESO_RELAJADA);
       return serie.map((v, f) => confianza[f] * v + (1 - confianza[f]) * relleno[f]);
     });
+    const pulgar = comp[0].map((_, f) => unitario([comp[0][f], comp[1][f], comp[2][f]]));
     // Donde la tabla para señalar toca o apunta, el índice queda como lo dejó ella (con él toca o apunta); los
     // demás dedos sí tienen la velocidad máxima (antes, en EL, ELLOS o USTEDES se movían hasta 1,600 °/s).
     const paso = VELOCIDAD_DEDOS / fps;
     const sinFijos = clip.map(() => false);
-    acotarVelocidad(series, paso, (j) => (j < 4 ? fijo : sinFijos));
-    let pulgar = comp[0].map((_, f) => unitario([comp[0][f], comp[1][f], comp[2][f]]));
-    // velocidad del metacarpiano del pulgar: se acerca al vecino si gira más que `paso` entre cuadros
-    for (let vuelta = 0; vuelta < 20; vuelta++) {
-      let cambio = false;
-      for (let f = 0; f + 1 < n; f++) {
-        const angulo = Math.acos(acotar(punto(pulgar[f], pulgar[f + 1]), -1, 1));
-        if (angulo <= paso + 1e-12) continue;
-        cambio = true;
-        const t = (angulo - paso) / angulo;
-        const [a, b] = [1, 1];
-        const [pa, pb] = [pulgar[f], pulgar[f + 1]];
-        if (a) pulgar[f] = unitario(mezclar(pa, pb, (t * a) / (a + b)));
-        if (b) pulgar[f + 1] = unitario(mezclar(pb, pa, (t * b) / (a + b)));
+    const terminar = (series, pulgar) => {
+      acotarVelocidad(series, paso, (j) => (j < 4 ? fijo : sinFijos));
+      // velocidad del metacarpiano del pulgar: se acerca al vecino si gira más que `paso` entre cuadros
+      for (let vuelta = 0; vuelta < 20; vuelta++) {
+        let cambio = false;
+        for (let f = 0; f + 1 < n; f++) {
+          const angulo = Math.acos(acotar(punto(pulgar[f], pulgar[f + 1]), -1, 1));
+          if (angulo <= paso + 1e-12) continue;
+          cambio = true;
+          const t = (angulo - paso) / angulo;
+          const [pa, pb] = [pulgar[f], pulgar[f + 1]];
+          pulgar[f] = unitario(mezclar(pa, pb, t / 2));
+          pulgar[f + 1] = unitario(mezclar(pb, pa, t / 2));
+        }
+        if (!cambio) break;
       }
-      if (!cambio) break;
+      return clip.map((_, f) => deLista(series.map((s) => s[f]), pulgar[f]));
+    };
+    // (ronda 4) Una lectura corta que va y regresa a media seña toma la forma de antes y después (estabilizarForma), sobre una
+    // copia: los de sin ella quedan para la regla del cuerpo. No en la mano que corrige la tabla para señalar: ahí la forma la deja
+    // la tabla.
+    const [seriesE, pulgarE] = [series.map((s) => [...s]), [...pulgar]];
+    const cambio = estable && !fijo.some(Boolean) ? estabilizarForma(seriesE, pulgarE, listas, pulgares, confianza, fps, vistos?.[m] ?? null) : 0;
+    const dibujados = terminar(seriesE, pulgarE);
+    clip.forEach((pose, f) => { pose.dedos[m] = dibujados[f]; });
+    if (regla && cambio) {
+      const sinEstable = terminar(series, pulgar);
+      clip.forEach((pose, f) => { pose.dedosRegla[m] = sinEstable[f]; });
     }
-    clip.forEach((pose, f) => { pose.dedos[m] = deLista(series.map((s) => s[f]), pulgar[f]); });
     confianzas[m] = confianza;
   }
   return confianzas;
@@ -769,6 +982,11 @@ export function mezclarPlan(pose, a, b, t) {
     if (a.dedos?.[m] || b.dedos?.[m]) {
       const [da, db] = [a.dedos?.[m] ?? angulosDeMano(ma, derecha), b.dedos?.[m] ?? angulosDeMano(mb, derecha)];
       pose.dedos[m] = t <= 0 ? da : t >= 1 ? db : mezclarDedos(da, db, t);
+    }
+    // (ronda 4: los dedos sin la forma estable, con que resuelve la regla del cuerpo: ver planearClip de avatar.js)
+    if (a.dedosRegla?.[m] || b.dedosRegla?.[m]) {
+      const [da, db] = [a.dedosRegla?.[m] ?? a.dedos?.[m] ?? angulosDeMano(ma, derecha), b.dedosRegla?.[m] ?? b.dedos?.[m] ?? angulosDeMano(mb, derecha)];
+      (pose.dedosRegla ??= [null, null])[m] = t <= 0 ? da : t >= 1 ? db : mezclarDedos(da, db, t);
     }
     const [Fa, Fb] = [marcoDeReferencia(a, m), marcoDeReferencia(b, m)];
     if (!Fa || !Fb) continue;
