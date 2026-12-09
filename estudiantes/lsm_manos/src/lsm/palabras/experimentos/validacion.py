@@ -13,6 +13,11 @@ pesa lo mismo: 22 de T5 y 43 del corpus22).
 Estas filas NUNCA entrenan: comprobar_entrenamiento falla si se cuela una. La prueba final (todas
 las sesiones de p4, uaemex-10 y 11) no está aquí; comun.preparar la rechaza.
 
+Desde P18 (N24) hay otra validación, la de P18 (ARCHIVOS_P18, es_validacion_p18): las sesiones de p5 a p9
+(5 personas nuevas, grabadas el 2026-12-08 con web/grabar.html, 692 señas de 32 glosas en
+datos/secuencias_p5p9_validacion.npz) más el corpus22: 10 personas. Ahí las sesiones de T5 de p1 y p2 ya no
+validan: P18 las prueba en el entrenamiento. Lo de arriba (T5 + corpus22) no cambia: es lo que usaron N20 y P17.
+
 Uso en un experimento:
     datos, y, glosas, _ = preparar([UAEMEX, ITESO, CICESE, *ARCHIVOS], recortes=RECORTES)
     validacion = es_validacion(datos.dataset, datos.ident)
@@ -33,6 +38,12 @@ ARCHIVOS = (T5, CORPUS22)
 PERSONAS_T5 = ("propio-p1", "propio-p2")
 PERSONAS_CORPUS22 = tuple(f"corpus22-c22_0{i}" for i in range(1, 6))
 PERSONAS = PERSONAS_T5 + PERSONAS_CORPUS22
+
+# La validación de P18 (N24): p5–p9 y el corpus22. Las sesiones de T5 de p1 y p2 no están aquí.
+P5P9 = Path("datos/secuencias_p5p9_validacion.npz")
+ARCHIVOS_P18 = (P5P9, CORPUS22)
+PERSONAS_P5P9 = tuple(f"propio-p{i}" for i in range(5, 10))
+PERSONAS_P18 = PERSONAS_P5P9 + PERSONAS_CORPUS22
 
 
 @cache
@@ -82,3 +93,16 @@ def resumir(P, y, persona):
             "top1_por_persona": por_persona,
             "top1_por_sena": float(np.mean(np.asarray(P).argmax(axis=1) == np.asarray(y))),
             "senas_por_persona": {p: int(np.sum(persona == p)) for p in por_persona}}
+
+
+def es_validacion_p18(dataset, persona):
+    """Máscara de las filas de la validación de P18: p5–p9 (dataset propio) y el corpus22."""
+    dataset, persona = np.asarray(dataset).astype(str), np.asarray(persona).astype(str)
+    return ((dataset == "propio") & np.isin(persona, list(PERSONAS_P5P9))) | (dataset == "corpus22")
+
+
+def comprobar_entrenamiento_p18(dataset, persona):
+    """Falla si alguna fila de entrenamiento es de la validación de P18 (p5–p9 o corpus22)."""
+    coladas = int(np.sum(es_validacion_p18(dataset, persona)))
+    if coladas:
+        raise ValueError(f"{coladas} señas de validación (p5–p9 o corpus22) en el entrenamiento")

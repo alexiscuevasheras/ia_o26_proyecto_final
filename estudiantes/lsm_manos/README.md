@@ -5,8 +5,10 @@ completo en el navegador:
 
 - **Señas → texto (y voz):** la cámara ve a la persona señar. MediaPipe saca los puntos del
   cuerpo y de las dos manos, y un **ensamble de redes recurrentes (GRU) y convolucionales
-  temporales escritas desde cero en NumPy** reconoce palabras de un vocabulario de 280 glosas. Si la persona deletrea, la red densa de la unidad 10
-  reconoce las letras. La frase sale como subtítulo y se puede leer en voz alta.
+  temporales escritas desde cero en NumPy** reconoce palabras de un vocabulario de 280 glosas. Con la casilla «Deletrear» marcada, la red
+  densa de la unidad 10 reconoce las letras cuando la mano se queda quieta (apagada, toda seña va
+  a la red de palabras: en 650 señas de palabra grabadas con webcam, la regla de deletreo sacaba
+  letras falsas en 57.5 % de ellas; `resultados/letras_falsas_webcam.json`). La frase sale como subtítulo y se puede leer en voz alta.
 - **Voz → señas:** la persona habla (o escribe) en español, el texto se convierte en glosas y
   un **avatar 3D** las seña con movimientos tomados de grabaciones reales. Las palabras que no
   conoce las deletrea.
@@ -26,10 +28,15 @@ personas que el modelo no vio.**
    `modelos/palabras.json` al recalibrar con `resultados/p5_no_se_pagina.json`. Se eligió con
    datos de las mismas personas 01–09 usadas durante el desarrollo, así que su cobertura y
    exactitud no son una confirmación independiente ni una promesa para una cámara nueva.
+   Desde N16 la página usa el mismo ensamble entrenado también con el CICESE. P5 se volvió a
+   correr con esa receta (`resultados/p5_no_se_pagina_cicese.json`): la temperatura sale igual
+   (1.22) y, como en u = 0.3 responde al 39.9 % (la regla pide 40 %), la regla da umbral 0 y la
+   página usa su 0.3 de respaldo (`web/en_vivo.js`). En la página no cambia nada.
 
 > Estado: en desarrollo. P9 alcanza 30.9 % en la confirmación UAEMex 07–09; la prueba final sigue
 > pendiente. Los números de este README salen de `resultados/*.json`. P1–P3 y
-> P5–P10 están corridos; P4 tiene solo una prueba piloto con cuatro glosas propias. La prueba
+> P5–P10 están corridos; N3 amplió P4 con sesiones propias de p1 y p2, aunque solo son dos
+> personas y las repeticiones de cada glosa se grabaron seguidas. La prueba
 > final con las personas reservadas y las evaluaciones humanas siguen pendientes.
 
 ## Cómo correrlo
@@ -60,12 +67,17 @@ export PYTHONPATH=src
 .venv/bin/python -m lsm.palabras.experimentos.p5_no_se datos/secuencias_uaemex.npz \
     --recortes datos/secuencias_uaemex_recortes.npz --iteso datos/secuencias_iteso.npz \
     --modelo pagina --salida resultados/p5_no_se_pagina.json
+# (el CICESE, N16: bajarlo y extraerlo como dice docs/DATOS.md, P4 → datos/secuencias_cicese.npz;
+#  el modelo de la página usa el P5 de su misma receta, con el CICESE: docs/P5_CICESE_INSTRUCCIONES.md)
+.venv/bin/python -m lsm.palabras.experimentos.p5_no_se datos/secuencias_uaemex.npz \
+    --recortes datos/secuencias_uaemex_recortes.npz --iteso datos/secuencias_iteso.npz \
+    --cicese datos/secuencias_cicese.npz --modelo pagina --salida resultados/p5_no_se_pagina_cicese.json
 .venv/bin/python -m lsm.palabras.exportar modelo modelos/palabras.json \
     --uaemex datos/secuencias_uaemex.npz --recortes datos/secuencias_uaemex_recortes.npz \
-    --iteso datos/secuencias_iteso.npz --no-se resultados/p5_no_se_pagina.json
+    --iteso datos/secuencias_iteso.npz --cicese datos/secuencias_cicese.npz
 # Si ya tienes el modelo compacto, actualiza temperatura y umbral sin reentrenarlo:
 .venv/bin/python -m lsm.palabras.exportar recalibrar modelos/palabras.json modelos/palabras.json \
-    --no-se resultados/p5_no_se_pagina.json
+    --no-se resultados/p5_no_se_pagina_cicese.json
 # Avatar: las sesiones de grabar.html (carpeta «propios» del Drive) en datos/propios/, menos las
 # p4 (prueba final, B1), que van en datos/propios_prueba_final/ y se convierten aparte
 .venv/bin/python -m lsm.palabras.importar_propios datos/propios/*.json --salida datos/secuencias_propias.npz
@@ -83,6 +95,17 @@ p4 incluida (por eso va también `secuencias_prueba_final.npz`; el avatar no
 entrena la red); si esta copia tiene menos JSON de `propios`, primero hay que
 sincronizarlos desde Drive. Las grabaciones propias se pasan de 30 a 15 fps,
 mientras que solo las fotos de UAEMex se estiran a 30 cuadros.
+
+**Sesiones propias revisadas el 7 de diciembre.** Las siete sesiones locales de p1 suman
+380 repeticiones de 38 glosas; las cinco de p2 suman 270. `revisar_sesion` aprobó las 12.
+Las dos tandas nuevas de p1 (110 repeticiones, 11 glosas) coinciden por SHA-256 con sus
+archivos del Drive; sus métricas están en
+[`resultados/revision_propios_p1_dic05.json`](resultados/revision_propios_p1_dic05.json).
+El `secuencias_propias.npz` local se regeneró con 650 repeticiones de p1 y p2 y **sin p4**;
+el anterior, que mezclaba p4 y alias `p3t*`, quedó apartado en `datos/no_usar/`.
+Los archivos `datos/` no se versionan ni se publican por este cambio: el modelo de la página
+todavía no se ha reentrenado con estas sesiones. A p1 le falta `COMO-PREGUNTA` para cubrir
+las 39 glosas de T5.
 
 Los detectores de MediaPipe (`hand_landmarker.task` y `pose_landmarker_full.task`) van en
 `modelos/` y se bajan del almacenamiento oficial de MediaPipe (ver `docs/DATOS.md`).
@@ -167,9 +190,11 @@ esos campos, comprobar la URL pública y ejecutar `python3 ../../herramientas/re
 desde `estudiantes/lsm_manos/`. El enlace de esta sección no sustituye el campo `demo`.
 
 El modelo compacto ocupa 6.4 MB frente a 24.6 MB en listas; la fidelidad está medida en
-`resultados/compresion_modelo.json`. La simulación histórica con fotos dio 19.3 % de acierto
-en la tubería completa frente a 30.9 % fuera de la página (`resultados/simulacion_vivo.json`).
-Son resultados anteriores a los últimos cambios del segmentador y los recortes.
+`resultados/compresion_modelo.json`. Con la página actual, la simulación de la tubería completa
+con fotos de UAEMex 07–09 da 21.2 % en modo «cuadros» y 15.8 % simulando la cámara, frente a
+30.9 % del mismo modelo con los puntos de Python y los cortes del dataset
+(`resultados/simulacion_vivo_vocabulario_t5.json`; la corrida histórica, 19.3 % y 12.0 %, está en
+`resultados/simulacion_vivo.json`).
 
 ## Cómo funciona
 
@@ -180,10 +205,10 @@ Son resultados anteriores a los últimos cambios del segmentador y los recortes.
 | TCN desde cero | `src/redneuronal/convolucional.py` | convoluciones temporales dilatadas (1, 2, 4) con residuales; resumen [media; máximo]; gradiente comprobado con diferencias finitas |
 | Features de letras | `src/lsm/features.py` | mano centrada en la muñeca, escalada por la palma, espejo canónico |
 | Features de señas | `src/lsm/palabras/secuencias.py` | 16 momentos × 126 números: muñecas en el marco de los hombros + forma de cada mano; la red les agrega ángulos de los dedos y distancias entre puntas |
-| Modelo de palabras | `src/lsm/palabras/modelos.py` | ensamble (P9): 6 GRU (3 semillas, hacia adelante y al revés) + 3 TCN + regresión ridge sobre resúmenes en el tiempo, una sola capa softmax; entrenado con 3 extracciones de cada seña y probado promediándolas; exportación compacta float16 de 6.37 MB sin cambios top-1 al compararla con el original (`resultados/compresion_modelo.json`; mide fidelidad en datos vistos, no generalización) |
+| Modelo de palabras | `src/lsm/palabras/modelos.py` | ensamble (P9): 6 GRU (3 semillas, hacia adelante y al revés) + 3 TCN + regresión ridge sobre resúmenes en el tiempo, una sola capa softmax; entrenado con UAEMex (3 extracciones de cada seña, que se promedian al probar), ITESO y, desde N16, el CICESE; exportación compacta float16 de 6.37 MB sin cambios top-1 al compararla con el original (`resultados/compresion_modelo.json`; mide fidelidad en datos vistos, no generalización) |
 | En el navegador | `web/secuencias.js`, `web/gru.js`, `web/red.js` | lo mismo que Python; pruebas de paridad a 1e-5 |
-| Cámara | `web/camara.js` | MediaPipe en cada cuadro; si falta una mano cuya muñeca se ve, la busca en 6 recortes (como `extraer.py --recortes`) |
-| En vivo | `web/segmentador.js`, `web/en_vivo.js` | corta de reposo a reposo, distingue deletreo de palabras, «no sé» |
+| Cámara | `web/camara.js`, `web/manos.js` | MediaPipe en cada cuadro; si falta una mano cuya muñeca se ve, la busca en 6 recortes (como `extraer.py --recortes`), salvo en reposo con el cuerpo bien detectado (`decisionRecortes`; B7 abajo) |
+| En vivo | `web/segmentador.js`, `web/en_vivo.js`, `web/reproducir.js` | corta de reposo a reposo, «no sé», deletreo solo si se pide; sin cámara, reproduce una sesión de `grabar.html` por el mismo camino |
 | Voz → señas | `web/texto_a_glosas.js`, `web/avatar.js` | texto → glosas → avatar three.js con cinemática inversa para deletrear |
 | Práctica guiada | `web/practicar.js`, `web/practica.js`, `web/descripcion_sena.js` | elige una palabra, el avatar la muestra con su descripción (forma, lugar, movimiento), la haces y ves qué entendió la red; cada intento se califica antes de adaptar la capa de salida |
 
@@ -195,9 +220,35 @@ Son resultados anteriores a los últimos cambios del segmentador y los recortes.
 
 ## Evaluación
 
-Toda la evaluación separa por persona: el modelo nunca ve a la persona con la que se evalúa.
-En cada dataset hay personas de prueba fijadas antes de ver resultados, que no se usan para
-elegir nada.
+Las evaluaciones de reconocimiento separan por persona: el modelo no se entrena con la persona
+con la que se evalúa. Las excepciones están marcadas: P6 (diagnóstico con personas conocidas),
+B7 y la compresión (modelos que ya vieron a 07–09). Hay personas reservadas para la prueba
+final, fijadas antes de ver resultados: UAEMex 10 y 11, D1 18 y 20, y las sesiones de webcam p4
+(B1). ITESO no tiene personas de prueba: no dice quién hizo cada video. Las personas 07–09 de
+UAEMex no son una prueba independiente: participaron en la selección de P8, y P9 parte de esa
+receta. Los «±» son la desviación estándar entre personas, no intervalos de confianza.
+
+### La receta del curso, paso a paso
+
+Así seguimos la receta de la unidad 9 del curso («La metodología», tabla «La receta, paso a paso»)
+para las palabras. Cada fila apunta a dónde está la evidencia.
+
+| Paso | Qué hicimos | Dónde | Estado |
+|---|---|---|---|
+| 0 · Uso | Una persona que el modelo no vio seña frente a su webcam, en el navegador, con un vocabulario de 280 glosas | inicio de este README | ✅ |
+| 1 · Métrica y meta | Top-1 por persona nueva entre todas las glosas (y top-5); en la página, además, cuánto contesta y cuánto atina cuando contesta. No fijamos una cifra meta al empezar: la regla fue que un cambio entra solo si sube en validación con personas que no entrenan | tabla de resultados | ✅ métrica; sin cifra meta |
+| 2 · Separar | Por persona, nunca al azar entre señas. La prueba final se fijó antes de ver resultados: UAEMex 10 y 11, D1 18 y 20 y las sesiones de webcam p4. Validación: T5 de p1 y p2 y, desde N20, el corpus de 22 señas (7 personas) | `src/lsm/palabras/reservados.py`, `src/lsm/palabras/experimentos/validacion.py` | ✅ |
+| 3 · Benchmark | El azar: 1/249 = 0.004 en UAEMex y 1/11 = 0.091 en las 11 glosas compartidas de P3 | tabla de resultados | ✅ |
+| 4 · Modelo simple | Antes de la GRU, P1 midió logística (0.114), SVM (0.105), red densa (0.105) y kNN (0.069); la GRU sola, 0.146 | P1 | ✅ |
+| 5 · Analizar el error | Qué parte de la entrada importa (P2), personas conocidas contra nuevas (P6), manos perdidas por MediaPipe (P7), curvas de error y de aprendizaje | P2, P6, P7 | ✅ |
+| 6 · Cambiar una cosa | Un cambio a la vez contra su referencia, con la misma validación. P9 eligió con las personas 01–06 y confirmó una sola vez con las 07–09 (0.211 → 0.309). P14 (CICESE) pasó: 0.173 → 0.427 en T5, p = 0.010. P15 (canal) no pasó: 0.427 → 0.468, p = 0.44 | P8–P15, `resultados/p14_cicese.json`, `resultados/p15_canal.json` | ✅ |
+| 7 · Cerrar | Fijar todo, volver a entrenar con entrenamiento + validación (sin reservas) y abrir la prueba una sola vez | `src/lsm/palabras/experimentos/b1_prueba_final.py`: mide el `palabras.json` publicado, sin entrenar, en UAEMex 10 y 11, la sesión de webcam de p4 del 3 de diciembre y D1 18 y 20; exige `--ejecutar-final`, que el modelo sea el publicado y no sobrescribe | pendiente (B1) |
+
+**Reservas.** El umbral del «no sé» (0.30) se eligió con las personas 01–09, las mismas con que
+se reporta P5; la receta pide elegirlo en una parte de la validación y reportarlo en otra. B3 lo
+medirá con sesiones nuevas sin volver a elegirlo.
+
+### Resultados por experimento
 
 - **Letras (D1):** E1–E3 y E8, en `resultados/e*.json`.
 - **Palabras** (`resultados/p*.json`; azar con 249 glosas: 0.004):
@@ -207,7 +258,10 @@ elegir nada.
   fotos de UAEMex 07–09 y Chrome falso, el modo «cuadros» obtuvo top-1 0.193 a 8.25 cuadros/s;
   al simular cámara en tiempo real (15 fotos/s), top-1 fue 0.120 a 13.86 cuadros/s y Chrome vio
   el 62 % de las fotos. `resultados/simulacion_vivo.json` separa esos modos y las etapas: con
-  cortes exactos, el modelo JS llega a 0.309. Las personas 07–09 ya se usaron en P9; esto no es
+  los puntos de Python y los cortes del dataset el modelo llega a 0.309; con los puntos del
+  navegador y cortes exactos, 0.329 en «cuadros» y 0.258 simulando cámara. Con la página actual
+  (después de los cambios del segmentador y los recortes) la tubería completa da 0.212 y 0.158
+  (`resultados/simulacion_vivo_vocabulario_t5.json`). Las personas 07–09 ya se usaron en P9; esto no es
   una evaluación independiente ni una prueba con webcam física o usuarios. La simulación
   actualizada del segmentador elige reglas con 01–04 y valida sin reajuste con 05–06; mide
   cobertura de cortes, no exactitud de reconocimiento (`resultados/segmentador_seleccion_validacion.json`).
@@ -222,13 +276,15 @@ elegir nada.
   | P4 | adaptación piloto con cuatro glosas de p1 y p2 | top-1 medio 0.833 sin adaptación y 0.967 con 5 ejemplos; resultado limitado a cuatro glosas, no extrapolable al vocabulario completo |
   | P5 | calibración y «no sé» | ECE de 0.367 a 0.029 con temperatura 2.47; ningún umbral llega a 90 % respondiendo al menos al 20 %; AUROC conocidas/desconocidas 0.566 |
   | P5, + ITESO al entrenar | calibración del modelo de la página | ECE de 0.433 a 0.017 con temperatura 2.78; AUROC 0.491 |
-  | P5, ensamble de P9 + ITESO | el modelo de la página | acierta **0.350** (señas de UAEMex, personas nuevas; la GRU sola con ITESO, 0.110); ECE 0.052 sin calibrar, 0.063 calibrado (temperatura 1.22); con umbral operativo 0.3 responde al 42 % y acierta el 55 % de las respondidas; AUROC 0.519. Es una elección exploratoria, no una garantía en vivo |
+  | P5, ensamble de P9 + ITESO | el modelo de la página hasta N16 | acierta **0.350** (señas de UAEMex, personas nuevas; la GRU sola con ITESO, 0.110); ECE 0.052 sin calibrar, 0.063 calibrado (temperatura 1.22); con umbral operativo 0.3 responde al 42 % y acierta el 55 % de las respondidas; AUROC 0.519. Es una elección exploratoria, no una garantía en vivo. El 0.350 junta todas las señas; el 0.110 es la media por persona |
+  | N16, P9 + ITESO + CICESE | el modelo de la página desde N16; validación de T5 (p1 y p2, 220 señas, webcam) | top-1 0.177 → **0.427** (el publicado antes contra el nuevo; p1 0.127 → 0.336, p2 0.227 → 0.518); con el «no sé» del P5 corrido también con el CICESE (temperatura 1.22, igual que antes; la regla da umbral 0 y la página usa su 0.3) responde al 85.5 % y acierta el 46.8 % de las respondidas (antes 69.1 % y 18.4 %). La validación ya decidió P14, así que no es una medición independiente; la prueba final sigue pendiente (`resultados/n16_modelo_pagina.json`) |
   | P6 | diagnóstico con personas conocidas (división al azar) | UAEMex 0.121; ITESO 0.974; ITESO con 7 ejemplos por glosa 0.876 |
   | P7 | umbral de manos de MediaPipe 0.3 → 0.1 en UAEMex | cuadros sin mano de 26.9 % a 15.1 %; GRU de 0.107 a 0.146 (8 de 9 personas mejoran, Wilcoxon p = 0.008) |
   | P8 | mejoras a la GRU, UAEMex, mismas particiones que P1 | ensamble **0.276 ± 0.090 (top-5 0.493)** frente a 0.175 del ensamble base de 3 GRU; frente a la GRU individual de P1 (0.146) mejoran las 9 personas (Wilcoxon p cruda = 0.004). Por partes: geometría de la mano + 3 semillas 0.210; + apagar cuadros 0.230; + cabeza lineal 0.253; con 6 GRU y la cabeza lineal con aumento 0.276. Son comparaciones exploratorias por variantes contra su referencia inmediata: al corregir las 23 pruebas con Holm, ninguna conserva p < 0.05 (`resultados/p8_holm.json`); el p = 0.004 frente a P1 es crudo y tampoco prueba por sí solo una mejora confirmatoria |
   | P8, extracción | buscar manos en recortes ampliados | cuadros sin mano de 15.1 % a 3.9 %; el ensamble sube a 0.296, pero solo mejoran 5 de 9 personas (p = 0.16): no se adoptó así (P9 sí lo aprovecha) |
   | P9, selección (personas 01–06) | tres familias de ideas y su combinación, contra P8 en los mismos pliegues (0.309) | 3 extracciones de cada seña 0.377; + GRU con coseno, reemplazo y abandono + 3 TCN, en tercios: **0.405 (top-5 0.653)**, mejoran 6 de 6 |
   | P9, confirmación (personas 07–09, una vez) | el candidato congelado contra P8 | **0.211 → 0.309** (top-5 0.412 → 0.554); mejoran las 3 personas. En las 9 personas 0.276 → 0.373 (optimista: incluye las de selección) |
+  | P18 | ¿entrenar también con las sesiones de p1 y p2 y los canales A, B y C? Validación nueva: p5–p9 y corpus22, 10 personas que la red no vio | **pasa A**: promedio de las 10 personas 0.444 → **0.725** (B, con lo nuevo a un tercio, 0.707); p5–p9 de 0.30–0.47 a 0.825–0.956; el corpus22 casi no cambia (de −1 a +9 puntos); celdas 121↑ 10↓, p ≈ 1e-5; guarda de UAEMex 0.395 → 0.401; en las glosas sin datos nuevos, 0.369 → 0.375 y la preferencia por lo nuevo 0.425 → 0.417. p5–p9 graban las mismas glosas con la misma página que p1 y p2; para las demás glosas con webcam no hay medida (`resultados/p18_mas_datos.json`) |
 
   El piloto propio de P1 y P4 evalúa solo las mismas cuatro glosas grabadas por p1 y p2;
   sus porcentajes no estiman la exactitud en las 280 glosas ni en señantes nuevos. Además,
@@ -247,16 +303,42 @@ elegir nada.
   P8 casi duplica el acierto con la misma extracción. Lo que más ayudó fue darle a la red
   información que no cambia entre personas: los ángulos de los dedos, cuadros sin mano en el
   aumento y, sobre todo, ensamblar varios modelos que se equivocan en cosas distintas.
-  P9 separó elegir de medir: todo se eligió con las personas 01–06 y el modelo congelado se
-  midió una sola vez con las 07–09, donde sube de 0.211 a 0.309. Lo que más aportó fue usar
+  P9 separó elegir de medir: sus ideas se eligieron con las personas 01–06 y el modelo
+  congelado se midió una sola vez con las 07–09, donde sube de 0.211 a 0.309. No es del todo
+  independiente: la receta de partida, P8, se eligió con validación dejando una fuera en las 9
+  personas, 07–09 incluidas. La cifra limpia será la prueba final con 10 y 11 (B1). Lo que más aportó fue usar
   varias extracciones de las mismas fotos: entrenar con las tres y promediarlas al probar.
 
   **Siguiente paso:** ampliar el dataset propio, grabado con `web/grabar.html` en las mismas
   condiciones que la demo. El piloto de cuatro glosas ya permitió correr P1 y P4; falta
   repetirlos con un vocabulario más amplio. La prueba final está preparada en
   `src/lsm/palabras/experimentos/p9_prueba_final.py`, pero las personas reservadas 10/11 de
-  UAEMex y 18/20 de D1 se evalúan una sola vez, tras congelar la receta. El script exige
+  UAEMex y 18/20 de D1 se evalúan una sola vez, tras congelar la receta. De las sesiones p4
+  (webcam), el modelo de la página publicado el 3 de diciembre ya se midió con las tres del 6 de
+  diciembre (`resultados/p4_t5_sesiones.json`: top-1 0.227 entre 280 sin adaptar). Esa medición
+  no entrenó ni eligió nada, pero ya no son datos sin ver para ese modelo; la sesión del 3 de
+  diciembre (otras 11 glosas) nunca se ha medido. El script exige
   `--ejecutar-final` y se niega a sobrescribir el resultado.
+
+### B13: curva por número de personas
+
+Con UAEMex 01–06, cada persona quedó fuera una vez y se entrenó con 1, 2, 3 o 5 de las
+otras, en conjuntos anidados y balanceados. Se fijó antes de correr una GRU pequeña de
+la familia de P9 (32 unidades, 8 épocas, extracción normal); fueron 24 entrenamientos.
+
+| Personas para entrenar | Top-1 medio en la persona excluida |
+|---:|---:|
+| 1 | 1.9 % |
+| 2 | 3.7 % |
+| 3 | 4.6 % |
+| 5 | 8.3 % |
+
+En los seis pliegues, entrenar con cinco personas supera a entrenar con una. El resultado de una persona incluye
+98.2 % de las glosas de prueba en el entrenamiento, así que las clases faltantes explican
+solo una parte del bajo acierto. La [gráfica](resultados/curva_personas.png) y los
+[24 pliegues](resultados/curva_personas.json) conservan los valores por persona. Esta es
+una curva exploratoria con una sola selección cíclica y pocas épocas; **no es comparable
+en nivel absoluto** con el ensamble P9 ni usa las personas reservadas de la prueba final.
 
 ### B6: criterio para cerrar la evaluación del segmentador
 
@@ -293,8 +375,13 @@ para nuestras mejoras es P8 frente a P9 sobre las mismas personas 07–09.
 
 ## Créditos
 
-Ver `docs/DATOS.md` para las citas de los datasets (D1, UAEMex, MX-ITESO-100, CICESE y el corpus de 22 señas
-de la Universidad de Guadalajara) y de MediaPipe.
+Ver `docs/DATOS.md` para las citas completas de los datasets y de MediaPipe: D1, UAEMex, MX-ITESO-100,
+los shorts de CONADIS y el canal de enseñanza de LSM (los dos con autorización de sus dueñas, solo
+para el avatar), el CICESE y el corpus de 22 señas de la Universidad de Guadalajara.
+
+- CICESE, «Mexican Sign Language Glosses (Dynamic Signs)», Zenodo,
+  https://doi.org/10.5281/zenodo.18330565, licencia CC BY 4.0. Se usa para entrenar en P14
+  (`resultados/p14_cicese.json`); los videos no se suben al repo.
 
 ### B7: rendimiento de búsqueda en recortes
 
@@ -307,8 +394,9 @@ El 40.8 % procede de personas que el modelo ya vio en sus pliegues de entrenamie
 no mide generalización a señantes nuevos.
 
 El criterio fijado pedía al menos 10 % más FPS, 20 % menos búsquedas y una caída
-menor a un punto en top-1 y cobertura. La comparación no lo cumple, así que no
-justifica cambiar la regla de producción. Es una medición exploratoria: 07–09 ya
+menor a un punto en top-1 y cobertura. La comparación no lo cumple. Aun así, la
+regla nueva es la que está en la página (`decisionRecortes`, desde el 30 de noviembre); la
+anterior sigue en `web/manos.js` como `decisionRecortesAnterior`. Es una medición exploratoria: 07–09 ya
 habían participado en P9 y Chrome corrió sin interfaz; no equivale al rendimiento
 en la cámara física de cada usuario.
 

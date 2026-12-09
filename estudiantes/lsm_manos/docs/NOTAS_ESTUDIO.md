@@ -785,7 +785,7 @@ La tabla **no reemplaza el clip, lo corrige**:
 - **La corrección vale 0 en el primer y el último cuadro del clip.** Así las transiciones de la página (desde el reposo, desde otra glosa o hacia una letra) salen y llegan a los cuadros de los datos, igual que sin tabla. Si las rampas no caben, la ventana se acorta (a lo más 40 %) y lo que todavía no cabe se le quita a la rampa, que entonces pasa los topes por segundo. Pasa en casi todos los clips del canal, que empiezan o terminan con la mano ya en su lugar: TU tenía la ventana en los cuadros 3 a 35 y ahora en 11 a 30.
 - **La corrección se calcula una vez, en el tiempo del clip, y queda en los cuadros** (la mano girada y cuánto se mueve la muñeca, `desplazamientos`). Al dibujar solo se interpola: la muñeca se mueve antes de poner el codo, sin pasar del 98 % del alcance del brazo, y el codo usa los largos de hueso de los datos. La muñeca dibujada ya no depende de los fps de la pantalla ni de la velocidad.
 - **Con peso 0 el avatar queda exactamente igual que antes.**
-- La tabla solo corrige clips de un **origen con que se probó**: los cortes del canal y, uno por uno, los clips de otras fuentes que se midieron (campo `origenes` de la entrada). Con el `modelos/animaciones.json` publicado, BOCA (foto de UAEMex) y ELLA (grabación propia) no se corrigen (ver «Límites»).
+- La tabla solo corrige clips de un **origen con que se probó**: los cortes del canal y, uno por uno, los clips de otras fuentes que se midieron (campo `origenes` de la entrada). Con el `modelos/animaciones.json` publicado, BOCA (foto de UAEMex) y ELLA (grabación propia) no se corrigen (ver «Límites»). Desde el 2026-12-08 son solo los cortes del canal B: «canal-» también dejaba pasar los canales C y D sin medirlos. Del C se midieron sus pronombres y entran TU, EL y ELLOS (ver `docs/DATOS.md`, «Prioridad de los clips del avatar»).
 
 | Seña | Cómo es en la tabla |
 |---|---|
@@ -2352,3 +2352,266 @@ de p1 y p2 (220 señas); la prueba final (p4, UAEMex 10 y 11) no se toca.
 3. ¿Por qué conseguir 1,000 fotos más como las de UAEMex ayudaría menos que 200 videos de webcam de 10
    personas distintas?
 
+## N23 · Detección de manos en el canal: tapar, acercamiento y limpieza de confusiones (2026-12-07)
+
+`src/lsm/palabras/extraer.py` (`tapar`, `manos_juntas`, el acercamiento y `limpiar_confusiones`) → los `.npz` del canal en
+`datos/` (fuera de Git). `src/lsm/palabras/revision_manos.py` → `web/revision_manos/`, que lee la página
+`web/revision_manos.html`. Pruebas en `tests/test_canal.py` y `tests/test_revision_manos.py`.
+
+### Pregunta
+
+En el canal de enseñanza (alias B: 268 señas en videos chicos, de 626×360) MediaPipe confunde las manos. A veces ve una sola
+cuando hay dos, a veces ve la misma mano dos veces, y a veces una mano sale del otro color unos cuadros. Para el avatar
+importa que cada ranura (izquierda en azul, derecha en rojo) siga a **la misma mano** todo el clip. ¿Qué lo arregla, y cómo
+se mide sin engañarse?
+
+### Qué se hizo
+
+1. **PIES: tapar un dibujo.** Junto a la persona, el video pone el dibujo de un pie con color de piel. MediaPipe busca máximo
+   dos manos, así que el dibujo le quitaba el lugar a la segunda mano real. Ahora el manifiesto pinta esa caja de gris antes
+   de MediaPipe (`tapar`) y marca la seña con `manos_juntas`, porque una mano va sobre la otra.
+2. **La regla de las «manos encimadas» no se cambió para todo el canal.** `acomodar_manos` junta dos detecciones casi
+   encimadas como una sola mano. En las 268 señas, la distancia punto a punto de los pares que junta va de 0.22 a 1.96
+   palmas, sin un corte limpio entre «la misma mano dos veces» y «dos manos de verdad». Por eso solo se apaga por seña.
+3. **Acercamiento.** Un segundo detector mira, en cada cuadro, la zona de la persona ampliada al doble. Si el cuadro entero
+   dio menos de dos manos, se agregan las del acercamiento que no sean una mano ya vista. Se probaron tres tamaños de zona.
+4. **Limpieza de confusiones** (`limpiar_confusiones`, el último paso, solo en el canal; `extraer limpiar` la aplica a un
+   `.npz` ya extraído). Sigue a cada mano cuadro por cuadro por su posición y su forma. Después:
+   - quita las copias (la misma mano en los dos colores) y se queda con la detección más completa;
+   - regresa a su color los tramos en que una mano sale del otro color: en medio de su recorrido, hasta 4 cuadros (15 si la
+     pose lo apoya), y también al principio o al final;
+   - pasa al otro brazo, o quita, una «mano» de hasta 4 cuadros del otro lado del cuerpo;
+   - si no puede decidir, quita la mano: el avatar rellena un hueco, pero no arregla una mano en el brazo equivocado.
+
+   No toca las señas `manos_juntas` (PIES).
+5. **Una página para mirar** (`web/revision_manos.html`): las cuatro versiones (sin y con acercamiento, cada una sin limpiar
+   y limpia) dibujadas cuadro por cuadro, con la línea de tiempo de lo que cambia la limpieza y de lo que queda.
+
+Desde hoy, en el canal la limpieza va **encendida** y el acercamiento **apagado** por omisión. `extraer canal --acercamiento`
+lo prende y `--sin-limpieza` apaga la limpieza, para reproducir las versiones de la página.
+
+### Resultados
+
+**PIES** (cuadros con las dos manos): 0 % antes de tapar; 39 % con el dibujo tapado y `manos_juntas`; 86 % si además se usa
+el acercamiento.
+
+**Tamaño de la zona del acercamiento** (anchos de hombro a cada lado del centro / arriba de la nariz):
+
+| Zona | PIES con las dos manos | NARIZ |
+|---|---|---|
+| 1.8 / 1.0 | 79 % | el dibujo de la nariz entra como «mano» |
+| **1.2 / 0.6** (la que quedó) | **86 %** | sin mano falsa |
+| 0.8 / 0.3 | 61 % (la zona corta la mano) | |
+
+Lo que ayuda es que la zona sea chica: MediaPipe reduce la imagen a su tamaño de entrada de todos modos. AYUDAR casi no
+cambia (de 15 % a 18 % de cuadros con dos manos): el puño va sobre la palma y MediaPipe no ve la mano de abajo.
+
+**El porcentaje de cuadros con dos manos engañaba.** Con el acercamiento, 53 señas de dos manos «mejoraban» (CAMIONETA, de
+85 % a 100 %), y en todo el canal se pasaba de 26 % a 29 %. La integrante miró los clips: en muchas el acercamiento solo
+confundía más las manos. El porcentaje también cuenta la misma mano dibujada dos veces y los cambios de color de pocos
+cuadros. Por ejemplo, AYUDAR con acercamiento tiene dos manos en 18 % de los cuadros; después de limpiar, en 2 %, porque eran
+copias y pedazos de la misma mano.
+
+**La medida corregida: contar confusiones.** Una confusión son los cuadros seguidos del mismo tipo. Con la primera versión
+de la limpieza se contó lo que encontraba:
+
+| | Confusiones | Señas | Copias | Cambios de lado | Apariciones aisladas |
+|---|---|---|---|---|---|
+| Sin acercamiento | 58 | 35 | 23 | 25 | 10 |
+| Con acercamiento | 78 | 43 | 32 | 34 | 12 |
+
+El acercamiento agrega 20 confusiones (+34 %). Diez señas solo tienen confusiones con él (AZUL, CAMIONETA, CARPINTERA,
+COLORES, MAESTRO, PANTALÓN, PARED, ROPERO, SOBRINA y TÚ), y en otras suben (CALOR de 1 a 3, BAJO de 4 a 6, BIBLIOTECA de 2 a
+5).
+
+Lo que cambia la versión final de la limpieza, la que quedó después de la revisión (encuentra más porque ahora también
+arregla el principio y el final de cada recorrido):
+
+| | Grupos | Señas | Cambios de color | Copias | Pedazos quitados para hacer lugar | Quitadas sin lugar | Apariciones quitadas | Cuadros |
+|---|---|---|---|---|---|---|---|---|
+| Sin acercamiento | 107 | 60 | 75 | 24 | 4 | 3 | 1 | 283 |
+| Con acercamiento | 122 | 60 | 75 | 36 | 5 | 3 | 3 | 298 |
+
+Con acercamiento hay más copias (36 contra 24). Los cambios de color son el mismo número (75), pero no son los mismos:
+coinciden 56 grupos (misma seña y mismos cuadros) y 19 de cada versión son distintos.
+
+Contar lo que la limpieza cambia no dice qué queda: si se pasan las mismas reglas otra vez, siempre da 0 (una primera
+versión de la página decía «N → 0», y eso también engañaba). Por eso se buscan aparte **señales de confusión** que no usan
+las reglas de la limpieza: la pose pone la mano en el otro brazo, la misma mano sale en los dos colores, o una mano cambia de
+color de un cuadro al siguiente. No es una medida del todo independiente, porque usa la misma pose, y no ve manos falsas del
+lado correcto, dibujos ni manos deformes. Una señal es una mano marcada en un cuadro (la misma mano en los dos colores
+cuenta una vez), así que un cuadro puede tener más de una.
+
+| Señales que quedan (señales / cuadros / señas) | Sin limpiar | Primera limpieza | Limpieza final |
+|---|---|---|---|
+| Sin acercamiento | 231 / 179 / 54 | 98 / 89 / 42 | 23 / 23 / 5 |
+| Con acercamiento | 294 / 224 / 56 | 113 / 103 / 37 | 35 / 35 / 8 |
+
+Contadas en grupos de cuadros, como en la página: sin acercamiento quedan 5 de 120, y con acercamiento 14 de 148.
+
+**El código.** La limpieza tiene 33 casos inventados en `tests/test_canal.py` (22 se agregaron después de la revisión).
+Se probaron 37 cambios a propósito en sus reglas y 35 hacen fallar alguna prueba (los otros 2 son dos protecciones del caso
+AYUDAR que se respaldan entre sí). Es
+determinista: limpiar dos veces no cambia nada, `procesar` da lo mismo que `limpiar_archivo` en las 268 señas de cada
+archivo, CONADIS y CICESE quedan idénticos, y 400 secuencias con cambios al azar no la hacen tronar.
+
+### Lo que se vio a ojo
+
+**Verificación mirando cuadros.** Se dibujaron sobre el video, fuera del repositorio, todos los grupos de cuadros que la
+limpieza cambia, en las dos versiones; un grupo igual en las dos se miró una vez. Fueron 124 grupos. De cada uno se miraron
+el primer cuadro, el de en medio y el último, sin limpiar y limpios, más el cuadro de antes y el de después. No se miraron
+uno por uno los 581 cuadros cambiados.
+
+| Veredicto | Grupos |
+|---|---|
+| Bien | 113 |
+| Dudosos | 7 |
+| Manos falsas a las que solo les cambia el color | 4 |
+
+- Dudosos: AUTOBÚS y BARCO (cuadro 25), las manos pegadas; POR-FAVOR (27 a 29), las palmas juntas, y la mano derecha sale 3
+  cuadros encima de la izquierda y se quita; BICICLETA (26 y 36, y con acercamiento 36 a 40), desenfoque; AÑO (7), el puño
+  en la boca.
+- Manos falsas: el dibujo de HACER (3 a 5), el dibujo del pulgar en BIEN (7 y 15), una raya en TÍA (24) y el codo en ROPERO
+  (18, con acercamiento).
+
+Los números de cuadro son los de la página (empiezan en 1).
+
+**Las revisiones.** Una primera versión de las reglas borraba manos reales: de 102 cuadros revisados, 18 estaban mal, y en
+15 se borraba una mano real que se movía rápido (AVIÓN, PARED, NOS-VEMOS, BICICLETA, BAILAR, BRAZO). Por eso ahora una
+aparición solo se quita si está del otro lado del cuerpo, y no se le cree a la pose cuando cruza o junta las muñecas.
+Después, una revisión aparte dejó 15 hallazgos: 10 se corrigieron, 3 quedan pendientes en parte y 2 no eran defectos
+(confirmaban lo que sí funciona). Además se corrigió lo que el reporte anterior decía de AYUDAR con acercamiento. Los más importantes eran que la limpieza no arreglaba el principio ni el final de un
+recorrido, y que en las copias a veces se quedaba la detección deforme (en 29 de 106 copias; ahora en 0 de 140).
+
+**Lo que funcionó:**
+- La mano izquierda que sube salía roja hasta que la pose veía su muñeca; ahora sale azul desde el principio (TECHO, MESA,
+  PARED, ABRAZAR en los cuadros 3 a 15, LEER, BAILAR en los cuadros 8 a 24).
+- REGLA: la mano derecha salía azul con una raya roja junto a la muñeca; ahora queda roja y completa.
+- Se respetan los cruces reales (BRAZO, cuadros 25, 40 y 43) y la segunda mano real que encuentra el acercamiento en SEMANA
+  (cuadros 19 a 28).
+- CALOR: se quitan las copias, y con acercamiento, en el cuadro 4, se queda la mano abierta y no la raya.
+
+**Lo que no funcionó, o no se arregla:**
+- AYUDAR: la limpieza regresa a azul la palma izquierda (cuadros 43 a 52) y quita las copias delgadas sobre los dedos, pero
+  el puño derecho junto a la cara no se detecta desde el cuadro 39, y el acercamiento casi no ayuda.
+- CAMIONETA: con acercamiento salen manos delgadas y deformes en las garras (cuadros 11, 16 y 17). Están en la mano correcta
+  y la limpieza no las toca; sí quita la copia del cuadro 19.
+- HACER: el dibujo de las manos sale como mano toda la seña, y la mano izquierda real sale roja 16 cuadros. No es de pocos
+  cuadros, así que la limpieza no lo ve.
+- MERCADO: la «mano» falsa de la barbilla sigue roja casi toda la seña.
+- BIEN: el dibujo del pulgar sale como mano; solo le cambia el color.
+- AUTOBÚS (cuadros 27 a 30) y BARCO (30 a 35): las manos pegadas cambian de color y no se ve cuál es cuál.
+- POR-FAVOR: las palmas juntas (arriba), y el fondo sale como mano en el cuadro 2.
+- Manos falsas del lado correcto del cuerpo, que no se quitan: el codo en DOCTOR, la cara en GORDO, el fondo en POR-FAVOR.
+  Con la primera versión, la revisión metió a propósito manos falsas de 1 a 4 cuadros del lado contrario, y solo se quitaba
+  entre 29 y 42 %: si la otra mano está cerca del centro del cuerpo, no se sabe cuál es cuál y se deja.
+- PIES no se toca. Con acercamiento todavía tiene copias (cuadros 2 y 9).
+
+### Cómo abrir la página
+
+```
+cd estudiantes/lsm_manos
+python3 -m http.server 8000
+```
+
+Luego se abre http://localhost:8000/web/revision_manos.html. La página empieza en «Sin acercamiento + limpieza», que es lo
+que hoy da la extracción. Con `#PIES` (o `#rAYxfMOwHWU/04`) al final de la dirección abre esa seña. Sin video, dibuja los
+puntos sobre un fondo liso. Si los videos están en `datos/crudos/canal_lsm/`, los pone debajo de los puntos: los baja
+completos, porque `python3 -m http.server` no deja saltar dentro de un archivo. Para regenerar los datos:
+`PYTHONPATH=src .venv/bin/python -m lsm.palabras.revision_manos`, con los cuatro `.npz` de `docs/DATOS.md` (las bases son
+las `*_sin_limpiar.npz`, no `datos/secuencias_canal.npz`, que ya sale limpia). Comprueba que cada versión limpia sea la
+limpieza de su base y se niega si una base ya está limpia. Para que salgan los mismos archivos hacen falta los videos en
+`datos/crudos/canal_lsm/`: sin ellos los tiempos son aproximados (cambian `t0` y `dt` en 66 archivos de seña) y la
+página ya no pone el video.
+
+### Qué falta
+
+- Decidir el acercamiento mirando la página; mientras tanto queda apagado. Después de limpiar, las dos versiones se parecen.
+  El acercamiento gana en las segundas manos reales que encuentra (SEMANA) y a veces en mejores formas (CALOR, cuadro 4),
+  pero trae más copias y las manos deformes de CAMIONETA.
+- Tapar en el manifiesto los dibujos de HACER y BIEN, como en PIES, y probar POR-FAVOR con `manos_juntas`.
+- MERCADO, las manos falsas del lado correcto, CAMIONETA, AUTOBÚS y BARCO.
+- Dos manos reales en espejo que se alternan muy juntas, fuera de PIES: en un caso inventado la izquierda todavía pasa a
+  roja. No se probó usar la quiralidad de `manos_3d`.
+- Regenerar `modelos/animaciones.json` con los archivos limpios. No se hizo.
+
+Pregunta: si un cambio sube el porcentaje de cuadros con dos manos, ¿qué hay que contar para saber si de verdad mejoró? ¿Y
+por qué no sirve volver a pasar las mismas reglas de la limpieza para medir lo que queda?
+
+## N16 · El «no sé» con el CICESE (P5 otra vez, 2026-12-08)
+
+`resultados/p5_no_se_pagina_cicese.json`. El modelo de la página ahora entrena también con el CICESE, así que su «no sé»
+(temperatura τ y umbral u) se volvió a calcular con P5 y esa misma receta: los mismos 9 pliegues dejando fuera a una persona
+de UAEMex 01–09, y los 9 de señas desconocidas. Lo corrió Bernardo en su computadora con `docs/P5_CICESE_INSTRUCCIONES.md`
+(3 h 17 min); la regla ya estaba escrita en el código desde antes, así que solo mandó los números.
+
+Curva ya calibrada (cobertura = cuántas señas contesta; exactitud = cuántas de las contestadas acierta):
+
+| u | cobertura sin → con CICESE | exactitud sin → con CICESE |
+|---|---|---|
+| 0 | 1.000 → 1.000 | 0.350 → 0.353 |
+| 0.25 | 0.488 → 0.476 | 0.527 → 0.525 |
+| **0.3** | **0.419 → 0.399** | **0.554 → 0.556** |
+| 0.35 | 0.349 → 0.340 | 0.585 → 0.573 |
+
+τ sale igual (1.22). ECE calibrado 0.063 → 0.077; AUROC conocidas contra desconocidas 0.519 → 0.513 (casi azar en las dos).
+La regla de operación pide el primer u con exactitud ≥ 0.55 y cobertura ≥ 0.40. En 0.3 la cobertura queda en 0.399: le falta
+una décima, ningún otro u cumple, y la regla cae a u = 0. La página trata el 0 como «sin umbral del modelo» y usa su 0.3 de
+respaldo (`web/en_vivo.js`), así que se aplicó tal cual y en la página no cambia nada: en T5 (p1 y p2) responde al 85.5 % y
+acierta el 46.8 % de las respondidas, igual que con el «no sé» de antes. `revisar_modelo_pagina` ahora mide con ese umbral
+efectivo y no con el número del archivo.
+
+Las curvas sin y con CICESE casi no se distinguen: el CICESE subió el top-1 en T5, pero en UAEMex 01–09 la red no quedó ni más
+ni menos segura de sí misma. Como la elección usa las mismas personas 01–09 de siempre, sigue faltando medir cobertura y
+exactitud con personas nuevas.
+
+Pregunta: si el 0.399 hubiera salido 0.401, la regla habría elegido 0.3 y la página haría exactamente lo mismo. ¿Qué te dice
+eso de cuánto pesa una décima de cobertura medida con 9 personas?
+## P18 · ¿Entrenar también con las sesiones de p1 y p2 y los canales A, B y C? (2026-12-09)
+
+**Pregunta.** La receta de la página entrena con UAEMex 01–09, ITESO y el CICESE. ¿Reconoce mejor a personas
+nuevas con webcam si también entrena con todas las sesiones de `web/grabar.html` de p1 y p2 (760 señas) y con
+los canales A (CONADIS, 9), B (265) y C (108)? P15 había probado el canal B solo: subió, pero con 2 personas
+de validación no se pudo demostrar.
+
+**Protocolo** (`src/lsm/palabras/experimentos/p18_mas_datos.py`, fijado el 2026-12-08 antes de ver ningún
+número y aprobado por Nadia, commit `3fde287`). Base: la receta de hoy. A: base + lo nuevo, contando igual. B:
+lo nuevo cuenta un tercio. Valida una validación nueva que ningún modelo había visto: p5–p9 (5 personas
+nuevas, 692 señas) y el corpus22 (687), 10 personas con el mismo peso. Una variante pasa si (1) el promedio
+sube al menos 0.02, (2) nadie baja más de 0.03, (3) p < 0.025 en las celdas persona × glosa, (4) la guarda
+de UAEMex (pliegues 01–06) no baja más de 0.01 y (5) en las glosas de UAEMex sin datos nuevos (92) el top-1
+no baja más de 0.02 ni la «preferencia» por las glosas con datos nuevos sube más de 0.05. Lo corrió Nadia en
+otra Mac (M4, 16 GB) siguiendo `docs/P18_INSTRUCCIONES.md`: 21 entrenamientos en 2 h 15 min.
+
+**Resultado** (`resultados/p18_mas_datos.json`): **pasan las dos; gana A.**
+
+| | base | A | B |
+|---|---|---|---|
+| promedio de las 10 personas | 0.444 | **0.725** | 0.707 |
+| p5–p9 | 0.30–0.47 | 0.83–0.96 | 0.79–0.92 |
+| corpus22 (cambio) | | −0.007 a +0.089 | +0.016 a +0.058 |
+| celdas que mejoran / empeoran (de 182) | | 121 / 10 | 116 / 9 |
+| guarda de UAEMex | 0.395 | 0.401 | 0.400 |
+| vigilante (glosas sin datos nuevos) | 0.369 | 0.375 | 0.361 |
+| preferencia por lo nuevo | 0.425 | 0.417 | 0.419 |
+
+Las 5 reglas se cumplen en A y en B; A tiene el promedio más alto por 0.018 (más que el empate de 0.005).
+
+**Cómo leerlo.** La subida es enorme en p5–p9 y pequeña en el corpus22. p5–p9 graban las mismas 32 glosas,
+con la misma página y el mismo tipo de webcam que p1 y p2: es justo el uso real de la página, pero dice poco
+de las otras ~250 glosas con webcam, que nadie de la validación hace. El vigilante solo las mide con las fotos
+de UAEMex, y ahí no hubo daño (ni bajó el acierto ni subió la preferencia). La red memoriza las señas nuevas
+de entrenamiento (A acierta 0.99 de las de p1 y p2), pero como la validación también sube, la fila del
+diagnóstico es la 1 («ayuda de verdad»), no la 4. La base de la otra Mac da 0.432 en las 220 señas de T5;
+el modelo publicado da 0.427 (una seña de diferencia): entrenar en otra computadora da casi lo mismo.
+
+**Un error en la revisión, no en el experimento.** La revisión final de las instrucciones buscaba
+«uaemex-10», «uaemex-11», «propio-p4» y «sesion_p4» en todo el texto de la decisión, y el json los nombra
+justamente para decir que están reservados. Se comprobó que no se usaron: el código los quita al cargar y se
+detiene si queda algo reservado (corrió hasta el final), las listas de personas de cada conjunto no los
+traen, ningún archivo de datos tiene sesiones p4 y ninguna seña de validación es copia de una de
+entrenamiento. La revisión ahora mira las personas de cada conjunto.
+
+**Falta.** Reentrenar el modelo de la página con la receta A (después del #72), decidir si se vuelve a
+calibrar el «no sé» (P5) con esa receta, publicarlo y subirlo al Drive. Para medir las demás glosas con
+webcam haría falta una validación con otras palabras.

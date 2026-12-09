@@ -41,7 +41,7 @@ const espejoMano = (mano, w) => mano.map((q) => [-q[0], q[1], q[2]]).map((q, j, 
 
 const datosCon = (glosas) => ({
   fps: 15, cuerpo_indices: INDICES,
-  glosas: Object.fromEntries(Object.entries(glosas).map(([g, cuadros]) => [g, { cuadros, origen: "canal-prueba/cruces" }])),
+  glosas: Object.fromEntries(Object.entries(glosas).map(([g, cuadros]) => [g, { cuadros, origen: "canal-B/prueba/cruces" }])),
   letras: { A: { mano: RELAJADA }, B: { mano: RELAJADA }, D: { mano: UNO } }, letras_con_movimiento: [],
 });
 

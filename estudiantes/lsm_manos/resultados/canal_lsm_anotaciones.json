@@ -595,21 +595,6 @@
           "nota": "Empieza cuando sale la palabra «Camisa» (22.4), como pediste. Marca el cuello con los dos índices y luego baja la mano en pinza por el pecho como abotonando. La hace una sola vez; en 24.7 baja la mano."
         },
         {
-          "glosa": "BLUSA",
-          "texto": "Blusa",
-          "t_inicio": 26.6,
-          "t_fin": 30.25,
-          "nota": "Tiene dos partes seguidas: primero pellizca la playera con las dos manos (26.6-28.5) y luego pasa el índice por la mejilla hacia abajo (28.7-30.2). La hace una sola vez; en 30.3 baja la mano."
-        },
-        {
-          "glosa": "PANTALON",
-          "texto": "Pantalón",
-          "t_inicio": 32.85,
-          "t_fin": 34.52,
-          "nota": "Sube las dos manos con dos dedos y las baja a la cadera; en 34.7 las vuelve a subir para repetir. Desde 34.2 sale un dibujo de pantalón que tapa la cara y el cuerpo.",
-          "decision": "la integrante pidió cortar hasta el cuadro 80 del visor (34.52 s), antes de que las manos bajen bajo el dibujo"
-        },
-        {
           "glosa": "FALDA",
           "texto": "Falda",
           "t_inicio": 43.75,
@@ -644,6 +629,16 @@
           "glosa": "SHORT",
           "texto": "Short",
           "motivo": "MediaPipe no ve las manos en 34 de 44 cuadros (un dibujo las tapa); la integrante la descartó."
+        },
+        {
+          "glosa": "BLUSA",
+          "texto": "Blusa",
+          "motivo": "26.6–30.25 s. La integrante prefiere la del canal C: en B se hace distinto (2026-12-08). Nota del corte: tiene dos partes seguidas: primero pellizca la playera con las dos manos (26.6-28.5) y luego pasa el índice por la mejilla hacia abajo (28.7-30.2). La hace una sola vez; en 30.3 baja la mano."
+        },
+        {
+          "glosa": "PANTALON",
+          "texto": "Pantalón",
+          "motivo": "32.85–34.52 s. Se queda la del canal C (la integrante, 2026-12-08). Nota del corte: sube las dos manos con dos dedos y las baja a la cadera; en 34.7 las vuelve a subir para repetir. Desde 34.2 sale un dibujo de pantalón que tapa la cara y el cuerpo. Decisión anterior: la integrante pidió cortar hasta el cuadro 80 del visor (34.52 s), antes de que las manos bajen bajo el dibujo."
         }
       ]
     },

@@ -27,8 +27,9 @@ export class TraductorEnVivo {
     this.letras = redLetras;
     this.umbral = umbral;
     this.deletrear = true; // al practicar una palabra se apaga: toda seña va a la GRU
-    // Apagado hasta que la persona lo pide: en 55 % de las señas de palabra de webcam la mano
-    // se queda quieta en una forma que parece letra y la seña se perdía como deletreo.
+    // Apagado hasta que la persona lo pide: en 57.5 % de las señas de palabra de webcam la mano
+    // se queda quieta en una forma que parece letra y la seña se perdía como deletreo
+    // (resultados/letras_falsas_webcam.json).
     this.deletreoPedido = false;
     this.segmentador = new Segmentador();
     this.recientes = [];

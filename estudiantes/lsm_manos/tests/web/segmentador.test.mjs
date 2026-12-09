@@ -74,3 +74,21 @@ test("dos señas con reposo intermedio producen dos cortes", () => {
   assert.equal(senas.length, 2);
   assert.ok(senas.every((sena) => sena.some((c) => c.manos[1][0][1] < 0.4)));
 });
+
+test("tras MAXIMO la cola espera reposo completo antes de aceptar otra seña", () => {
+  const seg = new Segmentador();
+  const cortes = [];
+  const pasar = (y) => { const sena = seg.agregar(cuadro(y), marco); if (sena) cortes.push(sena); };
+  for (let i = 0; i < 300; i++) pasar(0.2);
+  assert.equal(cortes.length, 1, "la mano todavía arriba no produce una segunda seña");
+  assert.equal(seg.cortadaPorTiempo, true);
+  assert.equal(seg.enSena, false);
+  for (let i = 0; i < 4; i++) pasar(1.5);
+  pasar(0.2); // un reposo incompleto no libera la espera
+  for (let i = 0; i < 180; i++) pasar(0.2);
+  assert.equal(cortes.length, 1);
+  for (let i = 0; i < 5; i++) pasar(1.5);
+  for (const y of [0.2, 0.3, 1.5, 1.5, 1.5, 1.5, 1.5]) pasar(y);
+  assert.equal(cortes.length, 2, "una seña nueva sí entra después del reposo");
+  assert.equal(seg.cortadaPorTiempo, false);
+});

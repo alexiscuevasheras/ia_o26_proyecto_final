@@ -34,7 +34,7 @@ def test_creditos_citan_los_datasets(proyecto_falso, tmp_path):
     sitio = tmp_path / "sitio"
     armar_sitio(sitio, proyecto_falso)
     leeme = (sitio / "README.md").read_text(encoding="utf-8")
-    for doi in ("10.17632/6rj76z6y3n.1", "10.17632/g45jkzys4f.1", "10.5281/zenodo.10067508"):
+    for doi in ("10.17632/6rj76z6y3n.1", "10.17632/g45jkzys4f.1", "10.5281/zenodo.10067508", "10.5281/zenodo.18330565"):
         assert doi in leeme
     assert "CC BY 4.0" in leeme
 
