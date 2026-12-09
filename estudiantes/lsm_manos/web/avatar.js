@@ -387,6 +387,12 @@ function resolverClip(clip, esqueleto, fps, { visto, fijos }) {
     }));
     replanearMano(clip, esqueleto.brazos, visto, { fps, codos, munecas, fijos });
   };
+  // (revisión de la ronda 3) el plan de la mano tal como está, para volver a él exactamente: replanear parte de la mano que
+  // ya está planeada, así que planear otra vez con el mismo antebrazo no regresa a la misma mano (CARPINTERO cambiaba)
+  const guardarPlan = () => clip.map((pose) => ({ manos: [...pose.manos], guias: [...(pose.guias ?? [])], antebrazos: [...(pose.antebrazos ?? [])] }));
+  const restaurarPlan = (plan) => clip.forEach((pose, f) => {
+    for (const campo of ["manos", "guias", "antebrazos"]) if (pose[campo]) plan[f][campo].forEach((x, m) => { pose[campo][m] = x; });
+  });
   const medio = (f, u = 0.5) => mezclarPoses(clip[f - 1], clip[f], u);
   // la pose del clip en cualquier instante (como poseDeClip, sin lo de la regla): para afinar entre dos muestras
   const poseEn = (t) => {
@@ -399,7 +405,7 @@ function resolverClip(clip, esqueleto, fps, { visto, fijos }) {
   // otra vez con esas manos. (Con OPCIONES_CRUCES.replanear = false no: la mano queda idéntica a la del plan donde la
   // regla no movió nada, pero una transición puede no llegar a la mano dibujada.)
   const conReplan = OPCIONES_MANO.activo && OPCIONES_CRUCES.replanear;
-  const resuelto = resolverCruces(clip, tiempos, { ...contextoCruces(esqueleto), replanear: conReplan ? replanear : null, poseEn }, { medio });
+  const resuelto = resolverCruces(clip, tiempos, { ...contextoCruces(esqueleto), replanear: conReplan ? replanear : null, guardarPlan, restaurarPlan, poseEn }, { medio });
   const guardar = (c) => (norma(c) > 1e-6 ? c : null);
   clip.forEach((pose, f) => {
     pose.correcciones = resuelto.correcciones[f].map(guardar);
