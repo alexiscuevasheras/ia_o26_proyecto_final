@@ -31,7 +31,7 @@ const redondo = (x) => Math.round(x * 1000) / 1000;
 
 /** Cuenta una versión (antes o después) sobre una lista de frases. */
 function medir(lista, opciones, esperadas) {
-  const c = { frases: lista.length, palabras: 0, quitadas: 0, con_glosa: 0, con_sena_en_el_avatar: 0,
+  const c = { frases: lista.length, palabras: 0, quitadas: 0, con_glosa: 0, con_sena_en_el_avatar: 0, con_sena_correcta: 0,
     frases_exactas: 0, tokens_correctos: 0, tokens_esperados: 0 };
   const errores = { deletreada_habiendo_sena: [], sena_equivocada: [], sena_donde_no_hay: [] };
   const salidas = {};
@@ -48,6 +48,7 @@ function medir(lista, opciones, esperadas) {
     if (sale.length !== quiero.length) throw new Error(`«${frase}»: ${sale.length} tokens y se esperaban ${quiero.length}`);
     c.tokens_esperados += quiero.length;
     sale.forEach((s, i) => {
+      if (s === quiero[i] && esGlosa(s)) c.con_sena_correcta += tokens[i].texto.split(" ").length;
       if (s === quiero[i]) return c.tokens_correctos++;
       const caso = `${frase} → «${tokens[i].texto}»: sale ${s}, debía ${quiero[i]}`;
       if (!esGlosa(s)) errores.deletreada_habiendo_sena.push(caso);
@@ -63,6 +64,7 @@ function medir(lista, opciones, esperadas) {
     deletreadas: porSenar - c.con_sena_en_el_avatar,
     pct_con_glosa: redondo(c.con_glosa / porSenar),
     pct_con_sena_en_el_avatar: redondo(c.con_sena_en_el_avatar / porSenar),
+    pct_con_sena_correcta: redondo(c.con_sena_correcta / porSenar),
     acierto_por_token: redondo(c.tokens_correctos / c.tokens_esperados),
     errores,
     salidas,
@@ -80,6 +82,8 @@ const resultado = {
     por_senar: "palabras menos las vacías que se quitan (artículos, «de», «y», «es»…)",
     con_glosa: "palabras que el vocabulario convierte en una glosa (las de una frase de varias palabras cuentan todas)",
     con_sena_en_el_avatar: "de esas, las que tienen animación; las demás el avatar las deletrea",
+    con_sena_correcta: "las que salen con la glosa esperada (no cuenta SAL por «sales» ni AMAR por el «quiero» de desear). "
+      + "Se agregó después de la primera corrida, para no contar como seña las equivocadas; no cambia lo que se mide",
     acierto_por_token: "tokens iguales a lo esperado escrito a mano (glosa correcta o deletreo cuando no hay seña)",
   },
   vocabulario: { sha256: huella(bytesVocabulario), glosas: Object.keys(JSON.parse(bytesVocabulario).glosas).length },
@@ -101,6 +105,7 @@ for (const conjunto of ["desarrollo", "reservadas"]) {
   for (const version of ["antes", "despues"]) {
     const r = resultado[conjunto][version];
     console.log(`${conjunto.padEnd(10)} ${version.padEnd(7)} con seña ${r.con_sena_en_el_avatar}/${r.por_senar} `
-      + `(${r.pct_con_sena_en_el_avatar}), con glosa ${r.pct_con_glosa}, acierto ${r.acierto_por_token}, exactas ${r.frases_exactas}/${r.frases}`);
+      + `(${r.pct_con_sena_en_el_avatar}), correcta ${r.con_sena_correcta} (${r.pct_con_sena_correcta}), `
+      + `acierto ${r.acierto_por_token}, exactas ${r.frases_exactas}/${r.frases}`);
   }
 }

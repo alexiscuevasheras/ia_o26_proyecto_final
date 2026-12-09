@@ -72,3 +72,14 @@ test("lo que ya estaba en el vocabulario gana a la lematización", () => {
   assert.deepEqual(glosas("callé"), ["CALLAR"]);
   assert.deepEqual(glosas("estados"), ["estados?"]); // el participio plural no se lematiza
 });
+
+test("resultados/cobertura_voz.json está al día con el código (si cambias texto_a_glosas, vuelve a correr el script)", () => {
+  const r = JSON.parse(readFileSync(new URL("../../resultados/cobertura_voz.json", import.meta.url)));
+  for (const conjunto of ["desarrollo", "reservadas"]) {
+    for (const [version, opciones] of [["antes", { lematizar: false }], ["despues", {}]]) {
+      const salidas = r[conjunto][version].salidas;
+      assert.deepEqual(Object.keys(salidas), fijadas[conjunto]);
+      for (const [frase, sale] of Object.entries(salidas)) assert.equal(glosas(frase, opciones).join(" "), sale, frase);
+    }
+  }
+});
