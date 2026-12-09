@@ -7,6 +7,8 @@ de cinco segundos y un veto de reposo con Pose: no mejoraron los conteos.
 Esperar 200 ms de ausencia baja los extras de 20 a 9, pero aumenta los
 intentos abiertos de 3 a 4; tampoco pasa la regla y queda experimental
 ([evidencia](docs/B6_CAMARA.md)). Ambas tareas siguen abiertas.
+La [captura observada de B6](docs/B6_OBSERVADOR.md) permite registrar inicio y
+fin de cada seña y revisar la calidad del archivo sin el modelo de palabras.
 
 Un traductor bidireccional entre la Lengua de Señas Mexicana (LSM) y el español que corre
 completo en el navegador:

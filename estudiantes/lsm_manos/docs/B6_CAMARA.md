@@ -309,3 +309,8 @@ El candidato acabó con dos de los cinco cuadros de reposo contados. El detalle
 de las cinco parejas y los límites de esta conclusión están en
 `B6_INTENTO20.md`, con evidencia en `resultados/b6_p1_parejas_inspeccion_20261209.json`.
 No se cambia el criterio ni se adopta el candidato por esta explicación.
+
+Para la siguiente captura, `web/b6.html` ya permite marcas humanas de inicio y
+fin por otra persona y conserva las anulaciones. `B6_OBSERVADOR.md` describe
+el flujo y el revisor de calidad sin modelo. No se añaden marcas retrospectivas
+a las capturas existentes ni se cierra B6 con esta herramienta.
