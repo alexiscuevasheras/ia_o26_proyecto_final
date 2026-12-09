@@ -3,8 +3,10 @@
 Avance del 2026-12-09: B3 incorpora trazabilidad del modelo y de la adaptación
 en las pruebas manuales; el piloto disponible sigue incompleto
 ([auditoría](docs/B3_TRAZABILIDAD.md)). En B6 se ensayó un máximo temporal
-de cinco segundos: no mejoró los conteos de la captura existente y queda
-experimental ([evidencia](docs/B6_CAMARA.md)). Ambas tareas siguen abiertas.
+de cinco segundos y un veto de reposo con Pose: no mejoraron los conteos.
+Esperar 200 ms de ausencia baja los extras de 20 a 9, pero aumenta los
+intentos abiertos de 3 a 4; tampoco pasa la regla y queda experimental
+([evidencia](docs/B6_CAMARA.md)). Ambas tareas siguen abiertas.
 
 Un traductor bidireccional entre la Lengua de Señas Mexicana (LSM) y el español que corre
 completo en el navegador:

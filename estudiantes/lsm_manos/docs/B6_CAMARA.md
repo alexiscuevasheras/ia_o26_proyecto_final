@@ -251,3 +251,54 @@ Cambian algunos tiempos de salida, pero no hay mejora demostrada; no se adopta.
 En este reporte `anterior` significa los parámetros anteriores aplicados a la
 misma clase temporal, no el código histórico completo. Se guardan las huellas
 del módulo experimental y de su implementación base para poder reproducirlo.
+
+## Ensayos de ausencia del 2026-12-09
+
+Se fijaron por separado `B6_POSE_PROTOCOLO.md` y `B6_AUSENCIA_PROTOCOLO.md`
+antes de medir cada candidato. Ambos usan P9 local, los mismos puntos y la
+columna `actual` del comparador; no entrenan ni usan las personas reservadas.
+Los módulos `segmentador_pose.js` y `segmentador_ausencia.js` no se importan
+desde la página de producción. No se barrieron valores para escoger el mejor.
+
+| Conteo | Producción con B11 | Veto con Pose | Ausencia sostenida 200 ms |
+|---|---:|---:|---:|
+| Individuales sin salida | 0 | 0 | 0 |
+| Extras individuales | 20 | 20 | 9 |
+| Parejas con cantidad incorrecta | 4 | 4 | 2 |
+| Intentos abiertos al acabar | 3 | 3 | 4 |
+| Costo de conteos | 27 | 27 | 15 |
+| Secuencias exactas | 0/20 | 0/20 | 0/20 |
+| Salidas totales | 51 | 51 | 36 |
+
+El veto de Pose solo intervino en 22 cuadros y no cambia los conteos.
+La espera de ausencia reduce 11 extras y dos parejas incorrectas, pero añade
+un intento abierto (el 20, BUENOS-DIAS → ALTO). Por eso **no pasa** la regla
+fijada, aunque baja el costo. No se permite quitar ese intento, prolongarlo
+artificialmente, vaciar la seña al terminar la captura ni cambiar el criterio
+después de ver el resultado. La cantidad correcta no distingue por sí sola
+una omisión de una fusión; no se afirma que estos sean límites correctos.
+
+Los diagnósticos con tiempos están en
+`resultados/b6_p1_pose_diagnostico_20261209.json` y
+`resultados/b6_p1_ausencia_diagnostico_20261209.json`; los reportes completos
+con predicciones son `b6_p1_pose_experimental_20261209.json` y
+`b6_p1_ausencia_experimental_20261209.json` en `resultados/`.
+Para reproducir, sustituir el módulo en los comandos anteriores:
+
+```bash
+node herramientas/diagnosticar_b6.mjs \
+  datos/evaluaciones/B6/b6_p1_2026-12-08T02-53-34.152Z.json web/segmentador_ausencia.js
+node herramientas/resumir_ensayos_b6.mjs \
+  resultados/b6_p1_p9_actual_20261209.json \
+  resultados/b6_p1_pose_experimental_20261209.json \
+  resultados/b6_p1_ausencia_experimental_20261209.json \
+  > resultados/b6_ensayos_p1_20261209.json
+```
+
+El resumen rechaza modelos o capturas diferentes y conserva las razones de
+rechazo. Estos ensayos son desarrollo, no confirmación independiente.
+Antes de otra decisión hacen falta límites reales anotados, especialmente
+para el intento 20 y los reposos entre las parejas. Una captura con manos y
+torso visibles, reposo al principio y al final y tiempos anotados permitiría
+separar pérdidas de detección, falsos inicios y fusiones. Repetir después con
+otras personas y el modelo oficial congelado. B6 sigue abierta.
