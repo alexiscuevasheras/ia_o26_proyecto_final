@@ -2,6 +2,7 @@
 
 import re
 import shutil
+import hashlib
 from pathlib import Path
 
 import pytest
@@ -10,13 +11,15 @@ from lsm.publicar_demo import MODELOS, RAIZ, armar_sitio
 
 
 @pytest.fixture
-def proyecto_falso(tmp_path):
+def proyecto_falso(tmp_path, monkeypatch):
     raiz = tmp_path / "proyecto"
     shutil.copytree(RAIZ / "web", raiz / "web")
     shutil.copy2(RAIZ / "LICENSE", raiz / "LICENSE")
     (raiz / "modelos").mkdir()
     for modelo in MODELOS:
         (raiz / "modelos" / modelo).write_text("{}")
+    monkeypatch.setattr("lsm.descargar_modelos.HUELLAS", {
+        nombre: (2, hashlib.sha256(b"{}").hexdigest()[:16]) for nombre in MODELOS})
     return raiz
 
 
@@ -51,3 +54,28 @@ def test_no_copia_datos_personales_ni_de_mas(proyecto_falso, tmp_path):
     nombres = {Path(a).name for a in archivos}
     assert "palabras_solo_uaemex.json" not in nombres
     assert not any(n.endswith((".npz", ".csv", ".jpg", ".mp4")) for n in nombres)
+
+
+@pytest.mark.parametrize("contenido", ["modelo viejo", "[]"])
+def test_rechaza_modelo_distinto_sin_borrar_el_sitio_anterior(proyecto_falso, tmp_path, contenido):
+    sitio = tmp_path / "sitio"
+    sitio.mkdir()
+    anterior = sitio / "anterior.txt"
+    anterior.write_text("conservar")
+    (proyecto_falso / "modelos" / "palabras.json").write_text(contenido)
+    with pytest.raises(ValueError, match="palabras.json"):
+        armar_sitio(sitio, proyecto_falso)
+    assert anterior.read_text() == "conservar"
+
+
+def test_publicar_no_contacta_github_si_los_modelos_no_son_validos(proyecto_falso, monkeypatch):
+    import lsm.publicar_demo as modulo
+    original = modulo.armar_sitio
+    monkeypatch.setattr(modulo, "armar_sitio", lambda destino: original(destino, proyecto_falso))
+    llamadas = []
+    monkeypatch.setattr(modulo, "_asegurar_repo", lambda repo: llamadas.append("repo"))
+    monkeypatch.setattr(modulo, "_subir", lambda *args: llamadas.append("push"))
+    (proyecto_falso / "modelos" / "palabras.json").write_text("modelo viejo")
+    with pytest.raises(ValueError, match="palabras.json"):
+        modulo.publicar()
+    assert llamadas == []
