@@ -58,9 +58,22 @@ personas que el modelo no vio.**
 
 > Estado: entrega (2026-12-09). Los números de este README salen de `resultados/*.json`. La demo pública
 > sirve el código, el avatar y el modelo de palabras de esta entrega: N25, la receta A de P18 reentrenada
-> también con p5–p9 (huella `63bfee09`; `make revisar-demo` verifica los 13 archivos). La prueba final (B1)
-> se abre una sola vez con ese modelo; mientras no exista `resultados/b1_prueba_final.json`, no hay número
-> de prueba final.
+> también con p5–p9 (huella `63bfee09`; `make revisar-demo` verifica los 13 archivos).
+>
+> **Prueba final (B1), abierta una sola vez el 2026-12-09 con ese modelo**
+> ([`resultados/b1_prueba_final.json`](resultados/b1_prueba_final.json)). Personas que no entrenaron ni
+> decidieron nada; azar = 1/280 ≈ 0.004:
+>
+> | Persona | Señas | Top-1 (IC 95 % de Wilson, descriptivo) | Top-5 | Con «no sé» (umbral 0.3): responde / acierta |
+> |---|---|---|---|---|
+> | UAEMex 10 (fotos) | 163 | **0.454** (0.379–0.531) | 0.681 | 47.9 % / 60.3 % |
+> | UAEMex 11 (fotos) | 86 | **0.430** (0.331–0.536) | 0.744 | 55.8 % / 58.3 % |
+> | p4, webcam (11 glosas, sesión del 3 de diciembre) | 55 | **0.636** (0.504–0.751) | 0.873 | 92.7 % / 68.6 % |
+>
+> Promedio por persona: 0.442 en UAEMex 10 y 11, y 0.507 contando a p4. Letras (D1, participantes 18 y 20,
+> con la receta de E2 reentrenada con los demás participantes): exactitud 0.955 y 0.932 (F1 macro 0.955 y
+> 0.931). Son tres personas: el intervalo por seña supone señas independientes y por eso es descriptivo;
+> la incertidumbre real, con la persona como unidad, es mayor.
 
 ## Cómo correrlo
 
@@ -269,7 +282,7 @@ para las palabras. Cada fila apunta a dónde está la evidencia.
 | 4 · Modelo simple | Antes de la GRU, P1 midió logística (0.114), SVM (0.105), red densa (0.105) y kNN (0.069); la GRU sola, 0.146 | P1 | ✅ |
 | 5 · Analizar el error | Qué parte de la entrada importa (P2), personas conocidas contra nuevas (P6), manos perdidas por MediaPipe (P7), curvas de error y de aprendizaje | P2, P6, P7 | ✅ |
 | 6 · Cambiar una cosa | Un cambio a la vez contra su referencia, con la misma validación. P9 eligió con las personas 01–06 y confirmó una sola vez con las 07–09 (0.211 → 0.309). P14 (CICESE) pasó: 0.173 → 0.427 en T5, p = 0.010. P15 (canal) no pasó: 0.427 → 0.468, p = 0.44 | P8–P15, `resultados/p14_cicese.json`, `resultados/p15_canal.json` | ✅ |
-| 7 · Cerrar | Fijar todo, volver a entrenar con entrenamiento + validación (sin reservas) y abrir la prueba una sola vez | `src/lsm/palabras/experimentos/b1_prueba_final.py`: mide el `palabras.json` publicado, sin entrenar, en UAEMex 10 y 11, la sesión de webcam de p4 del 3 de diciembre y D1 18 y 20; exige `--ejecutar-final`, que el modelo sea el publicado y no sobrescribe | pendiente (B1) |
+| 7 · Cerrar | Fijar todo, volver a entrenar con entrenamiento + validación (sin reservas) y abrir la prueba una sola vez | `src/lsm/palabras/experimentos/b1_prueba_final.py`: mide el `palabras.json` publicado, sin entrenar, en UAEMex 10 y 11, la sesión de webcam de p4 del 3 de diciembre y D1 18 y 20; exige `--ejecutar-final`, que el modelo sea el publicado y no sobrescribe | hecho (B1, 2026-12-09): top-1 0.454 y 0.430 en UAEMex 10 y 11, 0.636 en la webcam de p4 |
 
 **Reservas.** El umbral del «no sé» (0.30) se eligió con las personas 01–09, las mismas con que
 se reporta P5; la receta pide elegirlo en una parte de la validación y reportarlo en otra. B3 lo
@@ -334,7 +347,7 @@ medirá con sesiones nuevas sin volver a elegirlo.
   P9 separó elegir de medir: sus ideas se eligieron con las personas 01–06 y el modelo
   congelado se midió una sola vez con las 07–09, donde sube de 0.211 a 0.309. No es del todo
   independiente: la receta de partida, P8, se eligió con validación dejando una fuera en las 9
-  personas, 07–09 incluidas. La cifra limpia será la prueba final con 10 y 11 (B1). Lo que más aportó fue usar
+  personas, 07–09 incluidas. La cifra limpia es la prueba final con 10 y 11 (B1, con el modelo N25): 0.454 y 0.430. Lo que más aportó fue usar
   varias extracciones de las mismas fotos: entrenar con las tres y promediarlas al probar.
 
   **Siguiente paso:** ampliar el dataset propio, grabado con `web/grabar.html` en las mismas
