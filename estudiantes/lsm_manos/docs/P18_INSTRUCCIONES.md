@@ -171,7 +171,6 @@ Si algo es distinto, **para** y repórtalo.
 .venv/bin/python - <<'EOF' 2>&1 | tee datos/p18_revision.txt
 import json, subprocess
 r = json.load(open("resultados/p18_mas_datos.json"))["decision"]
-texto = json.dumps(r)
 rama = subprocess.run(["git", "branch", "--show-current"], capture_output=True, text=True).stdout.strip()
 assert rama == "nadia/n24-sesiones-p5-p9", rama
 assert subprocess.run(["git", "diff", "--quiet", "3fde2875dd4c92318fd59c3cac21428a057a3c98", "HEAD", "--", "src"]).returncode == 0, "el código cambió"
@@ -181,7 +180,8 @@ assert sorted(c["senas_por_persona"]["validacion"]) == sorted(
     [f"propio-p{i}" for i in range(5, 10)] + [f"corpus22-c22_0{i}" for i in range(1, 6)]), "validación"
 assert sorted(c["senas_por_persona"]["nuevas"]) == ["canal-B", "canal-C", "conadis-A", "propio-p1", "propio-p2"]
 assert not set(c["senas_por_persona"]["nuevas"]) & set(c["senas_por_persona"]["validacion"]), "validación entrenando"
-assert not any(x in texto for x in ("uaemex-10", "uaemex-11", "propio-p4", "sesion_p4")), "algo de la prueba final"
+personas = set().union(*map(set, c["senas_por_persona"].values()))
+assert not personas & {"uaemex-10", "uaemex-11", "propio-p4"}, "algo de la prueba final"
 assert (len(c["glosas_webcam"]), len(c["glosas_con_datos_nuevos"]), len(c["glosas_vigilante"])) == (280, 180, 92)
 assert r["umbrales"] == {"mejora": 0.02, "caida_maxima_persona": 0.03, "p_maxima": 0.025, "tolerancia_uaemex": 0.01,
                          "caida_maxima_vigilante": 0.02, "subida_maxima_preferencia": 0.05, "empate": 0.005}
@@ -201,6 +201,11 @@ EOF
 ```
 
 Si algún `assert` falla, no entregues el json como bueno: entrega el error.
+
+Corrección del 2026-12-09: la primera versión de este paso buscaba «uaemex-10», «uaemex-11», «propio-p4» y
+«sesion_p4» en todo el texto de la decisión, y fallaba siempre, porque el json los nombra para decir que están
+reservados (`reservado_para_la_prueba_final` y el protocolo). Ahora revisa las personas que de verdad usó cada
+conjunto. El código (`src/`) no cambió.
 
 ## Paso 6 · qué entregar
 
