@@ -133,3 +133,14 @@ El 2026-12-02 se amplió la búsqueda a doce reglas con 01–04 para seleccionar
 en 01–04 y 105→88 en 05–06, con fusiones 30→28 y 8→6, respectivamente. Se
 adoptó en `web/segmentador.js`. Sigue pendiente comprobar reconocimiento y cámara;
 este ensayo con pausas artificiales y personas reutilizadas no cierra B6 por sí solo.
+
+B6: preparación de cámara del 2026-12-07 en `docs/B6_CAMARA.md`:
+`web/b6.html` guarda puntos continuos y referencias por intento; el comparador
+`herramientas/comparar_b6.mjs` reproduce las reglas anterior/actual sobre los mismos
+cuadros con modelo fijo. Resultado de la primera captura real a continuación; no está cerrada.
+
+Captura real p1 recibida el 2026-12-07: 20 intentos, sin errores de captura
+registrados. La comparación baja el costo de conteos 35→32 y salidas extra
+individuales 28→25; las dos reglas dan 0/20 secuencias totalmente correctas.
+Pasa el criterio de conteos de integración; falta revisar límites independientes
+y otras personas para cerrar B6. Evidencia: `resultados/b6_camara_p1_20261207.json`.
