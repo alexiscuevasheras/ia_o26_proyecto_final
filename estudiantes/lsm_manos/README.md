@@ -1,5 +1,13 @@
 # Manos que hablan: traductor LSM ⇄ español con redes hechas desde cero
 
+**Prueba final (B1, corrida una sola vez el 2026-12-09 con el modelo N25 publicado, huella
+`63bfee09`):** top-1 de palabras **0.454** en UAEMex 10 (163 señas; IC 95 % 0.38–0.53),
+**0.430** en UAEMex 11 (86; 0.33–0.54) y **0.636** en la webcam de p4 (55 señas, 11 glosas;
+0.50–0.75); el azar es 0.004. Letras de D1, personas 18 y 20: exactitud **0.955** y **0.932**.
+Los intervalos de Wilson son por seña y solo descriptivos: las señas de una misma persona no
+son independientes. Con esas personas no se eligió nada; N7 se descartó antes de correrla.
+([resultado](resultados/b1_prueba_final.json))
+
 Avance del 2026-12-09: B3 incorpora trazabilidad del modelo y de la adaptación
 en las pruebas manuales; el piloto disponible sigue incompleto
 ([auditoría](docs/B3_TRAZABILIDAD.md)). En B6 se ensayó un máximo temporal
