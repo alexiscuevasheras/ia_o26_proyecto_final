@@ -145,12 +145,17 @@
 
     <section class="activaciones">
       <h2>La red por dentro</h2>
-      <p class="nota">Arriba, la entrada de la última seña: 16 momentos × 126 números (por mano,
-        posición de la muñeca y forma). Abajo, el estado oculto h<sub>t</sub> de la GRU en cada
-        momento. Cada columna es un momento; más claro, valor más alto.</p>
-      <h3>Entrada x<sub>1</sub>…x<sub>16</sub></h3>
+      <p class="nota">Lo que vio la red en la última seña. Cada columna es un momento, del inicio al fin
+        (la seña se reparte en 16). Cada fila es un número, y cada fila se colorea con su propia escala:
+        amarillo es su valor más alto y azul el más bajo, así se ve qué cambia durante la seña. Las orillas
+        suelen ser el reposo; lo que cambia en medio es la seña. En gris, lo que no cambia en toda la seña
+        (por ejemplo, una mano que no se vio).</p>
+      <p class="nota leyenda-matriz"><span style="background:rgb(11 29 81)"></span> más bajo
+        <span style="background:rgb(42 157 143)"></span> medio <span style="background:rgb(249 199 79)"></span> más alto
+        <span style="background:#dfe3ea"></span> no cambia</p>
+      <h3>Entrada x<sub>1</sub>…x<sub>16</sub>: 126 números por momento (63 por mano)</h3>
       <canvas id="entrada" class="matriz"></canvas>
-      <h3>Estados h<sub>1</sub>…h<sub>16</sub></h3>
+      <h3>Estados h<sub>1</sub>…h<sub>16</sub>: la «memoria» de la GRU mientras lee la seña</h3>
       <canvas id="estados" class="matriz"></canvas>
     </section>
   </main>

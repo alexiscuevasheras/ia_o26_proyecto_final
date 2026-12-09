@@ -50,6 +50,7 @@ section {
 }
 
 .activaciones { grid-column: 1 / -1; }
+.activaciones canvas.matriz { display: block; width: 100%; max-width: 760px; height: auto; border-radius: 6px; }
 
 @media (max-width: 760px) {
   main { grid-template-columns: 1fr; }
@@ -96,3 +97,5 @@ button:disabled { opacity: 0.5; cursor: default; }
 .capa { margin-bottom: 12px; }
 .capa h3 { font-size: 0.85rem; font-weight: 600; margin: 0 0 4px; color: var(--suave); }
 .capa canvas { width: 100%; image-rendering: pixelated; border-radius: 4px; }
+.leyenda-matriz span { display: inline-block; width: 14px; height: 10px; border-radius: 2px; margin: 0 4px 0 10px; vertical-align: middle; }
+.leyenda-matriz span:first-child { margin-left: 0; }
