@@ -66,9 +66,9 @@ personas que el modelo no vio.**
 
 > Estado: entrega (2026-12-09). Los números de este README salen de `resultados/*.json`. La demo pública
 > sirve el código, el avatar y el modelo de palabras de esta entrega: N25, la receta A de P18 reentrenada
-> también con p5–p9 (huella `63bfee09`; `make revisar-demo` verifica los 13 archivos). La prueba final (B1)
-> se abre una sola vez con ese modelo; mientras no exista `resultados/b1_prueba_final.json`, no hay número
-> de prueba final.
+> también con p5–p9 (huella `63bfee09`; `make revisar-demo` verifica los 13 archivos). Con ese modelo se
+> abrió la prueba final (B1) una sola vez: el resultado está al principio de este README y en
+> [`resultados/b1_prueba_final.json`](resultados/b1_prueba_final.json).
 
 ## Cómo correrlo
 
