@@ -31,6 +31,7 @@ export class Segmentador {
     this.fuertes = [];
     this.abajo = 0;
     this.cortadaPorTiempo = false; // ¿la última seña se cortó por MAXIMO y no por reposo?
+    this.esperarReposo = false; // tras MAXIMO, la cola no puede empezar otra seña
   }
 
   /**
@@ -43,6 +44,16 @@ export class Segmentador {
     const { subir, subirEnUnCuadro, cuadrosFuertes, bajar, cuadrosParaEmpezar, cuadrosParaTerminar, margen } = this.regla;
     const algunaArriba = ys.some((y) => y < subir);
     const todasAbajo = ys.every((y) => y > bajar);
+
+    if (this.esperarReposo) {
+      this.abajo = todasAbajo ? this.abajo + 1 : 0;
+      this.previos = todasAbajo ? [...this.previos, cuadro].slice(-margen - cuadrosParaEmpezar) : [];
+      if (this.abajo >= cuadrosParaTerminar) {
+        this.esperarReposo = false;
+        this.abajo = 0;
+      }
+      return null;
+    }
 
     if (!this.actual) {
       this.previos = [...this.previos, cuadro].slice(-margen - cuadrosParaEmpezar);
@@ -61,11 +72,13 @@ export class Segmentador {
     this.abajo = todasAbajo ? this.abajo + 1 : 0;
     if (this.abajo >= cuadrosParaTerminar || this.actual.length >= MAXIMO) {
       this.cortadaPorTiempo = this.abajo < cuadrosParaTerminar;
+      this.esperarReposo = this.cortadaPorTiempo;
       const sena = this.actual.slice(0, this.actual.length - Math.max(0, this.abajo - margen));
       this.actual = null;
       this.previos = [];
       this.arriba = 0;
       this.fuertes = [];
+      this.abajo = 0;
       return sena;
     }
     return null;
