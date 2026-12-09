@@ -17,11 +17,13 @@ function grafoDeModulos(entrada) {
   return vistos;
 }
 
-test("la página de grabación usa la cámara sin cargar el traductor ni la red", () => {
-  const grafo = grafoDeModulos("grabar.js");
-  assert.ok(grafo.has("camara.js") && grafo.has("manos.js"));
-  for (const sobra of ["en_vivo.js", "gru.js", "red.js", "adaptar.js", "practicar.js"]) {
-    assert.ok(!grafo.has(sobra), `grabar.js no debería cargar ${sobra}`);
+test("el grabador y B6 usan la cámara sin cargar el traductor ni la red", () => {
+  for (const entrada of ["grabar.js", "b6.js"]) {
+    const grafo = grafoDeModulos(entrada);
+    assert.ok(grafo.has("camara.js") && grafo.has("manos.js"));
+    for (const sobra of ["en_vivo.js", "gru.js", "red.js", "adaptar.js", "practicar.js"]) {
+      assert.ok(!grafo.has(sobra), `${entrada} no debería cargar ${sobra}`);
+    }
   }
 });
 

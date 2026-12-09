@@ -6,6 +6,10 @@ tocar nada; aquí está todo el contexto que no se deduce del código. Si algo d
 README del repo del curso (../../README.md) o herramientas/revisar.py, manda el repo del curso.
 
 Avance Bernardo 2026-12-09 — B6 y B3 (no cerradas):
+  - B6: web/b6.html permite a un observador marcar inicio y fin de cada seña.
+    Guarda tiempos con el reloj de los puntos y conserva las marcas anuladas.
+    herramientas/revisar_captura_b6.mjs revisa márgenes, reloj y colas sin
+    palabras.json. Ver docs/B6_OBSERVADOR.md; falta realizar la prueba observada.
   - B6: candidato experimental de máximo de cinco segundos en lugar de 150 cuadros.
     En la captura existente conserva 20 extras individuales y 0/20 secuencias exactas;
     no se activa en la página. El veto con Pose tampoco mejora los conteos.

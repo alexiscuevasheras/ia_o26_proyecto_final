@@ -191,10 +191,37 @@ ni las huellas de descarga: su publicación debe coordinarse con Alexis.
 
 La simulación del navegador agrega `decisionesRecortes`, un mapa por motivo con
 `cuadros` y `busquedas`. Permite distinguir el reposo de una mano ausente durante
-la seña. El segmentador inicia con dos cuadros por encima de la línea 1.1 o uno
-por encima de 0.5; termina tras cuatro cuadros bajo 1.25. Todas las alturas son
+la seña. El segmentador publicado inicia con dos cuadros por encima de la línea 1.1 o uno
+por encima de 0.6; termina tras cinco cuadros bajo 1.15. Todas las alturas son
 relativas al marco corporal. `cuadrosFuertes` permite comparar persistencia del inicio.
 
 `segmentador_seleccion_validacion.json` contiene un diagnóstico con puntos extraídos
 y marco fijo. 01–04 elige y 05–06 comprueba; estas últimas ya se usaron antes, por lo
 que no constituye una evaluación independiente ni mide exactitud en cámara.
+
+### Captura B6 con observador (extensión aditiva de versión 1)
+
+La sesión mantiene `version: 1`, `tipo: "captura_b6"`, `alias`, `inicio`,
+`errores` e `intentos`. Cada intento conserva `esperadas`, `aspecto` y `cuadros`.
+Si se declara observador presencial, agrega:
+
+```json
+{
+  "observacion": {"tipo": "observador_presencial", "alias": "obs1"},
+  "marcasObservador": [
+    {"indice": 0, "glosa": "COMER", "tipo": "inicio", "t": 2100},
+    {"indice": 0, "glosa": "COMER", "tipo": "fin", "t": 3100}
+  ],
+  "marcasAnuladas": []
+}
+```
+
+`indice` empieza en cero y sigue `esperadas`; inicio y fin se alternan. `t` usa
+el mismo reloj monotónico en ms que `cuadros[].t`, no la hora UTC. La lista de
+anuladas guarda `{marca, anuladaEn}` con la marca original y el tiempo de anulación.
+Si se graba sin observador estos campos no se añaden. Los archivos anteriores
+siguen siendo legibles y se avisa que no tienen límites observados.
+Las marcas aceptadas deben tener tiempos crecientes dentro del intervalo capturado.
+Son declaraciones humanas con latencia, no salidas del segmentador.
+`revisar_captura_b6.mjs` genera la auditoría sin `palabras.json`; no entrena ni
+descarta intentos. Flujo y límites en `B6_OBSERVADOR.md`.
